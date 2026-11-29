@@ -2,7 +2,7 @@
 
 **Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
 
-Nguồn: [Flyway migrations](../backend/src/main/resources/db/migration/), V1–V6. V6 có trong repo và đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25; chi tiết tại [trạng thái migration](#migration-v6-quản-lý-phiên). Đã có [entity/repository cho 7 bảng](foundation.md) từ ngày 2026-11-03; login UC02 đã triển khai ngày 2026-11-10. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
+Nguồn: [Flyway migrations](../backend/src/main/resources/db/migration/). Bảng dưới mô tả 7 bảng qua V1–V6. V6 đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25. [V7 trong repo](#user-wallet-schema) thêm cột hội viên và ba bảng ví. [Nền tảng entity/repository hiện có](foundation.md) mô tả phần V1–V6. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
 
 | Bảng | Cột chính | Ràng buộc và ý nghĩa |
 | --- | --- | --- |
@@ -88,3 +88,24 @@ Với ô đăng nhập chung, backend phân loại dữ liệu có `@` là email
 Sau V4, backend cần tạo token mới bằng identity tăng dần và cập nhật đồng thời `RevokedAt`, `ReplacedByTokenId` của token cũ trong cùng transaction, kèm khóa bản ghi hoặc cập nhật có điều kiện để chống hai yêu cầu đổi cùng một token. Không reset sequence xuống thấp hơn các token hiện có hoặc dùng lại token có `Id` nhỏ hơn làm token thay thế. Điều kiện `Id` tăng dần chặn vòng trong chuỗi mà không cần trigger duyệt đệ quy.
 
 Khi triển khai dọn token, áp dụng [công thức retention và transaction đã chốt](confirmed-decisions.md#refresh-retention). Không chọn xóa riêng theo RefreshTokens.ExpiresAt: xóa một token làm mất liên kết rotation tới nó, ảnh hưởng nhận diện token cũ ở UC03/UC04. Dọn toàn bộ token cùng phiên khi đủ điều kiện; không tự xóa UserSessions, vì [Q15](open-decisions.md#q15) còn mở. Chưa có tác vụ thực thi; không sửa migration để thay thế quy tắc ứng dụng.
+
+<a id="user-wallet-schema"></a>
+
+## Migration V7 và schema lõi User & Wallet Service
+
+**Có migration trong repo ngày 2026-11-29.** [V7__create_user_wallet_schema.sql](../backend/src/main/resources/db/migration/V7__create_user_wallet_schema.sql) đưa UserDB lên 10 bảng khi Flyway áp dụng thành công. Trạng thái áp dụng vào database dự án chưa được xác minh. Dữ liệu tiền chỉ dùng VND và lưu `BIGINT` theo đơn vị đồng. [Quyết định schema](confirmed-decisions.md#user-wallet-schema-decision)
+
+| Bảng | Cột chính | Ràng buộc và ý nghĩa |
+| --- | --- | --- |
+| `Users` | Thêm `MembershipTier`, `VipExpiredAt` (`TIMESTAMPTZ`, nullable) | Đợt đầu dùng `FREE` và `VIP`. Mặc định là `FREE` với `VipExpiredAt = NULL`. Quyền lợi VIP yêu cầu `MembershipTier = VIP` và `VipExpiredAt` còn trong tương lai. |
+| `Wallets` | `UserId`, `AvailableBalance`, `HeldBalance`, `UpdatedAt` | `UserId` là PK và FK tới `Users.Id`. Hai số dư mặc định `0` và luôn không âm. Hồ sơ sẽ dùng `AvailableBalance` cho số dư khả dụng. |
+| `DepositHolds` | `Id`, `UserId`, `BorrowReference`, `OriginalAmount`, `RemainingAmount`, `CreatedAt`, `ClosedAt` | `UserId` tham chiếu ví. `BorrowReference` duy nhất, do Borrow cấp trước khi gọi giữ cọc. `OriginalAmount > 0` và `0 <= RemainingAmount <= OriginalAmount`. `ClosedAt` có giá trị khi và chỉ khi `RemainingAmount = 0`. |
+| `WalletTransactions` | `Id`, `UserId`, `DepositHoldId` (nullable), `Type`, `AvailableDelta`, `HeldDelta`, `Source`, `OperationKey`, `CreatedAt` | Trigger từ chối `UPDATE` và `DELETE`. `(Source, OperationKey)` duy nhất. `TOPUP` không có khoản giữ. Ba loại còn lại tham chiếu khoản giữ cùng ví qua FK ghép. Constraint kiểm tra dấu và giá trị hai delta theo `Type`. |
+
+- V7 bổ sung mặc định `FREE` và `NULL` trên `Users`, rồi tạo ví số dư `0` cho user hiện hữu có role `READER`. Trigger `TR_UserRoles_CreateReaderWallet` tạo ví khi gán `READER`, kể cả lúc đăng ký Local UC01 hoặc Google UC08. Gán lại role giữ số dư đang có.
+- FK từ ví tới user cho phép xóa cascade ví chưa có khoản giữ hay lịch sử. FK từ khoản giữ và lịch sử tới ví chặn xóa khi đã có bản ghi tham chiếu.
+- Khi triển khai nghiệp vụ, mỗi thao tác khóa dòng `Wallets` và ghi số dư, `UpdatedAt`, khoản giữ liên quan và lịch sử trong cùng transaction. Service phải duy trì `HeldBalance` bằng tổng `RemainingAmount` của khoản giữ còn mở. `TOPUP` tăng số dư khả dụng, `HOLD` chuyển khả dụng sang đang giữ, `RELEASE` chuyển theo chiều ngược lại, `DEDUCT` giảm tiền đang giữ trong giới hạn `RemainingAmount`. Dùng mã giao dịch thanh toán đã xác nhận để nhận diện lần nạp. Borrow giữ nguyên mã thao tác khi gửi lại.
+
+`MembershipPurchases` là phương án bổ sung nếu User Service sở hữu dữ liệu mua/gia hạn VIP. Các API ví và VIP thuộc phần triển khai sau. [Quyết định còn mở](open-decisions.md#user-wallet-pending)
+
+**Kiểm tra ngày 2026-11-29.** Flyway áp dụng đủ V1–V7 trên PostgreSQL 18.4 tạm. Lượt Maven cuối đạt 215 test trên `UserDB_test`. Kiểm tra SQL riêng nâng từ V6 có user, phiên và refresh token kiểm chứng backfill đúng role, tạo ví khi gán `READER`, giữ token hiện có và từ chối thao tác trùng, sai chủ ví hoặc sửa lịch sử giao dịch. V7 chưa được áp dụng vào database dự án trong đợt này.

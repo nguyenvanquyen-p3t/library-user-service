@@ -4,6 +4,18 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 ## Phạm vi
 
+<a id="user-wallet-expansion"></a>
+
+**Mở rộng User & Wallet Service ngày 2026-11-29.** Chủ dự án xác nhận bổ sung hạng hội viên, mua và gia hạn VIP, ví tiền cọc và các thao tác giữ, hoàn, khấu trừ cọc cho Borrow Service. Phạm vi bao gồm hiển thị thông tin hội viên và ví trong hồ sơ, cùng dữ liệu hội viên phục vụ tích hợp. [Phạm vi User & Wallet Service](user-wallet-scope.md)
+
+<a id="user-wallet-schema-decision"></a>
+
+**Thiết kế schema lõi User & Wallet đã chốt ngày 2026-11-29.** Thêm `MembershipTier` và `VipExpiredAt` vào `Users` cùng ba bảng `Wallets`, `DepositHolds` và `WalletTransactions`. Đợt đầu hỗ trợ `FREE` và `VIP`. Khởi tạo hạng `FREE`, hạn VIP `NULL` và ví số dư `0` cho `READER` hiện hữu và tài khoản `READER` mới từ Local UC01 hoặc Google UC08. Quyền lợi VIP có hiệu lực khi hạng là `VIP` và `VipExpiredAt` còn trong tương lai. Cấu hình `MembershipPackages` do Admin Service quản lý.
+
+Mỗi cập nhật ví khóa dòng `Wallets` và ghi số dư, khoản giữ liên quan và lịch sử trong cùng transaction. `BorrowReference` do Borrow cấp trước khi giữ cọc. `(Source, OperationKey)` duy nhất để một thao tác chỉ thay đổi số dư một lần. [Thiết kế schema](data-model.md#user-wallet-schema)
+
+**Đơn vị tiền đã chốt ngày 2026-11-29.** User & Wallet chỉ dùng VND, lưu `BIGINT` theo đơn vị đồng. Schema lõi có trong Flyway V7 với tổng 10 bảng sau khi áp dụng. Hiện có 20 API đã triển khai. Luồng thanh toán, cách cấp hạn VIP và hợp đồng API còn chờ chốt. [Migration V7](data-model.md#user-wallet-schema) · [Quyết định còn mở](open-decisions.md#user-wallet-pending)
+
 **Bổ sung UC09 ngày 2026-11-23.** Triển khai hai API [thiết lập mật khẩu lần đầu](user-password-setup.md) theo Q05, Q06 và Q13, dùng Flyway V1–V6. Tổng **20 IMPLEMENTED**.
 
 **Bổ sung UC08 ngày 2026-11-22.** Chủ dự án duyệt hai API Google, giữ Flyway V1–V6. Tổng **18 IMPLEMENTED/2 DESIGN_ONLY**. [Triển khai UC08](user-google-auth.md)

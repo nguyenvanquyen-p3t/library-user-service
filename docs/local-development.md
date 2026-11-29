@@ -88,7 +88,7 @@ Sau khi cấu hình OTP/SMTP, có thể tạo tài khoản ACTIVE qua [đăng k�
 
 Đọc hợp đồng thiết kế tại `http://localhost:5001/swagger-ui.html`; tải OpenAPI từ `/v3/api-docs` hoặc `/v3/api-docs.yaml`. UI tắt `Try it out`. Hướng dẫn và lệnh kiểm thử tài liệu không dùng database tại [OpenAPI/Swagger UI](api/openapi.md).
 
-Flyway tự áp dụng V1–V6; Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả không còn token đã hết hạn/thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. Chi tiết schema, constraint và migration nằm trong [mô hình dữ liệu](data-model.md).
+Flyway tự áp dụng V1–V7 theo phiên bản của database. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. [Mô hình dữ liệu](data-model.md) · [Migration V7](data-model.md#user-wallet-schema)
 
 ## Chạy test
 
