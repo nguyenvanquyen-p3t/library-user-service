@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -59,7 +60,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfSystemProperty(named = "spring.datasource.url", matches = "jdbc:postgresql://[^/]+/UserDB_test(?:\\?.*)?")
 class RegistrationIntegrationTests extends UserSecurityTestKeys {
     private static final String PASSWORD = "  mật khẩu 密  ";
-    private static final Instant START = Instant.parse("2026-11-20T02:00:00Z");
+    private static final Instant START = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     private static final String CODES = """
              FROM "VerificationCodes" WHERE "Email" = ? AND "Purpose" = 'REGISTER'
             """;

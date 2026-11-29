@@ -1,6 +1,6 @@
 # Library User Service
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](docs/user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
+**Hiện trạng ngày 2026-11-29.** Repo có [migration V7 cho User & Wallet](docs/data-model.md#user-wallet-schema). Tổng **20 API đã triển khai**, gần nhất là [thiết lập mật khẩu lần đầu UC09](docs/user-password-setup.md). Các API ví và VIP thuộc đợt triển khai sau.
 
 Microservice tài khoản và danh tính của hệ thống quản lý thư viện, phục vụ Web và ứng dụng Android. Service được thiết kế để quản lý đăng ký, đăng nhập Local/Google, hồ sơ, mật khẩu, phiên đăng nhập và cung cấp API tích hợp cho các service khác.
 
@@ -14,7 +14,7 @@ Dự án đã có nền tảng backend/bảo mật và triển khai login/refres
 
 Ngày 2026-11-10, chủ dự án chốt [triển khai chức năng trước, xác thực service sau](docs/confirmed-decisions.md#deferred-service-auth): khi code chức năng, các service mặc định tin tưởng nhau, chưa yêu cầu Service JWT hoặc kiểm tra quyền service. Sau khi hoàn tất tất cả chức năng mới bổ sung cơ chế này. Xác thực user/phiên, ownership và actor ADMIN vẫn giữ nguyên. Sau đó cùng ngày đã yêu cầu và triển khai [nền tảng bảo mật người dùng và login UC02](docs/user-security.md).
 
-- **Đã có:** cấu hình Spring Boot, Maven Wrapper, migration Flyway V1–V6 cho 7 bảng, [nền tảng entity/repository, DTO, validation và lỗi](docs/foundation.md), test nền tảng/context và [OpenAPI/Swagger UI](docs/api/openapi.md) cho 20 operation thiết kế.
+- **Đã có:** cấu hình Spring Boot, Maven Wrapper, migration Flyway V1–V7 cho 10 bảng sau khi áp dụng, [nền tảng entity/repository, DTO, validation và lỗi](docs/foundation.md), test nền tảng/context và [OpenAPI/Swagger UI](docs/api/openapi.md) cho 20 operation.
 - **Đã triển khai:** `POST /api/v1/auth/login`, Argon2id, JWT RS256, phiên/refresh token và xác thực Bearer kiểm tra database; xem [bảo mật người dùng](docs/user-security.md).
 - **Đã triển khai thêm ngày 2026-11-11:** `POST /api/v1/auth/refresh` và `POST /api/v1/auth/logout`; rotation/thu hồi phiên trong transaction có khóa user. Tổng 3 operation IMPLEMENTED.
 - **Đã triển khai ngày 2026-11-12:** [GET/PATCH hồ sơ UC06](docs/user-profile.md), PATCH kiểm tra lại user/phiên sau khóa user. Tại mốc này có 5 IMPLEMENTED/15 DESIGN_ONLY.

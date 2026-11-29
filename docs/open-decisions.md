@@ -54,6 +54,19 @@ Không coi RS256/TTL 5 phút, bảng định danh issuer/audience/subject mẫu,
 
 Sau quyết định hoãn cấu hình JWT ban đầu, chủ dự án chốt riêng toàn bộ phần đề xuất user access token theo [Q14 bổ sung](confirmed-decisions.md#access-token-key-pair), điều chỉnh issuer thành urn:library:user-service dùng chung. Không mở lại Q14; phần user JWT đã triển khai theo yêu cầu 2026-11-10. Service JWT tiếp tục theo Q03/Q11a chưa chốt cấu hình.
 
+<a id="user-wallet-pending"></a>
+
+## PENDING DECISION cho User & Wallet Service
+
+Chủ dự án đã [xác nhận phạm vi mở rộng](confirmed-decisions.md#user-wallet-expansion) và [duyệt thiết kế schema lõi](data-model.md#user-wallet-schema). Cần chốt các chi tiết dưới đây trước khi thiết kế hoặc triển khai phần bị ảnh hưởng. [Phạm vi User & Wallet Service](user-wallet-scope.md)
+
+| Nhóm | Phần còn cần xác nhận |
+| --- | --- |
+| Thanh toán và hạn VIP | Chốt cách xác nhận thanh toán, mua/gia hạn VIP dùng ví cọc hay luồng riêng, và service nào sở hữu đơn mua cùng dữ liệu doanh thu. Nếu User Service sở hữu, cần chốt bảng `MembershipPurchases`. Chốt mốc bắt đầu tính hạn khi gia hạn, cùng cách lưu và hiển thị hạng sau khi VIP hết hạn. |
+| Khoản cọc theo phiếu mượn | Chốt cách truyền `BorrowReference` và `OperationKey`, phản hồi khi gửi lại hoặc timeout, cách Borrow gọi hoàn cọc nếu đã giữ thành công nhưng lưu phiếu thất bại, và cách xử lý phần phí vượt tiền cọc đang giữ. |
+| Hợp đồng giữa các service | Chốt trường dữ liệu, endpoint, mã lỗi, cách xác thực và quyền đọc/ghi cho Borrow, E-Reading và Admin. Xác định cách Admin lấy dữ liệu báo cáo và gọi nâng/hạ hạng thủ công. |
+| Phạm vi quản trị tài khoản | Cần xác nhận đợt mở rộng User & Wallet có bao gồm quản lý role, vô hiệu hóa và đặt lại mật khẩu bởi Admin hay không. Repo hiện có `ACTIVE`/`BANNED`, còn API quản lý role nằm ngoài phạm vi V1. |
+
 ## Ngoài phạm vi V1
 
-Quy tắc thay thế hay thêm/gỡ role, cơ chế gán/thu hồi ADMIN và hiệu lực access token sau đổi role thuộc phiên bản mở rộng. Không dùng các câu hỏi này làm điều kiện bổ sung API quản lý role vào 20 API hiện tại. Phạm vi vẫn là 7 bảng; không tự thêm bảng hoặc endpoint.
+Quy tắc thay thế hay thêm/gỡ role, cơ chế gán/thu hồi ADMIN và hiệu lực access token sau đổi role thuộc phiên bản mở rộng. Không dùng các câu hỏi này làm điều kiện bổ sung API quản lý role vào 20 API hiện tại. [Migration V7](data-model.md#user-wallet-schema) ghi schema lõi cho phần User & Wallet.
