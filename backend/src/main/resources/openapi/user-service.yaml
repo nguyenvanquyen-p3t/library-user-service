@@ -438,7 +438,7 @@ paths:
       description: |-
         ĐÃ TRIỂN KHAI UC06 — 2026-11-12.
 
-        Chỉ trả hồ sơ người gọi, không nhận userId tùy ý, không trả hash/secret. Chỉ xem không thay đổi hồ sơ. Xem UC06.
+        Trả hồ sơ người gọi cùng hạng hội viên hiệu lực, hạn VIP đã lưu và số dư ví. Thao tác chỉ đọc. Xem UC06.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/current-contract.md#profile-get
       security:
@@ -468,6 +468,11 @@ paths:
                       hasPassword: true
                       linkedProviders:
                       - GOOGLE
+                      membershipTier: FREE
+                      vipExpiredAt: null
+                      wallet:
+                        availableBalance: '0'
+                        heldBalance: '0'
         '401':
           $ref: '#/components/responses/GetMyProfileError401'
         '405':
@@ -1761,6 +1766,36 @@ components:
           type: array
           items:
             type: string
+    UserProfileWithWallet:
+      allOf:
+      - $ref: '#/components/schemas/UserProfile'
+      - type: object
+        required: [membershipTier, vipExpiredAt, wallet]
+        properties:
+          membershipTier:
+            type: string
+            enum: [FREE, VIP]
+            description: Hạng hiệu lực tại thời điểm đọc. VIP hết hạn trả FREE.
+          vipExpiredAt:
+            type: string
+            format: date-time
+            nullable: true
+            description: Hạn đã lưu theo UTC, kể cả khi đã hết hạn. Null nếu chưa có hạn.
+          wallet:
+            type: object
+            nullable: true
+            description: Null khi tài khoản chưa có ví.
+            required: [availableBalance, heldBalance]
+            properties:
+              availableBalance:
+                $ref: '#/components/schemas/WalletBalance'
+              heldBalance:
+                $ref: '#/components/schemas/WalletBalance'
+    WalletBalance:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+      description: Số nguyên VND không âm, trong phạm vi BIGINT.
+      example: '0'
     TokenPair:
       type: object
       required:
@@ -2891,7 +2926,7 @@ components:
           type: string
           description: Nội dung hiển thị minh họa; client xử lý theo HTTP/messageCode.
         data:
-          $ref: '#/components/schemas/UserProfile'
+          $ref: '#/components/schemas/UserProfileWithWallet'
     UpdateMyProfileResponse:
       type: object
       required:

@@ -5,6 +5,7 @@ import com.library.userservice.common.api.SuccessCode;
 import com.library.userservice.security.UserPrincipal;
 import com.library.userservice.user.dto.ProfilePatchRequest;
 import com.library.userservice.user.dto.UserProfile;
+import com.library.userservice.user.dto.UserProfileWithWallet;
 import com.library.userservice.user.service.UserProfileService;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
@@ -22,7 +23,7 @@ public class UserProfileController {
     public UserProfileController(UserProfileService profiles) { this.profiles = profiles; }
 
     @GetMapping(value = "/api/v1/users/me", produces = "application/json")
-    public ApiResponse<UserProfile> get(@AuthenticationPrincipal UserPrincipal principal) {
+    public ApiResponse<UserProfileWithWallet> get(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(SuccessCode.PROFILE_GET_SUCCESS, profiles.getProfile(principal));
     }
 

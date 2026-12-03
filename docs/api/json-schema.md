@@ -121,7 +121,7 @@ Dùng chung cho đăng ký Local, xem/cập nhật hồ sơ và `data.user` khi 
 
 Áp dụng kiểu dữ liệu/validation đã chốt khi tương ứng. `phoneNumber` luôn xuất hiện, chưa có hoặc đã xóa thì trả null. `roles` và `linkedProviders` không có phần tử thì trả `[]`; hỗ trợ nhiều role, không thêm API quản lý role. Không tự thêm timestamp hoặc trường hồ sơ mới.
 
-[Schema mở rộng riêng cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) và [schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) thuộc hợp đồng Wallet đang ở trạng thái thiết kế.
+[Schema `UserProfileWithWallet` dành cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) đã triển khai. [Schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) ở trạng thái `DESIGN_ONLY`.
 
 ### TokenPair
 

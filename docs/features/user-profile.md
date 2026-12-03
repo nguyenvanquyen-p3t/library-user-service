@@ -6,11 +6,11 @@ GET/PATCH hồ sơ (`UC06`) triển khai ngày 2026-11-12 theo kế hoạch ch�
 
 `user.web.UserProfileController` nhận `UserPrincipal` từ `@AuthenticationPrincipal`; `user.service.UserProfileService` xử lý dữ liệu/transaction. Controller `@Hidden` giữ YAML là nguồn OpenAPI. Hai endpoint dùng filter chain Bearer hiện có; không cần role cụ thể, nhưng phải là user ACTIVE với phiên đúng owner và còn hiệu lực. Không nhận danh tính thay thế từ query/header tự khai hoặc body.
 
-GET trả 200/PROFILE_GET_SUCCESS; PATCH trả 200/PROFILE_UPDATE_SUCCESS. Cả hai dùng envelope và UserProfile đủ chín trường: id, userName, email, fullName, phoneNumber, status, roles, hasPassword, linkedProviders. phoneNumber luôn xuất hiện và có thể null; roles/providers là mảng không null, sắp xếp theo tên. Role đọc hiện tại từ database, không dùng danh sách trong principal để dựng hồ sơ. hasPassword dựa trên PasswordHash khác null; không trả hash hoặc ProviderUserId.
+GET trả `200 PROFILE_GET_SUCCESS` với `UserProfileWithWallet`. PATCH trả `200 PROFILE_UPDATE_SUCCESS` với `UserProfile`. Hai response dùng envelope và có chung chín trường `id`, `userName`, `email`, `fullName`, `phoneNumber`, `status`, `roles`, `hasPassword`, `linkedProviders`. GET bổ sung `membershipTier`, `vipExpiredAt` và `wallet`. `phoneNumber` luôn xuất hiện và có thể null. `roles` và `linkedProviders` là mảng, sắp xếp theo tên và lấy từ database. `hasPassword` dựa trên `PasswordHash` khác null. [Hợp đồng đọc ví](../api/user-wallet-reads.md#wallet-profile-get)
 
 ## Transaction và PATCH
 
-- GET dùng READ_COMMITTED/readOnly, tra user từ principal; user không còn tồn tại trả 401 SESSION_INACTIVE. Không cập nhật hồ sơ, phiên hoặc LastSeenAt.
+- GET dùng `READ_COMMITTED` chỉ đọc. `ProfileWalletRepository` tra hạng, hạn và số dư theo `userId` từ principal, giữ kết quả hồ sơ khi user chưa có ví. Thời điểm đọc từ `Clock` quyết định hạng hiệu lực. User không còn tồn tại trả `401 SESSION_INACTIVE`.
 - PATCH dùng READ_COMMITTED, khóa user PESSIMISTIC_WRITE trước khi đọc phiên và lấy now sau khóa. Kiểm tra lại user ACTIVE, phiên đúng owner/chưa thu hồi/chưa hết hạn; không đạt trả 401 SESSION_INACTIVE và không ghi dữ liệu. Không nạp entity user/phiên từ transaction xác thực vào transaction cập nhật; open-in-view vẫn tắt.
 - Dùng hasFullName()/hasPhoneNumber() của DTO: bỏ qua giữ nguyên; tên được strip/validation; phoneNumber null để xóa. Chỉ ghi hai trường này. Giữ nguyên username/email/password/status/roles/identities và phiên/token.
 - Hai PATCH cùng user xử lý tuần tự theo khóa database. PATCH trường khác nhau giữ được cả hai; cùng trường theo thứ tự thực hiện database, không cam kết thứ tự client gửi.
@@ -21,7 +21,7 @@ Bearer vẫn xác minh chữ ký/claim trước khi vào controller. Quyết đ�
 
 ## Kiểm thử
 
-`UserProfileServiceTests` kiểm tra mapping, presence, nguồn role/provider, now sau khóa và biên hiệu lực phiên. `UserProfileHttpTests` dùng filter chain/controller/mapper thật với service giả lập, không datasource/Flyway; kiểm tra envelope, principal, validation, 401/405/415/500/503. Các kiểm thử này không đọc .env hoặc khóa dự án.
+`UserProfileServiceTests` kiểm tra ánh xạ hồ sơ, biên hết hạn VIP, số dư và biên hiệu lực phiên của PATCH. `UserProfileHttpTests` dùng filter chain, controller, mapper thật, service giả lập và khóa RSA tạm để kiểm tra envelope của GET/PATCH, xác thực, validation và ánh xạ lỗi.
 
 Chạy nhóm không database từ backend/ bằng Java 25/Maven Wrapper:
 
@@ -29,7 +29,7 @@ Chạy nhóm không database từ backend/ bằng Java 25/Maven Wrapper:
 .\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests" test
 ```
 
-`UserProfileIntegrationTests` chỉ bật khi system property chọn rõ UserDB_test, dùng PostgreSQL/Flyway/HTTP và khóa RSA tạm. Fixture được dọn theo ID user; không dùng database dự án. Kiểm tra cập nhật/UpdatedAt, dữ liệu ngoài hồ sơ giữ nguyên, rollback kể cả COMMIT, PATCH đồng thời và kiểm tra lại user/phiên sau khi thực sự chờ khóa. Clock và latch kiểm soát ca hết hạn trong lúc chờ; pg_stat_activity xác nhận chờ khóa database.
+`UserProfileIntegrationTests` chạy khi system property chọn rõ `UserDB_test`, dùng PostgreSQL, Flyway, HTTP và khóa RSA tạm. Các ca GET kiểm tra tài khoản chưa có ví, ví do trigger V7 tạo, hai chủ ví khác nhau, hạn VIP và trạng thái database trước/sau khi đọc. Các ca PATCH kiểm tra `UpdatedAt`, rollback khi lỗi COMMIT, cập nhật đồng thời và kiểm tra lại user/phiên sau khi chờ khóa. Fixture được dọn theo ID user.
 
 Database test và credentials phải được chuẩn bị trước; V6 vẫn yêu cầu RefreshTokens rỗng trước khi áp dụng, không xóa token để vượt điều kiện:
 

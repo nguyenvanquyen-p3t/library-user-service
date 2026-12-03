@@ -35,9 +35,9 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 | Nền tảng package/entity/DTO/validation/lỗi | [Nền tảng backend](../design/foundation.md) | Chính sách/HTTP duy trì tại tài liệu tương ứng |
 | Triển khai chi tiết từng chức năng (`UC01`–`UC12`) | `docs/features/user-*.md` (sắp tới thêm `wallet-*.md`) | Ngắn gọn, đi thẳng vào hành vi, transaction và kiểm thử |
 | Bản đồ và hợp đồng HTTP của 20 API V1 | [Bản đồ API](../api/README.md), [16 API hiện hành](../api/current-contract.md), [4 API phiên/introspection](../api/sessions.md) | Tích hợp nội bộ không chép lại JSON |
-| Thiết kế 10 API mới & 2 phần mở rộng Wallet (`DESIGN_ONLY`) | [Đọc ví/hồ sơ](../api/user-wallet-reads.md), [Cọc nội bộ](../api/user-wallet-deposits.md), [Nạp tiền](../api/user-wallet-topups.md), [Mua/gia hạn VIP](../api/user-membership-purchases.md), [Hội viên nội bộ](../api/internal-membership.md) | Chi tiết chưa chốt dẫn về [open-decisions.md](../decisions/open-decisions.md#user-wallet-pending) |
+| Hợp đồng nghiệp vụ Wallet | [Đọc ví và hồ sơ](../api/user-wallet-reads.md), [Cọc nội bộ](../api/user-wallet-deposits.md), [Nạp tiền](../api/user-wallet-topups.md), [Mua/gia hạn VIP](../api/user-membership-purchases.md), [Hội viên nội bộ](../api/internal-membership.md) | Trạng thái theo [bản đồ API](../api/README.md#user-wallet-design). Chi tiết chưa chốt ở [open-decisions.md](../decisions/open-decisions.md#user-wallet-pending). |
 | Quy tắc schema JSON & HTTP/lỗi dùng chung | [Schema JSON](../api/json-schema.md), [HTTP/lỗi](../api/http-errors.md) | Không sao chép danh mục mã vào từng operation |
-| Hợp đồng HTTP đọc bằng máy | [user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) (20 API V1), [user-wallet-design.yaml](../api/user-wallet-design.yaml) (12 thay đổi Wallet `DESIGN_ONLY`), [OpenAPI/Swagger UI](../api/openapi.md) | Đồng bộ với Markdown và kiểm tra bằng `ApiDocumentationTests` |
+| Hợp đồng HTTP đọc bằng máy | [user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) (20 API V1), [user-wallet-design.yaml](../api/user-wallet-design.yaml) (11 thay đổi Wallet `DESIGN_ONLY`), [OpenAPI/Swagger UI](../api/openapi.md) | Đồng bộ với Markdown và kiểm tra bằng `ApiDocumentationTests` |
 | Dữ liệu Excel lịch sử | [Danh mục nguồn](../api/source-catalog.md) | Giữ nguyên ví dụ lịch sử, không sửa theo quyết định mới |
 | Cấu hình môi trường, chạy/đóng gói và xử lý lỗi | [Môi trường cục bộ](local-development.md) | README giữ chạy nhanh, không lặp chi tiết |
 | Quy trình phát triển và kế hoạch kiểm thử | [Phát triển & kiểm thử](development.md) | Kết quả gắn với lần chạy thật; lịch sử cũ chuyển sang changelog |
@@ -46,7 +46,7 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 
 Dùng bốn nhãn nhất quán: **Đã xác nhận**, **Theo nguồn/chưa xác nhận**, **Đề xuất**, **PENDING DECISION**. Phân biệt rõ các nhãn này với **Đã triển khai (`IMPLEMENTED`)**: chỉ gắn trạng thái triển khai khi đối chiếu được code và kiểm tra thực tế.
 
-- **Tổng 30 API theo thiết kế:** 20/20 API V1 đã triển khai (`x-implementation-status: IMPLEMENTED` trong [user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml)); phần mở rộng Wallet gồm 10 API mới và 2 phần mở rộng API V1 ở trạng thái `DESIGN_ONLY` trong [user-wallet-design.yaml](../api/user-wallet-design.yaml) cùng 5 tài liệu Markdown tương ứng trong `docs/api/`.
+- **Tổng 30 API theo thiết kế.** [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) có 20 operation `IMPLEMENTED`, gồm GET hồ sơ mở rộng. [OpenAPI thiết kế Wallet](../api/user-wallet-design.yaml) có 10 API mới và phần mở rộng GET user nội bộ ở trạng thái `DESIGN_ONLY`.
 - [source-catalog.md](../api/source-catalog.md) giữ nguyên ví dụ Excel lịch sử để truy vết, không sửa mã hoặc nhãn theo quyết định mới.
 - Các quyết định về Service JWT (`Q03`/`Q11a`), cấu hình môi trường SMTP (`Q06`), Google Client ID (`Q07`), retention phiên (`Q15`) và các chi tiết còn mở của Wallet tiếp tục theo dõi tại [open-decisions.md](../decisions/open-decisions.md).
 

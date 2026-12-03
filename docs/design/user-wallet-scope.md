@@ -1,6 +1,6 @@
 # Phạm vi Wallet theo đặc tả LibHub
 
-**Đã áp dụng schema V7–V9 (12 bảng nghiệp vụ) vào DB dự án theo xác nhận ngày 2026-11-30.** Flyway V7 bổ sung hạng hội viên và 3 bảng ví tiền cọc; V8 thêm `WalletTopUps` và V9 thêm `MembershipPurchases`. Repo có 20 API V1 đã triển khai; các API và luồng nghiệp vụ Wallet dưới đây đang ở trạng thái `DESIGN_ONLY`. [Quyết định mở rộng](../decisions/confirmed-decisions.md#user-wallet-expansion) · [Migration V7](data-model.md#user-wallet-schema) · [Bản đồ API hiện hành](../api/README.md)
+**Đã áp dụng schema V7–V9 (12 bảng nghiệp vụ) vào DB dự án theo xác nhận ngày 2026-11-30.** Flyway V7 bổ sung hạng hội viên và 3 bảng ví tiền cọc. V8 thêm `WalletTopUps` và V9 thêm `MembershipPurchases`. GET hồ sơ đã trả hạng hội viên và số dư ví trong 20 API V1 đang chạy. [Quyết định mở rộng](../decisions/confirmed-decisions.md#user-wallet-expansion) · [Migration V7](data-model.md#user-wallet-schema) · [Trạng thái từng API Wallet](../api/README.md#user-wallet-design)
 
 ## Đăng ký và hồ sơ
 

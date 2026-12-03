@@ -6,33 +6,6 @@ info:
 security:
   - UserAccessToken: []
 paths:
-  /api/v1/users/me:
-    get:
-      operationId: getMyProfile
-      summary: Xem hồ sơ có hạng hội viên và số dư ví
-      description: Phần mở rộng response GET hồ sơ đang ở trạng thái thiết kế.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/user-wallet-reads.md#wallet-profile-get
-      responses:
-        '200':
-          description: PROFILE_GET_SUCCESS
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/GetMyProfileResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/UserProfileWithWallet'
-        '401':
-          $ref: '#/components/responses/UserAuthenticationError'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/users/me/wallet/transactions:
     get:
       operationId: listMyWalletTransactions
@@ -587,36 +560,9 @@ components:
           schema:
             $ref: '#/components/schemas/WalletDepositAmount'
   schemas:
-    UserProfileWithWallet:
-      allOf:
-        - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/UserProfile'
-        - type: object
-          required: [membershipTier, vipExpiredAt, wallet]
-          properties:
-            membershipTier:
-              type: string
-              enum: [FREE, VIP]
-              description: Hạng hiệu lực. VIP hết hạn trả FREE.
-            vipExpiredAt:
-              type: string
-              format: date-time
-              nullable: true
-              description: Ngày hết hạn đã lưu theo UTC, kể cả ngày đã qua. Null nếu chưa có ngày hết hạn.
-            wallet:
-              $ref: '#/components/schemas/NullableWalletBalances'
     WalletBalances:
       type: object
       description: Hai số dư khả dụng và đang giữ theo VND.
-      required: [availableBalance, heldBalance]
-      properties:
-        availableBalance:
-          $ref: '#/components/schemas/WalletBalance'
-        heldBalance:
-          $ref: '#/components/schemas/WalletBalance'
-    NullableWalletBalances:
-      type: object
-      nullable: true
-      description: Null khi tài khoản không có ví.
       required: [availableBalance, heldBalance]
       properties:
         availableBalance:

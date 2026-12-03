@@ -63,7 +63,10 @@ class UserProfileIntegrationTests extends UserSecurityTestKeys {
         var fixture = fixture(); var before = user(fixture.id());
         var first = get(fixture); assertCode(first, 200, "PROFILE_GET_SUCCESS");
         var data = mapper.readTree(first.body()).path("data");
-        assertThat(data.size()).isEqualTo(9); assertThat(data.path("hasPassword").asBoolean()).isFalse();
+        assertThat(data.size()).isEqualTo(12); assertThat(data.path("hasPassword").asBoolean()).isFalse();
+        assertThat(data.path("membershipTier").asText()).isEqualTo("FREE");
+        assertThat(data.path("vipExpiredAt").isNull()).isTrue();
+        assertThat(data.path("wallet").isNull()).isTrue();
         assertThat(data.path("phoneNumber").isNull()).isTrue();
         assertThat(data.path("roles").isEmpty()).isTrue(); assertThat(data.path("linkedProviders").isEmpty()).isTrue();
         assertThat(user(fixture.id()).equals(before)).isTrue();
@@ -75,6 +78,39 @@ class UserProfileIntegrationTests extends UserSecurityTestKeys {
         assertThat(data.path("linkedProviders").toString()).isEqualTo("[\"GOOGLE\"]");
         assertThat(data.path("hasPassword").asBoolean()).isTrue();
         assertThat(data.has("passwordHash")).isFalse(); assertThat(data.has("providerUserId")).isFalse();
+        assertThat(data.path("wallet").path("availableBalance").toString()).isEqualTo("\"0\"");
+        assertThat(data.path("wallet").path("heldBalance").toString()).isEqualTo("\"0\"");
+    }
+
+    @Test void getReadsStoredVipExpiryAndOnlyTheCallersWalletWithoutWriting() throws Exception {
+        var active = fixture();
+        var expired = fixture();
+        jdbc.update("""
+                INSERT INTO "Wallets" ("UserId", "AvailableBalance", "HeldBalance") VALUES (?, 65000, 0), (?, 50, 0)
+                """, active.id(), expired.id());
+        jdbc.update("""
+                UPDATE "Users" SET "MembershipTier" = 'VIP', "VipExpiredAt" = ? WHERE "Id" = ?
+                """, java.time.OffsetDateTime.parse("2099-11-30T07:00:00+07:00"), active.id());
+        jdbc.update("""
+                UPDATE "Users" SET "MembershipTier" = 'VIP', "VipExpiredAt" = ? WHERE "Id" = ?
+                """, java.time.OffsetDateTime.parse("2020-11-30T07:00:00+07:00"), expired.id());
+        for (var fixture : List.of(active, expired)) {
+            boolean hasVip = fixture.equals(active);
+            var before = user(fixture.id());
+            var beforeWallet = wallet(fixture.id());
+            var beforeSession = session(fixture);
+            var beforeTokens = tokens(fixture);
+            var response = get(fixture);
+            assertCode(response, 200, "PROFILE_GET_SUCCESS");
+            var data = mapper.readTree(response.body()).path("data");
+            assertThat(data.path("membershipTier").asText()).isEqualTo(hasVip ? "VIP" : "FREE");
+            assertThat(data.path("vipExpiredAt").asText()).isEqualTo(hasVip ? "2099-11-30T00:00:00Z" : "2020-11-30T00:00:00Z");
+            assertThat(data.path("wallet").path("availableBalance").toString()).isEqualTo(hasVip ? "\"65000\"" : "\"50\"");
+            assertThat(user(fixture.id())).isEqualTo(before);
+            assertThat(wallet(fixture.id())).isEqualTo(beforeWallet);
+            assertThat(session(fixture)).isEqualTo(beforeSession);
+            assertThat(tokens(fixture)).isEqualTo(beforeTokens);
+        }
     }
 
     @Test void patchPreservesOmittedFieldsOtherUsersAndSecurityStateAndHonorsTrigger() throws Exception {
@@ -231,6 +267,7 @@ class UserProfileIntegrationTests extends UserSecurityTestKeys {
     }
 
     private Map<String, Object> user(int id) { return jdbc.queryForMap("SELECT * FROM \"Users\" WHERE \"Id\" = ?", id); }
+    private Map<String, Object> wallet(int id) { return jdbc.queryForMap("SELECT * FROM \"Wallets\" WHERE \"UserId\" = ?", id); }
     private Map<String, Object> session(Fixture fixture) { return jdbc.queryForMap("SELECT * FROM \"UserSessions\" WHERE \"Id\" = ?", fixture.sid()); }
     private List<Map<String, Object>> tokens(Fixture fixture) { return jdbc.queryForList("SELECT * FROM \"RefreshTokens\" WHERE \"UserId\" = ? ORDER BY \"Id\"", fixture.id()); }
     private HttpResponse<String> get(Fixture fixture) throws Exception { return request("GET", "/api/v1/users/me", null, fixture.access()); }

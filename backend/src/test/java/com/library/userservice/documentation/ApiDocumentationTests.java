@@ -137,6 +137,31 @@ class ApiDocumentationTests {
     }
 
     @Test
+    void publishesWalletFieldsOnlyInTheGetProfileSuccessSchema() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var schemas = mapper.readTree(response.body()).path("components").path("schemas");
+        var extension = schemas.path("UserProfileWithWallet").path("allOf");
+        String baseProfile = "#/components/schemas/UserProfile";
+        assertThat(extension.get(0).path("$ref").asText()).isEqualTo(baseProfile);
+        assertThat(extension.get(1).path("required").toString()).isEqualTo("[\"membershipTier\",\"vipExpiredAt\",\"wallet\"]");
+        var properties = extension.get(1).path("properties");
+        assertThat(properties.path("vipExpiredAt").path("format").asText()).isEqualTo("date-time");
+        assertThat(properties.path("vipExpiredAt").path("nullable").asBoolean()).isTrue();
+        assertThat(properties.path("wallet").path("nullable").asBoolean()).isTrue();
+        assertThat(properties.path("wallet").path("required").toString()).isEqualTo("[\"availableBalance\",\"heldBalance\"]");
+        assertThat(schemas.path("WalletBalance").path("type").asText()).isEqualTo("string");
+        assertThat(schemas.path("GetMyProfileResponse").at("/properties/data/$ref").asText())
+                .isEqualTo("#/components/schemas/UserProfileWithWallet");
+        assertThat(schemas.path("UpdateMyProfileResponse").at("/properties/data/$ref").asText()).isEqualTo(baseProfile);
+        assertThat(schemas.path("RegisterLocalUserResponse").at("/properties/data/$ref").asText()).isEqualTo(baseProfile);
+        assertThat(schemas.path("CompleteGoogleRegistrationResponse").at("/properties/data/$ref").asText())
+                .isEqualTo("#/components/schemas/GoogleRegistrationResult");
+        assertThat(schemas.path("GoogleRegistrationResult").at("/properties/user/$ref").asText()).isEqualTo(baseProfile);
+        assertThat(schemas.path("UserProfile").path("properties").size()).isEqualTo(9);
+    }
+
+    @Test
     void servesSwaggerUiWithExecutionAndExternalValidationDisabled() throws Exception {
         assertThat(get("/swagger-ui.html").statusCode()).isEqualTo(302);
         var ui = get("/swagger-ui/index.html");

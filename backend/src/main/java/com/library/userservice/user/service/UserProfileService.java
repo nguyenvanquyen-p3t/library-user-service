@@ -8,6 +8,9 @@ import com.library.userservice.security.UserPrincipal;
 import com.library.userservice.session.persistence.UserSessionRepository;
 import com.library.userservice.user.dto.ProfilePatchRequest;
 import com.library.userservice.user.dto.UserProfile;
+import com.library.userservice.user.dto.UserProfileWithWallet;
+import com.library.userservice.user.dto.UserProfileWithWallet.WalletBalances;
+import com.library.userservice.user.persistence.ProfileWalletRepository;
 import com.library.userservice.user.persistence.RoleRepository;
 import com.library.userservice.user.persistence.User;
 import com.library.userservice.user.persistence.UserRepository;
@@ -23,20 +26,29 @@ public class UserProfileService {
     private final RoleRepository roles;
     private final UserIdentityRepository identities;
     private final UserSessionRepository sessions;
+    private final ProfileWalletRepository profileWallets;
     private final Clock clock;
 
     public UserProfileService(UserRepository users, RoleRepository roles, UserIdentityRepository identities,
-            UserSessionRepository sessions, Clock clock) {
+            UserSessionRepository sessions, ProfileWalletRepository profileWallets, Clock clock) {
         this.users = users;
         this.roles = roles;
         this.identities = identities;
         this.sessions = sessions;
+        this.profileWallets = profileWallets;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
-    public UserProfile getProfile(UserPrincipal principal) {
-        return profile(users.findById(principal.userId()).orElseThrow(UserProfileService::inactive));
+    public UserProfileWithWallet getProfile(UserPrincipal principal) {
+        var user = users.findById(principal.userId()).orElseThrow(UserProfileService::inactive);
+        var details = profileWallets.findByUserId(principal.userId()).orElseThrow(UserProfileService::inactive);
+        var now = clock.instant();
+        var expiry = details.vipExpiredAt();
+        var tier = "VIP".equals(details.membershipTier()) && expiry != null && expiry.isAfter(now) ? "VIP" : "FREE";
+        var wallet = details.availableBalance() == null ? null : new WalletBalances(
+                Long.toString(details.availableBalance()), Long.toString(details.heldBalance()));
+        return new UserProfileWithWallet(profile(user), tier, expiry, wallet);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
