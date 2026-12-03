@@ -1,12 +1,10 @@
 # Quyết định còn mở
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
-
-Cập nhật danh mục: 2026-10-31. Schema request/response của 20 API, danh mục mã và introspection đã chốt trong các đợt 2026-10-25/26. Ngày 2026-10-31 chốt Service JWT/quyền Admin/Borrow và bằng chứng actor Admin, SMTP, quản trị trạng thái, lỗi tích hợp và cấu hình user access token Q14 với issuer chung không chia môi trường. Cấu hình Service JWT Q03/Q11a vẫn **PENDING DECISION**. Q09 chưa đóng toàn bộ; tổng phạm vi vẫn 7 bảng/20 API; login UC02 đã triển khai ngày 2026-11-10, refresh/logout UC03–UC04 ngày 2026-11-11, [GET/PATCH hồ sơ UC06](user-profile.md) ngày 2026-11-12, [đổi mật khẩu UC07](user-password.md) ngày 2026-11-13; ngày 2026-11-14 thêm [quản lý phiên UC10–UC12](user-sessions.md); ngày 2026-11-15 thêm [introspection](api/sessions.md#introspect), còn 9 operation thiết kế. [OpenAPI/Swagger UI](api/openapi.md) được bổ sung ngày 2026-11-01 và vẫn đánh dấu các cấu hình còn mở. ID cũ được giữ để liên kết không đổi. [GET user nội bộ](api/internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
+Danh mục các câu hỏi nghiệp vụ/kỹ thuật còn mở (`PENDING DECISION`) cho cả phạm vi V1 và đợt mở rộng **Wallet**. Hiện **20/20 API V1** đã triển khai cùng [OpenAPI/Swagger UI](../api/openapi.md) và [migration V7](../design/data-model.md#user-wallet-schema); cấu hình Service JWT (`Q03`/`Q11a`) tiếp tục **PENDING DECISION** cho giai đoạn bổ sung xác thực service sau. ID cũ được giữ nguyên để không đứt liên kết. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Các phần đã chốt
 
-**Bổ sung ngày 2026-11-14:** [UC10–UC12](confirmed-decisions.md#user-sessions-uc10-uc12) đã chốt/triển khai: SESSION_REVOKED cho UC11, OTHER_SESSIONS_REVOKED cho UC12; giữ LastSeenAt hiện tại trong đợt này. UC10 dùng snapshot chỉ đọc; UC11/UC12 kiểm tra lại phiên gọi dưới khóa user. Tổng 9 IMPLEMENTED/11 DESIGN_ONLY.
+**Bổ sung ngày 2026-11-14:** [UC10–UC12](confirmed-decisions.md#user-sessions-uc10-uc12) đã chốt/triển khai: `SESSION_REVOKED` cho UC11, `OTHER_SESSIONS_REVOKED` cho UC12; giữ `LastSeenAt` hiện tại trong đợt này. UC10 dùng snapshot chỉ đọc; UC11/UC12 kiểm tra lại phiên gọi dưới khóa user.
 
 **Bổ sung ngày 2026-11-13:** [UC07](confirmed-decisions.md#user-password-uc07) đã chốt/triển khai: chỉ thu hồi phiên/token chưa thu hồi và chưa hết hạn, giữ nguyên lịch sử đã kết thúc; kiểm tra lại user/phiên dưới khóa. Không còn câu hỏi bắt buộc cho UC07; các mục PENDING DECISION khác giữ nguyên.
 
@@ -42,13 +40,13 @@ Mỗi hàng nêu phần cần chốt trước khi triển khai hoặc tích hợ
 | ID | Phần còn cần xác nhận | UC/API bị ảnh hưởng và thời điểm cần chốt |
 | --- | --- | --- |
 | Q03 (cấu hình JWT) | Thuật toán, issuer/audience/subject, TTL, tập claim và phân phối/rotation khóa Service JWT Admin/Borrow | Chốt trước bước bổ sung xác thực service sau khi hoàn tất chức năng; không chặn hai API nội bộ trong giai đoạn mặc định tin tưởng service. Service JWT/quyền vẫn là thiết kế đích; X-Admin-Access-Token vẫn bắt buộc cho actor trong giai đoạn chức năng |
-| Q06 (môi trường) | Nhà cung cấp/tài khoản SMTP, host/port, TLS, thông tin xác thực và timeout thực tế | UC01, UC05 và UC09 dùng chung adapter SMTP và có kiểm thử với SMTP giả lập. Chốt thông số và cấp secret theo môi trường trước khi gửi thư thật. [Cấu hình OTP/SMTP](local-development.md#cau-hinh-otp-smtp) |
-| <a id="q07"></a>Q07 (môi trường) | Giá trị Google client ID dùng làm audience và presenter cho từng môi trường | Cấp trước khi bật UC08. [Cấu hình UC08](user-google-auth.md#xác-minh-và-cấu-hình) |
-| <a id="q09"></a>Q09 | Tình huống/mã/chi tiết ngoài danh mục đã xác nhận | Áp dụng [schema JSON](api/json-schema.md), [API phiên/introspection](api/sessions.md) và [HTTP/lỗi](api/http-errors.md), gồm hai mã SERVICE_TOKEN_INVALID/ADMIN_ACTOR_INVALID và thứ tự kiểm tra API nội bộ đã chốt ngày 2026-10-31. Không mở lại hành vi SMTP/quản trị đã chốt; cấu hình JWT vẫn mở |
+| Q06 (môi trường) | Nhà cung cấp/tài khoản SMTP, host/port, TLS, thông tin xác thực và timeout thực tế | UC01, UC05 và UC09 dùng chung adapter SMTP và có kiểm thử với SMTP giả lập. Chốt thông số và cấp secret theo môi trường trước khi gửi thư thật. [Cấu hình OTP/SMTP](../guides/local-development.md#cau-hinh-otp-smtp) |
+| <a id="q07"></a>Q07 (môi trường) | Giá trị Google client ID dùng làm audience và presenter cho từng môi trường | Cấp trước khi bật UC08. [Cấu hình UC08](../features/user-google-auth.md#xác-minh-và-cấu-hình) |
+| <a id="q09"></a>Q09 | Tình huống/mã/chi tiết ngoài danh mục đã xác nhận | Áp dụng [schema JSON](../api/json-schema.md), [API phiên/introspection](../api/sessions.md) và [HTTP/lỗi](../api/http-errors.md), gồm hai mã SERVICE_TOKEN_INVALID/ADMIN_ACTOR_INVALID và thứ tự kiểm tra API nội bộ đã chốt ngày 2026-10-31. Không mở lại hành vi SMTP/quản trị đã chốt; cấu hình JWT vẫn mở |
 | <a id="q11a"></a>Q11a | Bên phát Service JWT Gateway, thuật toán, issuer/audience/subject, TTL, tập claim và phân phối/rotation khóa | Chốt trước bước bổ sung xác thực service sau khi hoàn tất chức năng; không chặn triển khai introspection kiểm tra user token/phiên. Quyền tokens:introspect vẫn là thiết kế đích, chưa thực thi trong giai đoạn tin tưởng service. Không suy ra thuật toán từ RS256 của user token |
 | <a id="q15"></a>Q15 | Thời gian lưu/xóa UserSessions | Chốt trước khi xây tác vụ dọn phiên. Retention refresh token đã chốt không cho phép suy ra thời điểm xóa bản ghi phiên |
 
-Q13–Q15 được tập hợp khi bàn giao docs ngày 2026-10-22; Q13 đã chốt ngày 2026-10-25, Q14 chốt ngày 2026-10-31, Q15 vẫn mở. Mã lý do khóa đã chốt ACCOUNT_BANNED ngày 2026-11-17; chính sách cập nhật LastSeenAt chung vẫn cần thống nhất khi hoàn thiện thiết kế tương ứng; xem [schema](data-model.md#migration-v6-quản-lý-phiên) và [API phiên](api/sessions.md#danh-sách-phiên-của-chính-mình), không tự coi ví dụ là enum SQL hoặc cấu hình đã chốt.
+Q13–Q15 được tập hợp khi bàn giao docs ngày 2026-10-22; Q13 đã chốt ngày 2026-10-25, Q14 chốt ngày 2026-10-31, Q15 vẫn mở. Mã lý do khóa đã chốt ACCOUNT_BANNED ngày 2026-11-17; chính sách cập nhật LastSeenAt chung vẫn cần thống nhất khi hoàn thiện thiết kế tương ứng; xem [schema](../design/data-model.md#migration-v6-quản-lý-phiên) và [API phiên](../api/sessions.md#danh-sách-phiên-của-chính-mình), không tự coi ví dụ là enum SQL hoặc cấu hình đã chốt.
 
 Không coi RS256/TTL 5 phút, bảng định danh issuer/audience/subject mẫu, kid hoặc phương án public key/JWKS/rotation dành cho Service JWT trong đề xuất là đã xác nhận. Việc giữ Q03/Q11a mở không ảnh hưởng cấu hình user access token Q14 và introspection không cache đã chốt.
 
@@ -56,17 +54,19 @@ Sau quyết định hoãn cấu hình JWT ban đầu, chủ dự án chốt riê
 
 <a id="user-wallet-pending"></a>
 
-## PENDING DECISION cho User & Wallet Service
+## PENDING DECISION cho Wallet
 
-Chủ dự án đã [xác nhận phạm vi mở rộng](confirmed-decisions.md#user-wallet-expansion) và [duyệt thiết kế schema lõi](data-model.md#user-wallet-schema). Cần chốt các chi tiết dưới đây trước khi thiết kế hoặc triển khai phần bị ảnh hưởng. [Phạm vi User & Wallet Service](user-wallet-scope.md)
+Chủ dự án đã [xác nhận phạm vi mở rộng](confirmed-decisions.md#user-wallet-expansion) và [duyệt thiết kế schema lõi](../design/data-model.md#user-wallet-schema). Cần chốt các chi tiết dưới đây trước khi thiết kế hoặc triển khai phần bị ảnh hưởng. [Phạm vi Wallet](../design/user-wallet-scope.md)
 
 | Nhóm | Phần còn cần xác nhận |
 | --- | --- |
-| Thanh toán và hạn VIP | Chốt cách xác nhận thanh toán, mua/gia hạn VIP dùng ví cọc hay luồng riêng, và service nào sở hữu đơn mua cùng dữ liệu doanh thu. Nếu User Service sở hữu, cần chốt bảng `MembershipPurchases`. Chốt mốc bắt đầu tính hạn khi gia hạn, cùng cách lưu và hiển thị hạng sau khi VIP hết hạn. |
-| Khoản cọc theo phiếu mượn | Chốt cách truyền `BorrowReference` và `OperationKey`, phản hồi khi gửi lại hoặc timeout, cách Borrow gọi hoàn cọc nếu đã giữ thành công nhưng lưu phiếu thất bại, và cách xử lý phần phí vượt tiền cọc đang giữ. |
-| Hợp đồng giữa các service | Chốt trường dữ liệu, endpoint, mã lỗi, cách xác thực và quyền đọc/ghi cho Borrow, E-Reading và Admin. Xác định cách Admin lấy dữ liệu báo cáo và gọi nâng/hạ hạng thủ công. |
-| Phạm vi quản trị tài khoản | Cần xác nhận đợt mở rộng User & Wallet có bao gồm quản lý role, vô hiệu hóa và đặt lại mật khẩu bởi Admin hay không. Repo hiện có `ACTIVE`/`BANNED`, còn API quản lý role nằm ngoài phạm vi V1. |
+| <a id="wallet-topup-pending"></a>Nạp tiền | Chọn cổng thanh toán và môi trường. Chốt cách đặt `PaymentSource`, giao thức nhận/xác minh kết quả (gồm endpoint callback/webhook), thông tin thanh toán trả cho client và cách xử lý thất bại, hết hạn hoặc nhiều giao dịch đã thanh toán cho cùng yêu cầu. Chốt phản hồi khi tài khoản không có ví, mã thành công/lỗi và hành vi khi client gửi lại yêu cầu tạo nạp. [Schema V8 và UUID đã chốt](../design/data-model.md#wallet-topup-storage) · [Hợp đồng nạp tiền](../api/user-wallet-topups.md). |
+| <a id="membership-purchase-pending"></a>Mua và gia hạn VIP | Chốt hợp đồng lấy gói từ Admin (kiểu `packageId` trên HTTP và trường cung cấp giá, số ngày), cách xác minh thanh toán và hợp đồng endpoint callback/webhook (dùng chung hay tách riêng với nạp tiền), phản hồi thất bại/hết hạn, các trường và mã phản hồi API, cách lưu hạng khi VIP hết hạn. [Schema V9 và UUID đã chốt](../design/data-model.md#membership-purchase-storage) · [Cách hiển thị hồ sơ đã chốt](confirmed-decisions.md#user-wallet-read). |
+| Mã thành công lịch sử ví | Xác nhận `WALLET_TRANSACTION_LIST_SUCCESS` cho HTTP 200 của [API lịch sử ví](../api/user-wallet-reads.md#wallet-transactions-get). |
+| <a id="wallet-deposit-responses"></a>Phản hồi API cọc | Chốt `messageCode` thành công của ba thao tác và mã lỗi khi yêu cầu khấu trừ vượt cọc. Chốt HTTP/mã lỗi khi thiếu ví hoặc khoản cọc, phiếu đã có cọc với key khác, hoặc khoản cọc đã đóng khi nhận thao tác mới. [Luồng nghiệp vụ đã chốt](confirmed-decisions.md#user-wallet-deposit). |
+| <a id="internal-membership-pending"></a>Tích hợp hội viên nội bộ | Chốt quyền Service JWT cho E-Reading và các API quản trị mới, điều kiện xác thực của GET ví Admin trong giai đoạn chức năng, phản hồi khi user chưa có ví, quy tắc xử lý hạn VIP khi hạ hạng thủ công, mã phản hồi của hai API quản trị và hợp đồng báo cáo (số VIP hiệu lực, doanh thu đơn `SUCCEEDED`, tổng cọc đang giữ). [Quyết định tích hợp](confirmed-decisions.md#internal-membership-decision) · [Hợp đồng nội bộ](../api/internal-membership.md). |
+| Phạm vi quản trị tài khoản | Cần xác nhận đợt mở rộng Wallet có bao gồm quản lý role, vô hiệu hóa và đặt lại mật khẩu bởi Admin hay không. Repo hiện có `ACTIVE`/`BANNED`, còn API quản lý role nằm ngoài phạm vi V1. |
 
 ## Ngoài phạm vi V1
 
-Quy tắc thay thế hay thêm/gỡ role, cơ chế gán/thu hồi ADMIN và hiệu lực access token sau đổi role thuộc phiên bản mở rộng. Không dùng các câu hỏi này làm điều kiện bổ sung API quản lý role vào 20 API hiện tại. [Migration V7](data-model.md#user-wallet-schema) ghi schema lõi cho phần User & Wallet.
+Quy tắc thay thế hay thêm/gỡ role, cơ chế gán/thu hồi ADMIN và hiệu lực access token sau đổi role thuộc phiên bản mở rộng. Không dùng các câu hỏi này làm điều kiện bổ sung API quản lý role vào 20 API hiện tại. [Migration V7](../design/data-model.md#user-wallet-schema) ghi schema lõi cho phần Wallet.

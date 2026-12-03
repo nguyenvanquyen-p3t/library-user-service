@@ -1,28 +1,66 @@
 # Quyết định đã xác nhận
 
-Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngày 2026-10-19 và xác nhận bổ sung theo ngày ghi tại từng mục. Biên tập, liên kết lại ngày 2026-10-24; bổ sung Q13, schema JSON và HTTP/lỗi của Q09 ngày 2026-10-25, hợp đồng ba API phiên ngày 2026-10-26; chốt Q03/Q06/Q10, lỗi tích hợp Q09 và user access token Q14 ngày 2026-10-31. Ban đầu hoãn cấu hình JWT để nghiên cứu, sau đó chốt riêng Q14; Service JWT Q03/Q11a vẫn mở. Đây là nơi duy trì đầy đủ chính sách đã chốt, chưa phải hành vi đang chạy. Tra cứu HTTP tại [bản đồ API](api/README.md), hiện trạng tại [mục lục docs](README.md#trạng-thái-và-nguồn-sự-thật).
+Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngày 2026-10-19 và xác nhận bổ sung theo ngày ghi tại từng mục. Biên tập, liên kết lại ngày 2026-10-24; bổ sung Q13, schema JSON và HTTP/lỗi của Q09 ngày 2026-10-25, hợp đồng ba API phiên ngày 2026-10-26; chốt Q03/Q06/Q10, lỗi tích hợp Q09 và user access token Q14 ngày 2026-10-31. Ban đầu hoãn cấu hình JWT để nghiên cứu, sau đó chốt riêng Q14; Service JWT Q03/Q11a vẫn mở. Đây là nơi duy trì đầy đủ chính sách đã chốt, chưa phải hành vi đang chạy. Tra cứu HTTP tại [bản đồ API](../api/README.md), hiện trạng tại [mục lục docs](../README.md#trạng-thái-và-nguồn-sự-thật).
 
 ## Phạm vi
 
 <a id="user-wallet-expansion"></a>
 
-**Mở rộng User & Wallet Service ngày 2026-11-29.** Chủ dự án xác nhận bổ sung hạng hội viên, mua và gia hạn VIP, ví tiền cọc và các thao tác giữ, hoàn, khấu trừ cọc cho Borrow Service. Phạm vi bao gồm hiển thị thông tin hội viên và ví trong hồ sơ, cùng dữ liệu hội viên phục vụ tích hợp. [Phạm vi User & Wallet Service](user-wallet-scope.md)
+**Mở rộng Wallet ngày 2026-11-29.** Chủ dự án xác nhận bổ sung hạng hội viên, mua và gia hạn VIP, ví tiền cọc và các thao tác giữ, hoàn, khấu trừ cọc cho Borrow Service. Phạm vi bao gồm hiển thị thông tin hội viên và ví trong hồ sơ, cùng dữ liệu hội viên phục vụ tích hợp. [Phạm vi Wallet](../design/user-wallet-scope.md)
 
 <a id="user-wallet-schema-decision"></a>
 
-**Thiết kế schema lõi User & Wallet đã chốt ngày 2026-11-29.** Thêm `MembershipTier` và `VipExpiredAt` vào `Users` cùng ba bảng `Wallets`, `DepositHolds` và `WalletTransactions`. Đợt đầu hỗ trợ `FREE` và `VIP`. Khởi tạo hạng `FREE`, hạn VIP `NULL` và ví số dư `0` cho `READER` hiện hữu và tài khoản `READER` mới từ Local UC01 hoặc Google UC08. Quyền lợi VIP có hiệu lực khi hạng là `VIP` và `VipExpiredAt` còn trong tương lai. Cấu hình `MembershipPackages` do Admin Service quản lý.
+**Thiết kế schema lõi Wallet đã chốt ngày 2026-11-29.** Thêm `MembershipTier` và `VipExpiredAt` vào `Users` cùng ba bảng `Wallets`, `DepositHolds` và `WalletTransactions`. Đợt đầu hỗ trợ `FREE` và `VIP`. Khởi tạo hạng `FREE`, hạn VIP `NULL` và ví số dư `0` cho `READER` hiện hữu và tài khoản `READER` mới từ Local UC01 hoặc Google UC08. Quyền lợi VIP có hiệu lực khi hạng là `VIP` và `VipExpiredAt` còn trong tương lai. Cấu hình `MembershipPackages` do Admin Service quản lý.
 
-Mỗi cập nhật ví khóa dòng `Wallets` và ghi số dư, khoản giữ liên quan và lịch sử trong cùng transaction. `BorrowReference` do Borrow cấp trước khi giữ cọc. `(Source, OperationKey)` duy nhất để một thao tác chỉ thay đổi số dư một lần. [Thiết kế schema](data-model.md#user-wallet-schema)
+Mỗi cập nhật ví khóa dòng `Wallets` và ghi số dư, khoản giữ liên quan và lịch sử trong cùng transaction. `BorrowReference` do Borrow cấp trước khi giữ cọc. `(Source, OperationKey)` duy nhất để một thao tác chỉ thay đổi số dư một lần. [Thiết kế schema](../design/data-model.md#user-wallet-schema)
 
-**Đơn vị tiền đã chốt ngày 2026-11-29.** User & Wallet chỉ dùng VND, lưu `BIGINT` theo đơn vị đồng. Schema lõi có trong Flyway V7 với tổng 10 bảng sau khi áp dụng. Hiện có 20 API đã triển khai. Luồng thanh toán, cách cấp hạn VIP và hợp đồng API còn chờ chốt. [Migration V7](data-model.md#user-wallet-schema) · [Quyết định còn mở](open-decisions.md#user-wallet-pending)
+**Đơn vị tiền đã chốt ngày 2026-11-29.** Wallet chỉ dùng VND, lưu `BIGINT` theo đơn vị đồng. Schema lõi có trong Flyway V7 với tổng 10 bảng sau khi áp dụng. Hiện có 20 API đã triển khai. Luồng thanh toán, cách cấp hạn VIP và hợp đồng API còn chờ chốt. [Migration V7](../design/data-model.md#user-wallet-schema) · [Quyết định còn mở](open-decisions.md#user-wallet-pending)
 
-**Bổ sung UC09 ngày 2026-11-23.** Triển khai hai API [thiết lập mật khẩu lần đầu](user-password-setup.md) theo Q05, Q06 và Q13, dùng Flyway V1–V6. Tổng **20 IMPLEMENTED**.
+<a id="user-wallet-read"></a>
 
-**Bổ sung UC08 ngày 2026-11-22.** Chủ dự án duyệt hai API Google, giữ Flyway V1–V6. Tổng **18 IMPLEMENTED/2 DESIGN_ONLY**. [Triển khai UC08](user-google-auth.md)
+**Hồ sơ và đọc ví đã chốt ngày 2026-11-29.** Mở rộng riêng response của `GET /api/v1/users/me` với `membershipTier`, `vipExpiredAt`, `wallet.availableBalance` và `wallet.heldBalance`. Trả hạng hiệu lực tại thời điểm đọc. VIP hết hạn trả `FREE` và vẫn trả ngày hết hạn đã lưu theo UTC. Tài khoản chưa có hạn VIP trả `vipExpiredAt: null`. Tài khoản không có ví trả `wallet: null`. Ví có số dư bằng 0 trả `"0"`. Số dư và số tiền thay đổi trả bằng chuỗi số nguyên VND. Giữ schema chung `UserProfile` cho PATCH hồ sơ và đăng ký Local/Google.
 
-**Bổ sung ngày 2026-11-22.** Chủ dự án duyệt triển khai [UC05](user-password-reset.md) với hai endpoint hiện có. Thiếu cấu hình SMTP cho tài khoản đủ điều kiện trả 503 trước khi cấp mã. SMTP lỗi hoặc timeout sau commit vẫn trả 200 với phản hồi chung theo Q06. Tổng **16 IMPLEMENTED/4 DESIGN_ONLY**.
+Thêm `GET /api/v1/users/me/wallet/transactions` để đọc lịch sử của ví thuộc user từ phiên đăng nhập. Mỗi mục trả `id`, `type`, `availableDelta`, `heldDelta` và `createdAt`. Dùng `page` và `size` mặc định 0 và 20, tối đa 100 mục mỗi trang. Sắp theo `createdAt DESC, id DESC`. Ví chưa có giao dịch hoặc trang vượt kết quả trả 200 với `items: []`. Tài khoản không có ví trả 403 `ACCESS_DENIED`. Hai thay đổi đang ở trạng thái thiết kế. [Hợp đồng hồ sơ và đọc ví](../api/user-wallet-reads.md)
 
-**Bổ sung ngày 2026-11-20:** chủ dự án duyệt triển khai [đăng ký Local UC01](user-registration.md) dùng HMAC với khóa riêng cho OTP và SMTP cấu hình theo môi trường. Tổng **14 IMPLEMENTED/6 DESIGN_ONLY**. Thông số SMTP thực tế thuộc Q06.
+<a id="user-wallet-deposit"></a>
+
+**Giữ, hoàn và khấu trừ cọc đã chốt ngày 2026-11-29.** Mỗi phiếu có tối đa một khoản giữ theo `borrowReference`. Borrow quyết định số tiền và thời điểm gọi ba API nội bộ dưới `/api/v1/internal/wallet/`. Cả ba nhận `userId`, `borrowReference` và `operationKey`. `hold` và `deduct` nhận thêm `amount` là chuỗi số nguyên VND dương. `hold` báo 409 `INSUFFICIENT_WALLET_BALANCE` khi số dư khả dụng thiếu. Borrow bỏ qua thao tác giữ nếu phiếu được miễn cọc. `release` hoàn toàn bộ phần còn giữ và đóng khoản cọc. `deduct` khấu trừ đúng số tiền được yêu cầu. Nếu vượt phần đang giữ, trả 409 kèm số tiền đang giữ và giữ nguyên số dư. Borrow có thể gửi yêu cầu điều chỉnh với key mới và chịu trách nhiệm xử lý phí còn thiếu.
+
+Borrow lưu mã tham chiếu phiếu và key thao tác trước khi gọi. Gửi lại cùng key và nội dung của giao dịch đã commit trả lại ID và hai delta đã ghi. Cùng key với thao tác, user, phiếu hoặc số tiền khác trả 409 `IDEMPOTENCY_CONFLICT`. Wallet dùng ràng buộc `(Source, OperationKey)` hiện có và khóa hàng ví trong transaction cập nhật số dư, khoản giữ và lịch sử. Khi `hold` timeout, Borrow gửi lại cùng key để xác định kết quả. Nếu đã giữ thành công và hủy việc tạo phiếu, Borrow hoàn cọc bằng key riêng và dùng lại key đó khi gửi lại. Thiết kế này dựa trên V7. [Hợp đồng ví nội bộ](../api/user-wallet-deposits.md) · [Chi tiết phản hồi còn mở](open-decisions.md#wallet-deposit-responses)
+
+<a id="wallet-topup-ownership"></a>
+
+**Chủ sở hữu yêu cầu nạp tiền đã chốt ngày 2026-11-29.** User Service tạo, lưu và quản lý vòng đời yêu cầu nạp tiền vào ví, từ khi khởi tạo đến khi ghi nhận kết quả.
+
+<a id="wallet-topup-flow"></a>
+
+**Thiết kế nạp tiền đã chốt ngày 2026-11-29.** Bổ sung `WalletTopUps` trong migration V8 để lưu mã yêu cầu, chủ ví, số tiền VND, trạng thái và mã tham chiếu giao dịch thanh toán. `POST /api/v1/users/me/wallet/top-ups` nhận `amount` là chuỗi số nguyên VND dương. User Service lấy chủ ví từ phiên đăng nhập, tạo yêu cầu `PENDING` và trả mã yêu cầu cùng thông tin thanh toán. `GET /api/v1/users/me/wallet/top-ups/{topUpId}` cho người gọi xem trạng thái yêu cầu của chính mình.
+
+User Service chỉ cộng tiền sau khi xác minh kết quả thành công từ cổng và đối chiếu đúng mã yêu cầu, số tiền, đơn vị VND. Trong cùng transaction, khóa yêu cầu và dòng `Wallets`, kiểm tra yêu cầu chưa được cộng tiền, tăng `AvailableBalance`, ghi giao dịch `TOPUP` và chuyển yêu cầu sang `SUCCEEDED`. Mã giao dịch do cổng xác nhận xác định `(Source, OperationKey)`. Gửi lại cùng xác nhận dùng kết quả đã ghi. Mỗi yêu cầu chỉ được cộng tiền một lần, kể cả khi nhận xác nhận với mã giao dịch khác. [Hợp đồng nạp tiền](../api/user-wallet-topups.md) · [Mô hình dữ liệu](../design/data-model.md#wallet-topup-storage) · [Chi tiết còn mở](open-decisions.md#wallet-topup-pending)
+
+**Triển khai migration V8 ngày 2026-11-30.** `WalletTopUps` dùng UUID do User Service cấp cho `topUpId`; lưu hai trạng thái `PENDING` và `SUCCEEDED`. Yêu cầu thành công gắn đúng một cặp `PaymentSource` và `PaymentTransactionId` với lịch sử ví. Chi tiết đặt `PaymentSource` phụ thuộc cổng thanh toán. `MembershipPurchases` thuộc migration V9 dự kiến. [Schema V8](../design/data-model.md#wallet-topup-storage)
+
+<a id="membership-purchase-flow"></a>
+
+**Mua và gia hạn VIP đã chốt ngày 2026-11-29.** Dùng cùng một luồng thanh toán riêng cho mua mới và gia hạn. User Service sở hữu đơn trong `MembershipPurchases`. Admin Service sở hữu cấu hình `MembershipPackages`. Khi tạo đơn `PENDING`, User Service lấy giá và thời hạn gói từ Admin rồi lưu các giá trị đó vào đơn. Thay đổi cấu hình gói áp dụng cho đơn tạo sau. Người dùng tạo và tra cứu đơn của mình qua `POST /api/v1/users/me/membership/purchases` và `GET /api/v1/users/me/membership/purchases/{purchaseId}`.
+
+User Service xác minh thanh toán và đối chiếu mục đích, mã đơn, số tiền và đơn vị VND. Sau khi khóa đơn và user trong một transaction, nếu VIP còn hiệu lực thì cộng thời hạn gói vào `VipExpiredAt` hiện tại. Với tài khoản `FREE` hoặc VIP đã hết hạn, tính từ thời điểm áp dụng giao dịch. Cùng transaction, đặt `MembershipTier = VIP`, lưu hạn mới và chuyển đơn sang `SUCCEEDED`. Mỗi đơn chỉ áp dụng một lần dù nhận lại xác nhận thanh toán. Luồng mua/gia hạn tách khỏi số dư ví cọc. [Hợp đồng VIP](../api/user-membership-purchases.md) · [Mô hình dữ liệu](../design/data-model.md#membership-purchase-storage) · [Chi tiết còn mở](open-decisions.md#membership-purchase-pending)
+
+**Triển khai migration V9 ngày 2026-11-30.** `MembershipPurchases` dùng UUID cho `purchaseId`, `TEXT` cho `PackageId` và `INTEGER` dương theo số ngày cố định cho `DurationDays`. Đơn `SUCCEEDED` có mã giao dịch và thời điểm áp dụng. Cặp `PaymentSource` và `PaymentTransactionId` là duy nhất trong bảng. [Schema V9](../design/data-model.md#membership-purchase-storage)
+
+<a id="internal-membership-decision"></a>
+
+**Tích hợp hội viên nội bộ đã chốt ngày 2026-11-29.** Mở rộng `GET /api/v1/internal/users/{id}` với `membershipTier` và `vipExpiredAt` cho Borrow, E-Reading và Admin. Dùng cùng quy tắc hạng hiệu lực với hồ sơ người dùng. Borrow dùng trạng thái user và hạng để áp dụng chính sách mượn/cọc. E-Reading quyết định quyền đọc theo `AccessLevel`. Admin dùng GET chung để xem hạng và hạn VIP.
+
+Thiết kế hai API riêng cho Admin. `GET /api/v1/internal/users/{id}/wallet` trả số dư khả dụng và đang giữ. `PATCH /api/v1/internal/users/{id}/membership` phục vụ nâng/hạ hạng thủ công, yêu cầu `X-Admin-Access-Token`, lý do thay đổi và hạn VIP khi nâng hạng. User Service ghi audit sau commit. Thiết kế xác thực bằng Service JWT cho E-Reading và các API quản trị, cùng hợp đồng báo cáo, tiếp tục chờ chốt. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Chi tiết còn mở](open-decisions.md#internal-membership-pending)
+
+**Bổ sung UC09 ngày 2026-11-23.** Triển khai hai API [thiết lập mật khẩu lần đầu](../features/user-password-setup.md) theo Q05, Q06 và Q13, dùng Flyway V1–V6. Tổng **20 IMPLEMENTED**.
+
+**Bổ sung UC08 ngày 2026-11-22.** Chủ dự án duyệt hai API Google, giữ Flyway V1–V6. Tổng **18 IMPLEMENTED/2 DESIGN_ONLY**. [Triển khai UC08](../features/user-google-auth.md)
+
+**Bổ sung ngày 2026-11-22.** Chủ dự án duyệt triển khai [UC05](../features/user-password-reset.md) với hai endpoint hiện có. Thiếu cấu hình SMTP cho tài khoản đủ điều kiện trả 503 trước khi cấp mã. SMTP lỗi hoặc timeout sau commit vẫn trả 200 với phản hồi chung theo Q06. Tổng **16 IMPLEMENTED/4 DESIGN_ONLY**.
+
+**Bổ sung ngày 2026-11-20:** chủ dự án duyệt triển khai [đăng ký Local UC01](../features/user-registration.md) dùng HMAC với khóa riêng cho OTP và SMTP cấu hình theo môi trường. Tổng **14 IMPLEMENTED/6 DESIGN_ONLY**. Thông số SMTP thực tế thuộc Q06.
 
 **Bổ sung ngày 2026-11-17:** chủ dự án duyệt và yêu cầu triển khai [PATCH trạng thái user nội bộ](#internal-user-status-implementation). Tại mốc này có **12 IMPLEMENTED/8 DESIGN_ONLY**.
 
@@ -40,9 +78,9 @@ Mỗi cập nhật ví khóa dòng `Wallets` và ghi số dư, khoản giữ li�
 
 **Bổ sung triển khai ngày 2026-11-10:** chủ dự án duyệt và yêu cầu code [nền tảng bảo mật người dùng và login UC02](#user-security-uc02). Login đã triển khai, 19 operation khác còn thiết kế. Các câu giới hạn phạm vi trong quyết định lịch sử bên dưới mô tả thời điểm xác nhận tương ứng.
 
-**Bổ sung phạm vi ngày 2026-11-01:** chủ dự án yêu cầu bắt đầu xây dựng OpenAPI và Swagger UI. Cho phép đặc tả và hạ tầng tài liệu liên quan; 20 API nghiệp vụ vẫn ở mức thiết kế. Xem [hướng dẫn OpenAPI](api/openapi.md). Các câu “chưa tạo OpenAPI” trong quyết định lịch sử bên dưới mô tả thời điểm xác nhận tương ứng.
+**Bổ sung phạm vi ngày 2026-11-01:** chủ dự án yêu cầu bắt đầu xây dựng OpenAPI và Swagger UI. Cho phép đặc tả và hạ tầng tài liệu liên quan; 20 API nghiệp vụ vẫn ở mức thiết kế. Xem [hướng dẫn OpenAPI](../api/openapi.md). Các câu “chưa tạo OpenAPI” trong quyết định lịch sử bên dưới mô tả thời điểm xác nhận tương ứng.
 
-Quyết định 2026-10-19 thay giới hạn 6 bảng/16 API trước đây: thêm UserSessions, 3 API quản lý phiên và introspection RFC 7662 dành cho Gateway. Tổng thiết kế 7 bảng/20 API. Giữ refresh token trong JSON cho Web/Android. **Chỉ thêm migration và docs, chưa code API.** Gateway dùng **Service JWT**. V6 **chỉ áp dụng khi RefreshTokens rỗng**, không tự thu hồi/xóa dữ liệu cũ. Không thêm Redis, JWT blacklist hoặc API quản lý role. [Danh mục nguồn](api/source-catalog.md) giữ nguyên 16 API ban đầu.
+Quyết định 2026-10-19 thay giới hạn 6 bảng/16 API trước đây: thêm UserSessions, 3 API quản lý phiên và introspection RFC 7662 dành cho Gateway. Tổng thiết kế 7 bảng/20 API. Giữ refresh token trong JSON cho Web/Android. **Chỉ thêm migration và docs, chưa code API.** Gateway dùng **Service JWT**. V6 **chỉ áp dụng khi RefreshTokens rỗng**, không tự thu hồi/xóa dữ liệu cũ. Không thêm Redis, JWT blacklist hoặc API quản lý role. [Danh mục nguồn](../api/source-catalog.md) giữ nguyên 16 API ban đầu.
 
 <a id="deferred-service-auth"></a>
 
@@ -149,7 +187,7 @@ UC08 A1 tự liên kết Google identity chưa tồn tại với tài khoản Lo
 
 Server phải xác minh Google ID Token hợp lệ trước khi sử dụng `sub`, email và trạng thái email đã xác minh; không coi email hoặc cờ xác minh do client tự khai là bằng chứng danh tính. Khi đủ điều kiện liên kết, thêm UserIdentities với `Provider = GOOGLE`, `ProviderUserId = Google sub`, `UserId` của tài khoản hiện có; không tạo Users mới, không thay mật khẩu hoặc role. User phải ACTIVE để đăng nhập, tạo session và nhận token; user BANNED không được cấp token.
 
-**Bổ sung UC08 ngày 2026-11-22.** Tự liên kết yêu cầu email Gmail hoặc Google Workspace đã xác minh. Với Workspace, dùng claim `hd` do Google ký. Tài khoản Local phải có mật khẩu và chưa gắn identity Google khác. Email đã thuộc tài khoản hiện có nhưng không đủ điều kiện liên kết trả `401 GOOGLE_TOKEN_INVALID`. Email bên thứ ba đã xác minh vẫn dùng được để đăng ký mới nếu chưa trùng. Q07 chốt đọc danh sách client ID từ cấu hình từng môi trường. [Triển khai UC08](user-google-auth.md)
+**Bổ sung UC08 ngày 2026-11-22.** Tự liên kết yêu cầu email Gmail hoặc Google Workspace đã xác minh. Với Workspace, dùng claim `hd` do Google ký. Tài khoản Local phải có mật khẩu và chưa gắn identity Google khác. Email đã thuộc tài khoản hiện có nhưng không đủ điều kiện liên kết trả `401 GOOGLE_TOKEN_INVALID`. Email bên thứ ba đã xác minh vẫn dùng được để đăng ký mới nếu chưa trùng. Q07 chốt đọc danh sách client ID từ cấu hình từng môi trường. [Triển khai UC08](../features/user-google-auth.md)
 
 <a id="google-registration-ttl"></a>
 
@@ -157,7 +195,7 @@ Server phải xác minh Google ID Token hợp lệ trước khi sử dụng `sub
 
 `registrationToken` dùng để hoàn tất đăng ký Google có thời hạn **10 phút (600 giây) kể từ lúc cấp**, không gia hạn. Khi người dùng sửa username trùng hoặc dữ liệu không hợp lệ, có thể gửi lại trong thời hạn còn lại; thao tác này không kéo dài TTL. Khi token hết hạn, người dùng thực hiện lại bước xác minh Google để nhận token mới.
 
-Token gắn với danh tính Google đã được server xác minh, chỉ dùng cho bước hoàn tất đăng ký, không thay thế access token hoặc refresh token. TTL 10 phút không tự bảo đảm dùng một lần; đã chốt chống đăng ký lặp dựa trên Google identity như bên dưới. Chính sách OTP và mật khẩu được chốt riêng bên dưới. [UC08 đã triển khai](user-google-auth.md).
+Token gắn với danh tính Google đã được server xác minh, chỉ dùng cho bước hoàn tất đăng ký, không thay thế access token hoặc refresh token. TTL 10 phút không tự bảo đảm dùng một lần; đã chốt chống đăng ký lặp dựa trên Google identity như bên dưới. Chính sách OTP và mật khẩu được chốt riêng bên dưới. [UC08 đã triển khai](../features/user-google-auth.md).
 
 <a id="google-replay"></a>
 
@@ -212,7 +250,7 @@ Quyết định này thay cách chia bước trong Word được đối chiếu 
 
 ## Schema JSON — Q09 chốt một phần ngày 2026-10-25
 
-Chủ dự án xác nhận đề xuất giữ envelope hiện có, bổ sung quy tắc bắt buộc/null/validation và tái sử dụng schema. Hợp đồng HTTP chi tiết duy trì tại [quy tắc schema JSON](api/json-schema.md), áp dụng cho 20 API hiện tại; chỉ cập nhật docs, chưa tạo OpenAPI hoặc code API.
+Chủ dự án xác nhận đề xuất giữ envelope hiện có, bổ sung quy tắc bắt buộc/null/validation và tái sử dụng schema. Hợp đồng HTTP chi tiết duy trì tại [quy tắc schema JSON](../api/json-schema.md), áp dụng cho 20 API hiện tại; chỉ cập nhật docs, chưa tạo OpenAPI hoặc code API.
 
 - Envelope luôn có `success`, `messageCode`, `message`, `data`; `data` theo schema cụ thể hoặc null khi không trả dữ liệu. Introspection giữ form request và JSON RFC 7662 không bọc envelope.
 - Chốt bảng trường request bắt buộc/không null; `phoneNumber` khi đăng ký được bỏ qua hoặc null. Request JSON từ chối trường ngoài danh sách, dùng `additionalProperties: false` khi mô tả schema.
@@ -226,7 +264,7 @@ Required/null response và biến thể Google được chốt bổ sung tại [
 
 ## Schema response — Q09 chốt bổ sung ngày 2026-10-25
 
-Chủ dự án xác nhận đề xuất schema response sau khi làm rõ required/null, tái sử dụng cấu trúc và các biến thể Google. Chi tiết trường/kiểu và phạm vi áp dụng duy trì tại [schema response](api/json-schema.md#responses); chỉ cập nhật tài liệu, chưa tạo OpenAPI hoặc code API.
+Chủ dự án xác nhận đề xuất schema response sau khi làm rõ required/null, tái sử dụng cấu trúc và các biến thể Google. Chi tiết trường/kiểu và phạm vi áp dụng duy trì tại [schema response](../api/json-schema.md#responses); chỉ cập nhật tài liệu, chưa tạo OpenAPI hoặc code API.
 
 - Mọi trường liệt kê trong UserProfile, TokenPair, OtpRequestResult, InternalUserSummary, UserStatusResult và GoogleRegistrationResult đều bắt buộc xuất hiện. Chỉ UserProfile.phoneNumber nhận null; các trường khác của các schema này không null. Mảng rỗng trả `[]`. Giữ nguyên nhóm trường hiện hành, `data.user`/`data.token` khi hoàn tất đăng ký Google và `data: null` ở bốn thao tác không trả dữ liệu của 16 API gốc.
 - Ba biến thể đăng nhập Google giữ hai cờ boolean bắt buộc: identity đã có false/false, tự liên kết false/true, cần đăng ký true/false theo thứ tự isNewUser/accountLinked. Nhánh đăng nhập có nhóm token và cờ; nhánh cần đăng ký có nhóm dữ liệu đăng ký và cờ.
@@ -239,14 +277,14 @@ Schema phiên/phân trang, revokedCount và ba mã thành công API phiên đã 
 
 ## Response API phiên — Q09 chốt bổ sung ngày 2026-10-26
 
-Chủ dự án xác nhận đề xuất hoàn thiện ba API quản lý phiên UC10–UC12. Tổng phạm vi vẫn là 20 API; schema response của 16 API gốc và ba API phiên đã chốt, [introspection](#introspection-contract) được chốt bổ sung cùng ngày. Chỉ cập nhật docs, chưa tạo OpenAPI hoặc triển khai API. Chi tiết trường/kiểu duy trì tại [API phiên](api/sessions.md#session-list), schema liên kết tại [schema JSON](api/json-schema.md#session-responses).
+Chủ dự án xác nhận đề xuất hoàn thiện ba API quản lý phiên UC10–UC12. Tổng phạm vi vẫn là 20 API; schema response của 16 API gốc và ba API phiên đã chốt, [introspection](#introspection-contract) được chốt bổ sung cùng ngày. Chỉ cập nhật docs, chưa tạo OpenAPI hoặc triển khai API. Chi tiết trường/kiểu duy trì tại [API phiên](../api/sessions.md#session-list), schema liên kết tại [schema JSON](../api/json-schema.md#session-responses).
 
 - SessionItem luôn có id, deviceName, clientType, createdAt, lastSeenAt, expiresAt, isCurrent. Chỉ deviceName/clientType nhận null; deviceName tối đa 150 ký tự, clientType WEB/ANDROID nếu có. Session ID UUID, thời gian date-time UTC. lastSeenAt là hoạt động đã ghi nhận, không khẳng định online hoặc quyết định hết hạn.
 - UC10 liệt kê phiên của mình chưa thu hồi/chưa hết hạn. page integer/int32 từ 0, mặc định 0; size integer/int32 1–100, mặc định 20. Sắp xếp cố định createdAt giảm dần rồi id tăng dần. Sai kiểu/giới hạn trả 400. Trang vượt kết quả trả 200/items rỗng, giữ page/size được yêu cầu; không tự đưa phiên hiện tại lên đầu, phiên này có thể ở trang khác. Danh sách có thể thay đổi giữa các lần tải.
 - SessionPage luôn có items (array SessionItem, có thể rỗng), page, size, totalElements; không trường nào null. totalElements integer/int64 từ 0, đếm toàn bộ phiên phù hợp, không phải kích thước trang.
 - UC11 thành công HTTP 200/data null. Phiên đích của mình đã thu hồi hoặc hết hạn vẫn trả kết quả chung nếu phiên gọi hợp lệ; không ghi đè thời điểm/lý do thu hồi cũ, không cập nhật lại phiên hết hạn. Giữ lỗi 404 cho phiên không tồn tại/thuộc người khác và 400 khi chọn phiên hiện tại.
 - UC12 thành công HTTP 200, data chỉ có revokedCount bắt buộc/không null, integer/int64 từ 0. Chỉ đếm số phiên còn hiệu lực được chính thao tác này thu hồi thành công; không đếm phiên hiện tại, phiên đã thu hồi/hết hạn hoặc số refresh token. Không có phiên cần thu hồi/gọi lại khi chưa có phiên mới trả 0. Transaction thất bại trả lỗi, không trả số đếm một phần. Login mới sau thao tác vẫn được phép.
-- Chốt ba mã thành công: SESSION_LIST_SUCCESS, SESSION_REVOKE_SUCCESS, OTHER_SESSIONS_REVOKED; nội dung message là minh họa, client không so sánh chuỗi message. [HTTP/lỗi](api/http-errors.md#session-success-codes) duy trì ánh xạ.
+- Chốt ba mã thành công: SESSION_LIST_SUCCESS, SESSION_REVOKE_SUCCESS, OTHER_SESSIONS_REVOKED; nội dung message là minh họa, client không so sánh chuỗi message. [HTTP/lỗi](../api/http-errors.md#session-success-codes) duy trì ánh xạ.
 
 Các mã thành công của 16 API gốc và bộ mã validation được [chốt bổ sung cùng ngày](#response-code-contract), [introspection](#introspection-contract) cũng đã chốt schema/lỗi/header. Tình huống/mã ngoài danh mục và xác thực nội bộ vẫn còn mở. Quyết định này không chốt mã lý do thu hồi nội bộ, lịch cập nhật LastSeenAt hoặc thời gian xóa UserSessions.
 
@@ -254,7 +292,7 @@ Các mã thành công của 16 API gốc và bộ mã validation được [chố
 
 ## HTTP và lỗi — Q09 chốt một phần ngày 2026-10-25
 
-Chủ dự án xác nhận đề xuất HTTP status, danh mục messageCode và envelope lỗi. Chi tiết và ánh xạ vào 20 operation duy trì tại [HTTP/lỗi](api/http-errors.md); chỉ cập nhật tài liệu, chưa viết code hoặc OpenAPI.
+Chủ dự án xác nhận đề xuất HTTP status, danh mục messageCode và envelope lỗi. Chi tiết và ánh xạ vào 20 operation duy trì tại [HTTP/lỗi](../api/http-errors.md); chỉ cập nhật tài liệu, chưa viết code hoặc OpenAPI.
 
 - Thành công dùng 200; đăng ký Local và hoàn tất đăng ký Google dùng 201. V1 dùng 400 cho lỗi định dạng/validation, không dùng 422; giữ 401/403/404/409/429/500/503 theo nhóm nguyên nhân, method/media type sai dùng 405/415.
 - Lỗi giữ envelope bốn trường với success false; validation dùng `VALIDATION_ERROR` và `data.errors` không rỗng, mỗi phần tử có `field`, `code`, `message`; `$` chỉ toàn bộ body. Lỗi nghiệp vụ/xác thực không cần chỉ ra trường dùng data null. Không trả lại dữ liệu xác thực đã nhập hoặc thông tin nội bộ.
@@ -268,11 +306,11 @@ Q09 còn mở cho các trường hợp/mã ngoài [danh mục mã phản hồi](
 
 ## Danh mục mã phản hồi — Q09 chốt bổ sung ngày 2026-10-26
 
-Chủ dự án xác nhận đề xuất giữ các mã lỗi đã chốt, xác nhận mã thành công đang có trong ví dụ và bổ sung các mã còn thiếu. Danh mục/ánh xạ đầy đủ duy trì tại [HTTP/lỗi](api/http-errors.md); chỉ cập nhật docs, chưa tạo OpenAPI hoặc code API.
+Chủ dự án xác nhận đề xuất giữ các mã lỗi đã chốt, xác nhận mã thành công đang có trong ví dụ và bổ sung các mã còn thiếu. Danh mục/ánh xạ đầy đủ duy trì tại [HTTP/lỗi](../api/http-errors.md); chỉ cập nhật docs, chưa tạo OpenAPI hoặc code API.
 
-- Chốt mã thành công của 16 API gốc theo đề xuất, gồm ba nhánh của POST /api/v1/auth/google; tên/HTTP status theo [bảng mã thành công](api/http-errors.md#success-codes). Riêng thiết lập mật khẩu chốt PASSWORD_SET_SUCCESS, thay SET_PASSWORD_SUCCESS trong ví dụ cũ; danh mục nguồn giữ tên lịch sử. Cùng ba mã API phiên đã chốt, 19 API dùng envelope có danh mục thành công xác định. Introspection không dùng messageCode.
+- Chốt mã thành công của 16 API gốc theo đề xuất, gồm ba nhánh của POST /api/v1/auth/google; tên/HTTP status theo [bảng mã thành công](../api/http-errors.md#success-codes). Riêng thiết lập mật khẩu chốt PASSWORD_SET_SUCCESS, thay SET_PASSWORD_SUCCESS trong ví dụ cũ; danh mục nguồn giữ tên lịch sử. Cùng ba mã API phiên đã chốt, 19 API dùng envelope có danh mục thành công xác định. Introspection không dùng messageCode.
 - Bổ sung AUTHENTICATION_REQUIRED (401) khi chưa cung cấp thông tin xác thực cho API được bảo vệ, METHOD_NOT_ALLOWED (405) và UNSUPPORTED_MEDIA_TYPE (415). Dùng envelope lỗi, success false, data null; không dùng mã thiếu xác thực thay validation trường password thiếu trong JSON login. Thông tin xác thực đã cung cấp nhưng sai dùng mã tương ứng; hợp đồng xác thực service còn Q03. Không tự áp ba mã này cho introspection.
-- Chốt [10 mã con validation](api/http-errors.md#validation-codes): REQUIRED, TYPE_MISMATCH, NOT_BLANK, INVALID_LENGTH, INVALID_FORMAT, INVALID_VALUE, OUT_OF_RANGE, UNKNOWN_FIELD, EMPTY_PATCH và PASSWORD_MISMATCH. Dùng HTTP 400/messageCode VALIDATION_ERROR, mã con nằm trong data.errors[].code. JSON hỏng/thiếu toàn bộ body bắt buộc giữ INVALID_REQUEST. Chỉ áp dụng quy tắc của trường; không tự cấm khoảng trắng hoặc trim mật khẩu/token.
+- Chốt [10 mã con validation](../api/http-errors.md#validation-codes): REQUIRED, TYPE_MISMATCH, NOT_BLANK, INVALID_LENGTH, INVALID_FORMAT, INVALID_VALUE, OUT_OF_RANGE, UNKNOWN_FIELD, EMPTY_PATCH và PASSWORD_MISMATCH. Dùng HTTP 400/messageCode VALIDATION_ERROR, mã con nằm trong data.errors[].code. JSON hỏng/thiếu toàn bộ body bắt buộc giữ INVALID_REQUEST. Chỉ áp dụng quy tắc của trường; không tự cấm khoảng trắng hoặc trim mật khẩu/token.
 - Giữ mã nghiệp vụ/token/OTP đã chốt. Bổ sung ánh xạ hoàn tất đăng ký Google: email trong registrationToken đã được tài khoản khác sử dụng trước khi hoàn tất trả 409 EMAIL_ALREADY_EXISTS, rollback đăng ký, hướng người dùng quay lại đăng nhập Google theo luồng đã xác nhận.
 - Giữ ngoại lệ LOGOUT_SUCCESS với token không tìm thấy và thông báo chung PASSWORD_RESET_CODE_SENT khi email không tồn tại. Tên mã không tự chốt hành vi gửi email lỗi tại Q06 hoặc retry/quản trị tại Q10. Nội dung message chỉ để hiển thị, không dùng làm điều kiện xử lý của client.
 
@@ -282,7 +320,7 @@ Q09 vẫn mở cho tình huống/mã ngoài danh mục đã nêu; [introspection
 
 ## Introspection — Q09 và nguồn roles của Q14 chốt ngày 2026-10-26
 
-Chủ dự án xác nhận bộ hợp đồng introspection: request form, hai biến thể response thành công, nguồn roles, body lỗi và header. Tất cả 20 API đã có schema request/response được xác nhận trong phạm vi được nêu; điều này không đồng nghĩa hoàn tất toàn bộ security/hành vi tích hợp hoặc đã triển khai. Chi tiết request/response duy trì tại [introspection](api/sessions.md#introspect), bộ lỗi/header tại [HTTP/lỗi](api/http-errors.md#introspection-errors).
+Chủ dự án xác nhận bộ hợp đồng introspection: request form, hai biến thể response thành công, nguồn roles, body lỗi và header. Tất cả 20 API đã có schema request/response được xác nhận trong phạm vi được nêu; điều này không đồng nghĩa hoàn tất toàn bộ security/hành vi tích hợp hoặc đã triển khai. Chi tiết request/response duy trì tại [introspection](../api/sessions.md#introspect), bộ lỗi/header tại [HTTP/lỗi](../api/http-errors.md#introspection-errors).
 
 - Request chỉ nhận token bắt buộc/string không rỗng và token_type_hint tùy chọn/string; giữ nguyên token, không trim. Thiếu/rỗng token, lặp tham số hoặc trường ngoài danh sách trả 400 invalid_request. Hint chỉ là gợi ý, không giới hạn bằng enum access_token và có thể bị bỏ qua để xác định loại token thực tế.
 - Gateway chỉ được introspect user access token. Refresh token, registrationToken hoặc Service JWT gửi vào trường token trả 200/active false. Hint refresh_token với user access token hợp lệ vẫn kiểm tra access token. Kiểm tra danh tính/quyền Gateway trước khi xử lý token người dùng.
@@ -396,7 +434,7 @@ SMTP nhận thư chưa bảo đảm thư đã vào Inbox. Nếu tiến trình d�
 
 Bổ sung hai mã dùng envelope chung, success false và data null: HTTP 401 SERVICE_TOKEN_INVALID khi Service JWT đã cung cấp nhưng sai/hết hạn; HTTP 401 ADMIN_ACTOR_INVALID khi token quản trị viên đã cung cấp nhưng sai/hết hạn/phiên mất hiệu lực. Thiếu xác thực dùng AUTHENTICATION_REQUIRED; thiếu quyền hoặc khóa ADMIN bị cấm dùng ACCESS_DENIED. SMTP tạm lỗi dùng SERVICE_UNAVAILABLE với ngoại lệ PASSWORD_RESET ở [Q06](#otp-email-delivery).
 
-Thứ tự kiểm tra API nội bộ theo [Q03](#internal-service-auth). Giữ nguyên body lỗi/header introspection riêng, không áp hai mã mới cho introspection và không đặt thứ tự ưu tiên cho mọi tổ hợp validation. Danh mục/ánh xạ duy trì tại [HTTP/lỗi](api/http-errors.md). Q09 chỉ còn tình huống/mã/chi tiết ngoài phần đã xác nhận; cấu hình Service JWT Q03/Q11a tiếp tục PENDING DECISION, user access token Q14 đã chốt riêng.
+Thứ tự kiểm tra API nội bộ theo [Q03](#internal-service-auth). Giữ nguyên body lỗi/header introspection riêng, không áp hai mã mới cho introspection và không đặt thứ tự ưu tiên cho mọi tổ hợp validation. Danh mục/ánh xạ duy trì tại [HTTP/lỗi](../api/http-errors.md). Q09 chỉ còn tình huống/mã/chi tiết ngoài phần đã xác nhận; cấu hình Service JWT Q03/Q11a tiếp tục PENDING DECISION, user access token Q14 đã chốt riêng.
 
 <a id="user-security-uc02"></a>
 
@@ -410,7 +448,7 @@ Thứ tự kiểm tra API nội bộ theo [Q03](#internal-service-auth). Giữ n
 - Login giữ khóa PESSIMISTIC_WRITE trên user đến commit; tạo phiên/refresh token và ký JWT trong cùng transaction. Lỗi ký/lưu/commit rollback; controller chỉ trả kết quả sau commit. Mỗi login thành công tạo phiên mới, không thu hồi phiên cũ. Các writer tiếp theo phải khóa cùng user để tuần tự hóa.
 - Runtime stateless, tắt Basic/form login/logout mặc định/CSRF và default user tự sinh; chỉ GET tài liệu và path login công khai. Các đường còn lại giữ bảo vệ user Bearer cho đến khi endpoint tương ứng được yêu cầu triển khai. Không thêm CORS, rate limit login, JWKS, Redis hoặc blacklist.
 
-Implementation, cấu hình và giới hạn hiện hành duy trì tại [bảo mật người dùng](user-security.md); kết quả kiểm thử tại [hướng dẫn phát triển](development.md#kiểm-thử-hiện-có). Các quyết định lịch sử không đồng nghĩa các endpoint còn lại đã chạy.
+Implementation, cấu hình và giới hạn hiện hành duy trì tại [bảo mật người dùng](../features/user-security.md); kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có). Các quyết định lịch sử không đồng nghĩa các endpoint còn lại đã chạy.
 
 <a id="refresh-logout-uc03-uc04"></a>
 
@@ -424,7 +462,7 @@ Chủ dự án duyệt kế hoạch và yêu cầu triển khai hai endpoint hi�
 - UC04 tiếp tục chấp nhận token cũ/hết hạn/đã rotation còn xác định được phiên, không yêu cầu user ACTIVE. Phiên còn hiệu lực ghi lý do LOGOUT và thu hồi refresh token còn hiệu lực cùng transaction; phiên đã kết thúc hoặc token không xác định được phiên trả kết quả chung, không ghi đè lịch sử. Lỗi database/commit không chuyển thành thành công.
 - Hai endpoint dùng refresh token trong JSON, bỏ qua Bearer cũ/sai và không nhận token qua cookie/query/Authorization. Mọi response, gồm lỗi validation/nghiệp vụ, có Cache-Control no-store. Các path khác giữ bảo vệ hiện có.
 
-Implementation tại [bảo mật UC03–UC04](user-security.md#refresh-và-logout-uc03uc04); HTTP tại [refresh](api/current-contract.md#refresh), [logout](api/current-contract.md#logout) và [bộ lỗi](api/http-errors.md#operations).
+Implementation tại [bảo mật UC03–UC04](../features/user-security.md#refresh-và-logout-uc03uc04); HTTP tại [refresh](../api/current-contract.md#refresh), [logout](../api/current-contract.md#logout) và [bộ lỗi](../api/http-errors.md#operations).
 
 <a id="user-profile-uc06"></a>
 
@@ -438,7 +476,7 @@ Chủ dự án duyệt kế hoạch và yêu cầu triển khai GET/PATCH hồ s
 - Trigger V5 giữ UpdatedAt; cùng giá trị vẫn thành công và không đổi timestamp. Không sửa phiên/token, LastSeenAt, mật khẩu, role, trạng thái hoặc identity. Dựng DTO trong transaction, chỉ trả thành công sau commit; lỗi lưu/dựng DTO/commit rollback.
 - Giữ filter Bearer và các lỗi đã chốt; không thêm Service JWT, dependency hoặc migration. Không mở lại các quyết định còn chờ ngoài UC06.
 
-Implementation và cách kiểm thử duy trì tại [hồ sơ cá nhân](user-profile.md); ranh giới transaction tại [requirements](requirements.md#ranh-giới-transaction).
+Implementation và cách kiểm thử duy trì tại [hồ sơ cá nhân](../features/user-profile.md); ranh giới transaction tại [requirements](../design/requirements.md#ranh-giới-transaction).
 
 <a id="user-password-uc07"></a>
 
@@ -452,7 +490,7 @@ Chủ dự án duyệt kế hoạch và yêu cầu triển khai PUT /api/v1/user
 - Đổi hash và thu hồi mọi phiên/token còn hiệu lực, kể cả phiên gọi, cùng transaction; chỉ trả 200 PASSWORD_CHANGE_SUCCESS/data null sau commit. Lỗi hash/lưu/thu hồi/commit rollback; không cấp token mới. Client xóa token và đăng nhập lại.
 - Giữ identity Google, roles, hồ sơ, LastSeenAt, metadata và liên kết rotation. UpdatedAt do trigger V5 quản lý. Không thêm Service JWT, dependency hoặc cleanup.
 
-Implementation và kiểm thử duy trì tại [mật khẩu](user-password.md); hợp đồng HTTP tại [UC07](api/current-contract.md#password-change). Các mục PENDING DECISION ngoài UC07 giữ nguyên.
+Implementation và kiểm thử duy trì tại [mật khẩu](../features/user-password.md); hợp đồng HTTP tại [UC07](../api/current-contract.md#password-change). Các mục PENDING DECISION ngoài UC07 giữ nguyên.
 
 <a id="user-sessions-uc10-uc12"></a>
 
@@ -466,7 +504,7 @@ Chủ dự án chọn hai mã RevocationReason riêng: UC11 SESSION_REVOKED, UC1
 - UC12 chỉ chọn các phiên khác còn hiệu lực; thu hồi token còn hiệu lực thuộc nhóm phiên đó trước, rồi thu hồi phiên, cùng transaction/now. Không xử lý lại token của phiên đã kết thúc. Giữ phiên hiện tại và token của nó. revokedCount đếm số phiên thực sự cập nhật, không đếm token.
 - Chỉ trả thành công sau commit; lỗi ghi/dựng kết quả/commit rollback toàn bộ. Giữ lịch sử đã hết hạn/thu hồi, liên kết rotation, metadata, LastSeenAt và các dữ liệu ngoài phiên/token. Không thêm cleanup, Service JWT hoặc introspection.
 
-Implementation tại [quản lý phiên](user-sessions.md), HTTP tại [API phiên](api/sessions.md), kiểm thử tại [development](development.md#kiểm-thử-hiện-có). Chính sách cập nhật LastSeenAt chung và mã lý do khóa tài khoản vẫn chưa chốt.
+Implementation tại [quản lý phiên](../features/user-sessions.md), HTTP tại [API phiên](../api/sessions.md), kiểm thử tại [development](../guides/development.md#kiểm-thử-hiện-có). Chính sách cập nhật LastSeenAt chung và mã lý do khóa tài khoản vẫn chưa chốt.
 
 <a id="gateway-introspection-implementation"></a>
 
@@ -477,7 +515,7 @@ Chủ dự án duyệt kế hoạch triển khai endpoint theo hợp đồng hi�
 - Giữ [quyết định hoãn Service JWT](#deferred-service-auth): mặc định tin tưởng service gọi, xác minh user access token từ form cùng user/phiên/roles; Service JWT/quyền Gateway và các lỗi 401 riêng bổ sung sau khi hoàn tất chức năng.
 - Tái sử dụng transaction readOnly của authenticator hiện hữu, không mở transaction bao ngoài hoặc khóa user; bắt lỗi inactive sau khi transaction xác thực kết thúc. Không ghi LastSeenAt hoặc cache kết quả.
 - Giữ request form/JSON riêng, schema, lỗi/header đã xác nhận; query/cookie/Authorization không thay token trong form. Không chuyển lỗi hạ tầng thành active false.
-- Đây là endpoint User Service, không phải triển khai Gateway hoặc hoàn tất bảo mật service. Chi tiết implementation tại [API phiên/introspection](api/sessions.md#introspect); các quyết định còn mở giữ nguyên.
+- Đây là endpoint User Service, không phải triển khai Gateway hoặc hoàn tất bảo mật service. Chi tiết implementation tại [API phiên/introspection](../api/sessions.md#introspect); các quyết định còn mở giữ nguyên.
 
 <a id="internal-user-get-implementation"></a>
 
@@ -488,7 +526,7 @@ Chủ dự án yêu cầu thực hiện kế hoạch GET /api/v1/internal/users/
 - Áp dụng quyết định hoãn Service JWT ngày 2026-11-10. Chain riêng cho đúng mẫu path tra cứu mặc định tin tưởng service gọi, bỏ qua Authorization; đặt Cache-Control no-store cho cả thành công/lỗi. Service JWT/users:read và lỗi 401/403 giữ trong hợp đồng đích cho bước sau.
 - Service dùng READ_COMMITTED/readOnly, đọc user và roles hiện tại bằng repository hiện hữu, dựng InternalUserSummary trong transaction. Roles sắp xếp theo tên từ truy vấn; mảng rỗng trả []. Trả cả ACTIVE/BANNED, không yêu cầu phiên người dùng để tra cứu.
 - ID integer dương/int32, validation theo bộ mã hiện hữu; user không tồn tại trả 404 USER_NOT_FOUND. Lỗi hạ tầng giữ 503/500 theo nền tảng.
-- Phạm vi đợt này là operation đọc trên 7 bảng/V1–V6. Chi tiết implementation duy trì tại [tích hợp nội bộ](api/internal-integration.md#tra-cứu-user), kết quả test tại [development](development.md#kiểm-thử-hiện-có).
+- Phạm vi đợt này là operation đọc trên 7 bảng/V1–V6. Chi tiết implementation duy trì tại [tích hợp nội bộ](../api/internal-integration.md#tra-cứu-user), kết quả test tại [development](../guides/development.md#kiểm-thử-hiện-có).
 
 <a id="internal-user-status-implementation"></a>
 
@@ -500,4 +538,4 @@ Chủ dự án chọn ACCOUNT_BANNED làm RevocationReason khi khóa; X-Admin-Ac
 - Chuyển ACTIVE sang BANNED cập nhật status và thu hồi mọi phiên/token chưa thu hồi, chưa hết hạn cùng transaction/now. Token còn hiệu lực vẫn được thu hồi khi phiên chứa nó đã kết thúc. Giữ lịch sử đã kết thúc, LastSeenAt, metadata và liên kết rotation; phiên do thao tác thu hồi ghi ACCOUNT_BANNED.
 - Cấm yêu cầu BANNED cho đối tượng ADMIN, kể cả tự khóa hoặc đối tượng đã BANNED. Trạng thái trùng trả 200 nhưng không ghi lại user/phiên/token; mở khóa không phục hồi phiên/token. Chỉ trả thành công sau commit; lỗi ghi/thu hồi/commit rollback.
 - Audit log sau commit, kể cả cùng trạng thái: actor, user đích, trạng thái trước/sau, thời gian UTC và request ID UUID server tạo. Service là UNVERIFIED_INTERNAL_CALLER, serviceAuthenticated=false; không thêm header bắt buộc/bảng audit. Lỗi log sau commit không đảo kết quả thành công; log không nguyên tử/bền vững cùng database, có thể mất khi tiến trình dừng.
-- Giữ hoãn Service JWT: Authorization bị bỏ qua trên đúng path trạng thái, không xác minh danh tính/quyền service. Actor vẫn bắt buộc; không mở rộng API khác. Implementation tại [tích hợp nội bộ](api/internal-integration.md#cap-nhat-trang-thai-implementation).
+- Giữ hoãn Service JWT: Authorization bị bỏ qua trên đúng path trạng thái, không xác minh danh tính/quyền service. Actor vẫn bắt buộc; không mở rộng API khác. Implementation tại [tích hợp nội bộ](../api/internal-integration.md#cap-nhat-trang-thai-implementation).

@@ -1,6 +1,6 @@
 # Đăng ký Local UC01
 
-Triển khai ngày 2026-11-20. API [xin mã đăng ký](api/current-contract.md#register-request-code) trả `200 REGISTER_CODE_SENT` sau khi SMTP chấp nhận thư. API [hoàn tất đăng ký](api/current-contract.md#register) trả `201 REGISTER_SUCCESS` với `UserProfile`. Người dùng đăng nhập riêng qua UC02.
+Triển khai ngày 2026-11-20. API [xin mã đăng ký](../api/current-contract.md#register-request-code) trả `200 REGISTER_CODE_SENT` sau khi SMTP chấp nhận thư. API [hoàn tất đăng ký](../api/current-contract.md#register) trả `201 REGISTER_SUCCESS` với `UserProfile`. Người dùng đăng nhập riêng qua UC02.
 
 ## Cấp và xác minh OTP
 
@@ -13,4 +13,4 @@ Triển khai ngày 2026-11-20. API [xin mã đăng ký](api/current-contract.md#
 
 Sau khi xác minh mã, service hash mật khẩu bằng Argon2id, tạo user `ACTIVE`, gán `READER` và cập nhật `UsedAt` cùng transaction. Trùng username/email dùng mã `409` theo constraint hiện có. Lỗi ghi hoặc commit rollback toàn bộ thao tác và mã có thể thử lại nếu còn hiệu lực.
 
-Xem [cấu hình OTP và SMTP](local-development.md#cau-hinh-otp-smtp) và [kiểm thử](development.md#kiểm-thử-hiện-có).
+Xem [cấu hình OTP và SMTP](../guides/local-development.md#cau-hinh-otp-smtp) và [kiểm thử](../guides/development.md#kiểm-thử-hiện-có).

@@ -1,16 +1,14 @@
 # Quy tắc schema JSON đã xác nhận
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](../user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
+Chủ dự án chốt phần schema JSON của Q09 ngày 2026-10-25, bổ sung required/null response, các biến thể Google và quy tắc mở rộng response cùng ngày; chốt schema ba API phiên và introspection ngày 2026-10-26. **Cả 20 API V1 đã triển khai cùng [OpenAPI/Swagger UI](openapi.md); xem tổng quan tại [docs/README.md](../README.md).** Tài liệu này duy trì quy tắc HTTP dùng chung; quyết định và phạm vi xác nhận tại [sổ quyết định](../decisions/confirmed-decisions.md#json-schema-contract), [schema response](../decisions/confirmed-decisions.md#response-schema-contract), [API phiên](../decisions/confirmed-decisions.md#session-response-contract) và [introspection](../decisions/confirmed-decisions.md#introspection-contract). Tra cứu từng operation tại [bản đồ 20 API](README.md).
 
-Chủ dự án chốt phần schema JSON của Q09 ngày 2026-10-25, bổ sung required/null response, các biến thể Google và quy tắc mở rộng response cùng ngày; chốt schema ba API phiên và introspection ngày 2026-10-26. **Hợp đồng đã xác nhận; login/refresh/logout UC02–UC04, GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và quản lý phiên UC10–UC12 và introspection đã triển khai (introspection ngày 2026-11-15), 8 operation khác còn thiết kế. Đã có [OpenAPI/Swagger UI](openapi.md) từ ngày 2026-11-01.** Tài liệu này duy trì quy tắc HTTP dùng chung; quyết định và phạm vi xác nhận tại [sổ quyết định](../confirmed-decisions.md#json-schema-contract), [schema response](../confirmed-decisions.md#response-schema-contract), [API phiên](../confirmed-decisions.md#session-response-contract) và [introspection](../confirmed-decisions.md#introspection-contract). Tra cứu từng operation tại [bản đồ 20 API](README.md). [GET user nội bộ](internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
-
-Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đã chốt, gồm ba API phiên, danh mục mã phản hồi và [introspection](../confirmed-decisions.md#introspection-contract) bổ sung ngày 2026-10-26. Tổng phạm vi 20 API: 19 API dùng envelope, introspection dùng JSON riêng; tất cả đã có schema request/response trong phạm vi được xác nhận. Hành vi tích hợp được chốt bổ sung ngày 2026-10-31 theo mục cuối tài liệu; cấu hình JWT và tình huống/mã ngoài danh mục vẫn còn mở. Không suy ra hợp đồng hoàn chỉnh từ ví dụ.
+Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đã chốt, gồm ba API phiên, danh mục mã phản hồi và [introspection](../decisions/confirmed-decisions.md#introspection-contract) bổ sung ngày 2026-10-26. Tổng phạm vi 20 API: 19 API dùng envelope, introspection dùng JSON riêng; tất cả đã có schema request/response trong phạm vi được xác nhận. Hành vi tích hợp được chốt bổ sung ngày 2026-10-31 theo mục cuối tài liệu; cấu hình JWT và tình huống/mã ngoài danh mục vẫn còn mở. Không suy ra hợp đồng hoàn chỉnh từ ví dụ.
 
 <a id="envelope"></a>
 
 ## Envelope
 
-**Trạng thái ngày 2026-11-10:** login UC02 và nền tảng bảo mật đã triển khai; các operation còn lại tiếp tục là thiết kế. Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../user-security.md).
+**Trạng thái ngày 2026-11-10:** login UC02 và nền tảng bảo mật đã triển khai; các operation còn lại tiếp tục là thiết kế. Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
 
 Các API dùng envelope luôn trả đủ bốn trường:
 
@@ -58,10 +56,10 @@ Mọi request JSON từ chối trường ngoài danh sách, biểu diễn bằng
 | --- | --- |
 | `userName` | Chuẩn hóa trim/lowercase trước lưu và tra cứu; sau chuẩn hóa dài 1–50 ký tự; không whitespace, ký tự điều khiển hoặc `@`, phù hợp V3 |
 | `email` | Trim/lowercase, tối đa 255 ký tự, kiểm tra định dạng email; không whitespace/ký tự điều khiển theo V3. OTP mới chứng minh quyền truy cập email |
-| `identifier` | Chuỗi username/email, phân loại theo `@`, chuẩn hóa và kiểm tra theo trường tương ứng như [mô hình dữ liệu](../data-model.md#lưu-ý-cho-bước-triển-khai-backend) |
+| `identifier` | Chuỗi username/email, phân loại theo `@`, chuẩn hóa và kiểm tra theo trường tương ứng như [mô hình dữ liệu](../design/data-model.md#lưu-ý-cho-bước-triển-khai-backend) |
 | `fullName` | Trim, dài 1–150 ký tự sau chuẩn hóa; cho phép Unicode/khoảng trắng giữa các từ, không trắng toàn bộ hoặc chứa ký tự điều khiển |
 | `phoneNumber` | Khi là string: 8–15 chữ số ASCII, có thể bắt đầu bằng một dấu `+`; pattern `^\+?[0-9]{8,15}$`. Không cố định đầu số Việt Nam; chuỗi rỗng hoặc có dấu cách/dấu phân cách không hợp lệ |
-| Mật khẩu mới | Khi đăng ký, đổi, reset hoặc thiết lập: 6–128 ký tự, Unicode/khoảng trắng được phép, không trim/cắt ngắn; giữ [chính sách mật khẩu](../confirmed-decisions.md#otp-password-policy) |
+| Mật khẩu mới | Khi đăng ký, đổi, reset hoặc thiết lập: 6–128 ký tự, Unicode/khoảng trắng được phép, không trim/cắt ngắn; giữ [chính sách mật khẩu](../decisions/confirmed-decisions.md#otp-password-policy) |
 | `confirmPassword` | Phải khớp chính xác mật khẩu mới; quy tắc so sánh ghi trong mô tả và kiểm tra phía server, không chỉ dựa vào schema kiểu string |
 | `verificationCode` | string đúng 6 chữ số ASCII, pattern `^[0-9]{6}$`; giữ được số 0 ở đầu |
 | Token trong JSON | string không rỗng, giữ nguyên giá trị, không trim hoặc lowercase; kiểm tra hiệu lực/mục đích theo từng loại token |
@@ -122,6 +120,8 @@ Dùng chung cho đăng ký Local, xem/cập nhật hồ sơ và `data.user` khi 
 | `linkedProviders` | array các string | Không |
 
 Áp dụng kiểu dữ liệu/validation đã chốt khi tương ứng. `phoneNumber` luôn xuất hiện, chưa có hoặc đã xóa thì trả null. `roles` và `linkedProviders` không có phần tử thì trả `[]`; hỗ trợ nhiều role, không thêm API quản lý role. Không tự thêm timestamp hoặc trường hồ sơ mới.
+
+[Schema mở rộng riêng cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) và [schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) thuộc hợp đồng Wallet đang ở trạng thái thiết kế.
 
 ### TokenPair
 
@@ -219,4 +219,4 @@ Introspection là API thứ 20, không dùng envelope/messageCode chung. Request
 
 Nguồn roles của Q14 đã chốt từ UserRoles/Roles tại thời điểm kiểm tra. Kiểm tra danh tính/quyền Gateway trước xử lý token người dùng; lỗi hạ tầng không trở thành inactive. Mọi response có Content-Type application/json, Cache-Control no-store.
 
-Schema của 20 API đã xác nhận; danh mục mã thành công áp dụng cho 19 API dùng envelope, introspection không có messageCode. Ngày 2026-10-31 chốt [Service JWT/quyền và header actor Admin](../confirmed-decisions.md#internal-service-auth), [hành vi SMTP](../confirmed-decisions.md#otp-email-delivery), [quản trị trạng thái](../confirmed-decisions.md#admin-status-contract), [lỗi tích hợp bổ sung](../confirmed-decisions.md#integration-error-contract) và [user access token Q14](../confirmed-decisions.md#access-token-key-pair). User JWT có issuer chung urn:library:user-service, aud ["library-api"] và header kid user-access-v1; kid không thêm vào JSON cấp token hoặc response introspection. X-Admin-Access-Token là header xác thực bổ sung của API trạng thái, không thêm trường JSON. Chỉ cấu hình Service JWT Q03/Q11a vẫn PENDING DECISION; Q06 chỉ còn lựa chọn/cấu hình môi trường SMTP, Q09 chỉ còn tình huống/mã ngoài danh mục.
+Schema của 20 API đã xác nhận; danh mục mã thành công áp dụng cho 19 API dùng envelope, introspection không có messageCode. Ngày 2026-10-31 chốt [Service JWT/quyền và header actor Admin](../decisions/confirmed-decisions.md#internal-service-auth), [hành vi SMTP](../decisions/confirmed-decisions.md#otp-email-delivery), [quản trị trạng thái](../decisions/confirmed-decisions.md#admin-status-contract), [lỗi tích hợp bổ sung](../decisions/confirmed-decisions.md#integration-error-contract) và [user access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair). User JWT có issuer chung urn:library:user-service, aud ["library-api"] và header kid user-access-v1; kid không thêm vào JSON cấp token hoặc response introspection. X-Admin-Access-Token là header xác thực bổ sung của API trạng thái, không thêm trường JSON. Chỉ cấu hình Service JWT Q03/Q11a vẫn PENDING DECISION; Q06 chỉ còn lựa chọn/cấu hình môi trường SMTP, Q09 chỉ còn tình huống/mã ngoài danh mục.

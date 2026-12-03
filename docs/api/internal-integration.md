@@ -1,14 +1,12 @@
 # Tích hợp nội bộ
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](../user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
+Cả 3 API nội bộ V1 (**GET user nội bộ**, **PATCH trạng thái** và **introspection**) đều đã triển khai trong giai đoạn mặc định tin tưởng service; Gateway và Service JWT thuộc giai đoạn sau. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md). Nguồn: Excel Sheet1 hàng 18–19 và [quyết định đã xác nhận](../decisions/confirmed-decisions.md). Tài liệu này duy trì trách nhiệm và điều kiện tích hợp; request/response nằm tại [16 API hiện hành](current-contract.md) và [API phiên/introspection](sessions.md).
 
-Trạng thái: **GET user nội bộ và introspection đã triển khai ngày 2026-11-15; PATCH trạng thái đã triển khai ngày 2026-11-17**, tại mốc đó tổng 12 IMPLEMENTED/8 DESIGN_ONLY. Gateway và Service JWT chưa triển khai. Cập nhật cách trình bày: 2026-10-24. Nguồn: Excel Sheet1 hàng 18–19 và [quyết định đã xác nhận](../confirmed-decisions.md). Tài liệu này duy trì trách nhiệm và điều kiện tích hợp; request/response nằm tại bản API hiện hành.
-
-**Đã xác nhận bổ sung ngày 2026-10-31:** [Q03](../confirmed-decisions.md#internal-service-auth) dùng Service JWT riêng cho Admin/Borrow, quyền từng service và header chứng minh actor Admin; [Q10](../confirmed-decisions.md#admin-status-contract) chốt retry/cạnh tranh/audit trạng thái. Gateway dùng Service JWT gọi [introspection](sessions.md#introspection-endpoint-rfc-7662). Cấu hình Service JWT tiếp tục **PENDING DECISION** tại [Q03](../open-decisions.md#q03)/[Q11a](../open-decisions.md#q11a). [User access token Q14](../confirmed-decisions.md#access-token-key-pair) đã chốt riêng; không dùng user token thay danh tính service.
+**Đã xác nhận bổ sung ngày 2026-10-31:** [Q03](../decisions/confirmed-decisions.md#internal-service-auth) dùng Service JWT riêng cho Admin/Borrow, quyền từng service và header chứng minh actor Admin; [Q10](../decisions/confirmed-decisions.md#admin-status-contract) chốt retry/cạnh tranh/audit trạng thái. Gateway dùng Service JWT gọi [introspection](sessions.md#introspection-endpoint-rfc-7662). Cấu hình Service JWT tiếp tục **PENDING DECISION** tại [Q03](../decisions/open-decisions.md#q03)/[Q11a](../decisions/open-decisions.md#q11a). [User access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair) đã chốt riêng; không dùng user token thay danh tính service.
 
 ## Giai đoạn chức năng: mặc định tin tưởng service
 
-Theo [quyết định ngày 2026-11-10](../confirmed-decisions.md#deferred-service-auth), khi triển khai chức năng, Admin/Borrow/Gateway mặc định tin tưởng nhau. Hai API nội bộ và introspection chưa yêu cầu Service JWT hoặc xác minh danh tính/quyền service; không cần token service giả hay cấu hình bật riêng dev/test. Xác thực service sẽ được bổ sung sau khi hoàn tất tất cả chức năng.
+Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), khi triển khai chức năng, Admin/Borrow/Gateway mặc định tin tưởng nhau. Hai API nội bộ và introspection chưa yêu cầu Service JWT hoặc xác minh danh tính/quyền service; không cần token service giả hay cấu hình bật riêng dev/test. Xác thực service sẽ được bổ sung sau khi hoàn tất tất cả chức năng.
 
 | Operation | Điều kiện trong giai đoạn chức năng |
 | --- | --- |
@@ -42,9 +40,11 @@ User Service giới hạn quyền theo service đã được tin cậy, không c
 
 Chain stateless riêng khớp đúng mẫu /api/v1/internal/users/{id}, bỏ qua Authorization, kể cả header sai/hết hạn/lặp. Danh tính trong header/query/cookie không tham gia chọn user. Cache-Control no-store áp dụng cả thành công/lỗi. Method ghi tới đúng path dùng lỗi 405 nền tảng; từ ngày 2026-11-17, path /status dùng chain actor Admin riêng, các path con khác tiếp tục được chain user Bearer bảo vệ. Lỗi phụ thuộc tạm thời dùng 503 SERVICE_UNAVAILABLE; lỗi ngoài dự kiến dùng 500 INTERNAL_ERROR.
 
-InternalUserServiceTests kiểm tra mapping/404/lỗi repository; InternalUserHttpTests kiểm tra HTTP/filter/validation/header và ranh giới matcher. InternalUserIntegrationTests chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm, fixture theo ID, xác nhận transaction đọc thật, roles hiện tại, ACTIVE/BANNED và dữ liệu trước/sau. Kết quả chạy thực tế tại [development](../development.md#kiểm-thử-hiện-có).
+InternalUserServiceTests kiểm tra mapping/404/lỗi repository; InternalUserHttpTests kiểm tra HTTP/filter/validation/header và ranh giới matcher. InternalUserIntegrationTests chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm, fixture theo ID, xác nhận transaction đọc thật, roles hiện tại, ACTIVE/BANNED và dữ liệu trước/sau. Kết quả chạy thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có).
 
 API trả cả user BANNED để service gọi tự kiểm tra nghiệp vụ. HTTP 200 chỉ xác nhận tra cứu thành công, không bảo đảm đủ điều kiện mượn. Borrow Service chịu trách nhiệm kiểm tra điều kiện nghiệp vụ từ status/roles và dữ liệu thuộc phạm vi của mình.
+
+[Mở rộng tra cứu hội viên và API quản trị ví/hội viên](internal-membership.md) đã chốt thiết kế ngày 2026-11-29. Hợp đồng ở mục trên mô tả API đang chạy.
 
 ## Cập nhật trạng thái
 
@@ -60,27 +60,27 @@ Trạng thái trùng trả 200 USER_STATUS_UPDATE_SUCCESS/data gồm id/status, 
 
 UserStatusAudit ghi log sau commit, kể cả thao tác cùng trạng thái: actor, target, before/after, thời gian UTC và requestId UUID server tạo. service=UNVERIFIED_INTERNAL_CALLER, serviceAuthenticated=false; không coi thông tin này là danh tính Admin Service đã xác thực. Không ghi JWT/hash/secret; lỗi log không thay kết quả commit. Không có outbox/bảng audit hoặc bảo đảm log nguyên tử/bền vững; Admin Service vẫn chịu trách nhiệm audit yêu cầu/kết quả và đối soát timeout.
 
-InternalUserStatusServiceTests/HttpTests/IntegrationTests kiểm tra hợp đồng, actor, rollback cả COMMIT, cạnh tranh khóa/login/refresh và actor mất hiệu lực lúc chờ khóa. Nhóm tích hợp chỉ chạy trên UserDB_test, RSA tạm, dọn fixture theo ID. Kết quả thực tế tại [development](../development.md#kiểm-thử-hiện-có). Giữ Service JWT/users:status:write trong hợp đồng đích cho bước bảo mật service sau.
+InternalUserStatusServiceTests/HttpTests/IntegrationTests kiểm tra hợp đồng, actor, rollback cả COMMIT, cạnh tranh khóa/login/refresh và actor mất hiệu lực lúc chờ khóa. Nhóm tích hợp chỉ chạy trên UserDB_test, RSA tạm, dọn fixture theo ID. Kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có). Giữ Service JWT/users:status:write trong hợp đồng đích cho bước bảo mật service sau.
 
 **Thiết kế đích sau khi bổ sung xác thực service:** [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) yêu cầu Service JWT của Admin Service với quyền users:status:write và access token quản trị viên trong `X-Admin-Access-Token`. User Service xác minh user token, phiên, user ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role tự khai thay bằng chứng này. Admin Service khởi xướng và điều phối.
 
-Chính sách [khóa/mở khóa](../confirmed-decisions.md#account-lifecycle) đã chốt. Ghi trạng thái và thu hồi phiên/token khi khóa phải cùng [transaction](../requirements.md#ranh-giới-transaction); mở khóa không phục hồi phiên/token cũ. Theo thiết kế introspection, access token của phiên bị thu hồi bị từ chối ở lần kiểm tra sau commit, không cam kết hủy request đã qua kiểm tra.
+Chính sách [khóa/mở khóa](../decisions/confirmed-decisions.md#account-lifecycle) đã chốt. Ghi trạng thái và thu hồi phiên/token khi khóa phải cùng [transaction](../design/requirements.md#ranh-giới-transaction); mở khóa không phục hồi phiên/token cũ. Theo thiết kế introspection, access token của phiên bị thu hồi bị từ chối ở lần kiểm tra sau commit, không cam kết hủy request đã qua kiểm tra.
 
-Theo [Q10 đã chốt](../confirmed-decisions.md#admin-status-contract), gửi lại trạng thái đang có trả 200 USER_STATUS_UPDATE_SUCCESS, không ghi đè thời điểm/lý do thu hồi cũ. Lệnh khóa/mở khóa cùng user khóa cùng bản ghi và xử lý tuần tự theo database. V1 cấm khóa đối tượng có role ADMIN, kể cả tự khóa, trả 403 ACCESS_DENIED.
+Theo [Q10 đã chốt](../decisions/confirmed-decisions.md#admin-status-contract), gửi lại trạng thái đang có trả 200 USER_STATUS_UPDATE_SUCCESS, không ghi đè thời điểm/lý do thu hồi cũ. Lệnh khóa/mở khóa cùng user khóa cùng bản ghi và xử lý tuần tự theo database. V1 cấm khóa đối tượng có role ADMIN, kể cả tự khóa, trả 403 ACCESS_DENIED.
 
 Timeout chưa xác định được kết quả commit: Admin đọc lại user để đối soát, không tự retry lệnh trạng thái cũ; gửi lại sau đối soát là lệnh mới. Admin ghi audit yêu cầu/kết quả; User ghi sự kiện gồm service, actor, user đích, trạng thái trước/sau, thời gian và request ID, không ghi dữ liệu xác thực. Không thêm bảng hoặc cam kết audit log ngoài database nguyên tử với transaction.
 
 ## Quản lý role ngoài phạm vi V1
 
-[Phạm vi role](../confirmed-decisions.md#roles) giữ nguyên: database hỗ trợ nhiều role; V1 không có API gán/thêm/gỡ/thay thế role. Không mở rộng API trạng thái hoặc API hồ sơ để xử lý role.
+[Phạm vi role](../decisions/confirmed-decisions.md#roles) giữ nguyên: database hỗ trợ nhiều role; V1 không có API gán/thêm/gỡ/thay thế role. Không mở rộng API trạng thái hoặc API hồ sơ để xử lý role.
 
 ## Điều kiện hoàn tất hợp đồng
 
 | Nhóm vấn đề | Cần chốt/đáp ứng trước triển khai |
 | --- | --- |
-| Danh tính và quyền | Giai đoạn chức năng mặc định tin tưởng service, vẫn xác minh actor theo Q14; chốt [Q03](../open-decisions.md#q03)/[Q11a](../open-decisions.md#q11a) trước bước bổ sung Service JWT sau khi hoàn tất chức năng |
+| Danh tính và quyền | Giai đoạn chức năng mặc định tin tưởng service, vẫn xác minh actor theo Q14; chốt [Q03](../decisions/open-decisions.md#q03)/[Q11a](../decisions/open-decisions.md#q11a) trước bước bổ sung Service JWT sau khi hoàn tất chức năng |
 | HTTP | Áp dụng [schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md), gồm lỗi service/actor ngày 2026-10-31; Q09 chỉ còn tình huống/mã ngoài danh mục |
-| Retry và cạnh tranh | [Q10 đã chốt](../confirmed-decisions.md#admin-status-contract): trạng thái đích, tuần tự hóa theo user, đối soát timeout, audit và cấm khóa ADMIN; không bảo đảm exactly-once |
-| Dữ liệu | Các writer trạng thái/login/refresh/password/thu hồi phải giữ [tính nhất quán](../requirements.md#tính-nhất-quán-khi-có-request-đồng-thời); không ghi trực tiếp UserDB từ service khác |
+| Retry và cạnh tranh | [Q10 đã chốt](../decisions/confirmed-decisions.md#admin-status-contract): trạng thái đích, tuần tự hóa theo user, đối soát timeout, audit và cấm khóa ADMIN; không bảo đảm exactly-once |
+| Dữ liệu | Các writer trạng thái/login/refresh/password/thu hồi phải giữ [tính nhất quán](../design/requirements.md#tính-nhất-quán-khi-có-request-đồng-thời); không ghi trực tiếp UserDB từ service khác |
 
 Kế hoạch kiểm thử khi được yêu cầu code chức năng: gọi nội bộ không có Service JWT, actor Admin thiếu/sai/không đủ quyền vẫn bị từ chối, user không tồn tại, tra cứu BANNED, khóa/mở khóa lặp, cạnh tranh khóa với login/refresh, không phục hồi phiên/token và introspection sau thu hồi. Kiểm thử danh tính/quyền service và chặn caller không được phép được thực hiện ở bước bổ sung Service JWT sau khi hoàn tất chức năng. Kiểm thử API quản lý role thuộc phiên bản mở rộng. Các ca GET user nội bộ đã có kiểm thử ngày 2026-11-15. PATCH trạng thái đã có kiểm thử ngày 2026-11-17; các ca Service JWT tiếp tục là kế hoạch.
