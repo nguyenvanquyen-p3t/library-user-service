@@ -61,26 +61,31 @@ class InternalUserHttpTests {
 
     @Test void returnsExactSummaryForActiveAndBannedUsersWithoutAuthentication() throws Exception {
         for (var status : UserStatus.values()) {
-            when(users.getUser(3)).thenReturn(new InternalUserSummary(3, "reader", "Nguyễn Văn A", status, List.of()));
+            when(users.getUser(3)).thenReturn(new InternalUserSummary(3, "reader", "Nguyễn Văn A", status,
+                    List.of(), "FREE", null));
             var response = send("GET", PATH);
             assertCode(response, 200, "USER_GET_SUCCESS");
             var body = mapper.readTree(response.body());
             assertThat(body.size()).isEqualTo(4);
             assertThat(body.path("success").asBoolean()).isTrue();
             var data = body.path("data");
-            assertThat(data.size()).isEqualTo(5);
+            assertThat(data.size()).isEqualTo(7);
             assertThat(data.path("id").isInt()).isTrue();
             assertThat(data.path("id").asInt()).isEqualTo(3);
             assertThat(data.path("userName").asText()).isEqualTo("reader");
             assertThat(data.path("fullName").asText()).isEqualTo("Nguyễn Văn A");
             assertThat(data.path("status").asText()).isEqualTo(status.name());
             assertThat(data.path("roles").toString()).isEqualTo("[]");
+            assertThat(data.path("membershipTier").asText()).isEqualTo("FREE");
+            assertThat(data.has("vipExpiredAt")).isTrue();
+            assertThat(data.path("vipExpiredAt").isNull()).isTrue();
         }
         verifyNoInteractions(tokens, sessions);
     }
 
     @Test void ignoresAuthorizationAndClientIdentityHeaders() throws Exception {
-        when(users.getUser(3)).thenReturn(new InternalUserSummary(3, "reader", "Reader", UserStatus.ACTIVE, List.of("READER")));
+        when(users.getUser(3)).thenReturn(new InternalUserSummary(3, "reader", "Reader", UserStatus.ACTIVE,
+                List.of("READER"), "FREE", null));
         for (String authorization : List.of("Bearer invalid", "Basic ignored")) {
             var request = request("GET", PATH + "?userId=999&roles=ADMIN")
                     .header("Authorization", authorization).header("Authorization", "Bearer duplicate")

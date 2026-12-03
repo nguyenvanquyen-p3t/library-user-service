@@ -32,19 +32,19 @@ User Service giới hạn quyền theo service đã được tin cậy, không c
 
 ## Tra cứu user
 
-**IMPLEMENTED ngày 2026-11-15:** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow/Admin. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. ServiceJwt/users:read trong OpenAPI là hợp đồng đích của bước bảo mật service.
+**IMPLEMENTED ngày 2026-11-15, mở rộng hội viên ngày 2026-12-03.** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow, E-Reading và Admin. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. `ServiceJwt` và `users:read` trong OpenAPI mô tả hợp đồng đích của bước bảo mật service.
 
-`internal.web.InternalUserController` nhận id integer dương/int32, trả ApiResponse<InternalUserSummary> với USER_GET_SUCCESS. DTO đủ năm trường id/userName/fullName/status/roles; roles hiện tại từ database theo tên tăng dần, mảng rỗng trả []. User không tồn tại dùng 404 USER_NOT_FOUND. ID không dương dùng 400 VALIDATION_ERROR/OUT_OF_RANGE; sai kiểu hoặc vượt int32 dùng TYPE_MISMATCH.
+`internal.web.InternalUserController` nhận ID integer dương/int32, trả `ApiResponse<InternalUserSummary>` với `USER_GET_SUCCESS`. DTO có `id`, `userName`, `fullName`, `status`, `roles`, `membershipTier` và `vipExpiredAt`. Role hiện tại lấy từ database theo tên tăng dần, mảng rỗng trả `[]`. User không tồn tại trả 404 `USER_NOT_FOUND`. ID không dương trả 400 `VALIDATION_ERROR` với `OUT_OF_RANGE`. ID sai kiểu hoặc vượt int32 dùng `TYPE_MISMATCH`.
 
-`internal.service.InternalUserService.getUser` dùng READ_COMMITTED/readOnly, tái sử dụng UserRepository.findById và RoleRepository.findNamesByUserId. Dựng DTO trong transaction, chỉ trả thành công sau khi transaction hoàn tất. Hai truy vấn theo READ_COMMITTED. Thao tác đọc không khóa user hoặc cập nhật dữ liệu.
+`internal.service.InternalUserService.getUser` dùng `READ_COMMITTED` chỉ đọc. `UserRepository.findById` đọc hai cột hội viên từ `Users`, sau đó `RoleRepository.findNamesByUserId` đọc role. Service dùng `Clock` và quy tắc tính hạng chung với GET hồ sơ. DTO được dựng trong transaction, kết quả trả sau khi transaction hoàn tất.
 
 Chain stateless riêng khớp đúng mẫu /api/v1/internal/users/{id}, bỏ qua Authorization, kể cả header sai/hết hạn/lặp. Danh tính trong header/query/cookie không tham gia chọn user. Cache-Control no-store áp dụng cả thành công/lỗi. Method ghi tới đúng path dùng lỗi 405 nền tảng; từ ngày 2026-11-17, path /status dùng chain actor Admin riêng, các path con khác tiếp tục được chain user Bearer bảo vệ. Lỗi phụ thuộc tạm thời dùng 503 SERVICE_UNAVAILABLE; lỗi ngoài dự kiến dùng 500 INTERNAL_ERROR.
 
-InternalUserServiceTests kiểm tra mapping/404/lỗi repository; InternalUserHttpTests kiểm tra HTTP/filter/validation/header và ranh giới matcher. InternalUserIntegrationTests chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm, fixture theo ID, xác nhận transaction đọc thật, roles hiện tại, ACTIVE/BANNED và dữ liệu trước/sau. Kết quả chạy thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có).
+`InternalUserServiceTests` kiểm tra hạng hiệu lực tại biên hết hạn, 404 và lỗi repository. `InternalUserHttpTests` kiểm tra response, filter, validation và header. `InternalUserIntegrationTests` dùng `UserDB_test` và khóa RSA tạm để xác nhận transaction đọc thật, role hiện tại, tài khoản `ACTIVE` và `BANNED`, ngày hết hạn UTC và dữ liệu trước/sau GET. [Kết quả kiểm thử](../guides/development.md#kiểm-thử-hiện-có)
 
 API trả cả user BANNED để service gọi tự kiểm tra nghiệp vụ. HTTP 200 chỉ xác nhận tra cứu thành công, không bảo đảm đủ điều kiện mượn. Borrow Service chịu trách nhiệm kiểm tra điều kiện nghiệp vụ từ status/roles và dữ liệu thuộc phạm vi của mình.
 
-[Mở rộng tra cứu hội viên và API quản trị ví/hội viên](internal-membership.md) đã chốt thiết kế ngày 2026-11-29. Hợp đồng ở mục trên mô tả API đang chạy.
+[Quy tắc tra cứu hội viên và thiết kế API quản trị ví/hội viên](internal-membership.md) được duy trì tại tài liệu hội viên nội bộ.
 
 ## Cập nhật trạng thái
 

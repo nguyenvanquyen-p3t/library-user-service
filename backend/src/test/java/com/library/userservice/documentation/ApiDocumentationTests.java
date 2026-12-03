@@ -162,6 +162,28 @@ class ApiDocumentationTests {
     }
 
     @Test
+    void publishesRequiredMembershipFieldsInTheInternalUserSuccessSchema() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var document = mapper.readTree(response.body());
+        var success = document.path("paths").path("/api/v1/internal/users/{id}").path("get")
+                .path("responses").path("200").path("content").path("application/json");
+        assertThat(success.at("/schema/$ref").asText()).isEqualTo("#/components/schemas/GetInternalUserResponse");
+        var schemas = document.path("components").path("schemas");
+        assertThat(schemas.path("GetInternalUserResponse").at("/properties/data/$ref").asText())
+                .isEqualTo("#/components/schemas/InternalUserSummary");
+        var summary = schemas.path("InternalUserSummary");
+        assertThat(summary.path("required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("id", "userName", "fullName", "status", "roles", "membershipTier", "vipExpiredAt");
+        assertThat(summary.at("/properties/membershipTier/enum").toString()).isEqualTo("[\"FREE\",\"VIP\"]");
+        assertThat(summary.at("/properties/vipExpiredAt/format").asText()).isEqualTo("date-time");
+        assertThat(summary.at("/properties/vipExpiredAt/nullable").asBoolean()).isTrue();
+        var example = success.at("/examples/USER_GET_SUCCESS/value/data");
+        assertThat(example.path("membershipTier").asText()).isEqualTo("FREE");
+        assertThat(example.path("vipExpiredAt").isNull()).isTrue();
+    }
+
+    @Test
     void servesSwaggerUiWithExecutionAndExternalValidationDisabled() throws Exception {
         assertThat(get("/swagger-ui.html").statusCode()).isEqualTo(302);
         var ui = get("/swagger-ui/index.html");

@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -46,15 +47,24 @@ class InternalUserIntegrationTests extends UserSecurityTestKeys {
             var response = get(id);
             assertCode(response, 200, "USER_GET_SUCCESS");
             var data = mapper.readTree(response.body()).path("data");
-            assertThat(data.size()).isEqualTo(5);
+            assertThat(data.size()).isEqualTo(7);
             assertThat(data.path("id").asInt()).isEqualTo(id);
             assertThat(data.path("userName").asText()).startsWith("internal-");
             assertThat(data.path("fullName").asText()).isEqualTo("Nguyễn Văn A");
             assertThat(data.path("status").asText()).isEqualTo(status);
             assertThat(data.path("roles").toString()).isEqualTo("[]");
+            assertThat(data.path("membershipTier").asText()).isEqualTo("FREE");
+            assertThat(data.has("vipExpiredAt")).isTrue();
+            assertThat(data.path("vipExpiredAt").isNull()).isTrue();
             assertThat(snapshot(id)).isEqualTo(before);
             assertThat(response.body()).doesNotContain("private-fixture", "@example.com", "ProviderUserId", "tokenHash");
         }
+    }
+
+    @Test void mapsStoredVipExpirationToUtcAndReadsEffectiveTierWithoutChangingData() throws Exception {
+        int id = fixture();
+        assertVipResponse(id, "2099-11-30T07:00:00+07:00", "VIP", "2099-11-30T00:00:00Z");
+        assertVipResponse(id, "2020-11-30T07:00:00+07:00", "FREE", "2020-11-30T00:00:00Z");
     }
 
     @Test void readsCurrentSortedRolesAcrossRequests() throws Exception {
@@ -87,6 +97,19 @@ class InternalUserIntegrationTests extends UserSecurityTestKeys {
         var response = send("GET", "/api/v1/internal/users/2147483648");
         assertCode(response, 400, "VALIDATION_ERROR");
         assertThat(mapper.readTree(response.body()).path("data").path("errors").get(0).path("code").asText()).isEqualTo("TYPE_MISMATCH");
+    }
+
+    private void assertVipResponse(int id, String storedExpiry, String tier, String utcExpiry) throws Exception {
+        jdbc.update("""
+                UPDATE "Users" SET "MembershipTier" = 'VIP', "VipExpiredAt" = ? WHERE "Id" = ?
+                """, OffsetDateTime.parse(storedExpiry), id);
+        var before = snapshot(id);
+        var response = get(id);
+        assertCode(response, 200, "USER_GET_SUCCESS");
+        var data = mapper.readTree(response.body()).path("data");
+        assertThat(data.path("membershipTier").asText()).isEqualTo(tier);
+        assertThat(data.path("vipExpiredAt").asText()).isEqualTo(utcExpiry);
+        assertThat(snapshot(id)).isEqualTo(before);
     }
 
     private int fixture() {

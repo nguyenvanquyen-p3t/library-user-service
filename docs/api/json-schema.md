@@ -139,7 +139,7 @@ Dùng chung khi đăng nhập, refresh và `data.token` khi hoàn tất đăng k
 | Schema | Trường bắt buộc và kiểu | Nhận null | Áp dụng |
 | --- | --- | --- | --- |
 | `OtpRequestResult` | `expiresIn`: integer, 600 giây | Không | Ba API xin OTP REGISTER, PASSWORD_RESET, SET_PASSWORD |
-| `InternalUserSummary` | `id`: integer dương/int32; `userName`, `fullName`: string; `status`: ACTIVE hoặc BANNED; `roles`: array các string | Không trường nào | Tra cứu user nội bộ; giữ tập thông tin tối thiểu, không tự thêm email/số điện thoại |
+| `InternalUserSummary` | `id`: integer dương/int32. `userName`, `fullName`: string. `status`: ACTIVE hoặc BANNED. `roles`: array các string. `membershipTier`: FREE hoặc VIP. `vipExpiredAt`: date-time UTC. | `vipExpiredAt` | Tra cứu user nội bộ và hạng hội viên hiệu lực. [Hợp đồng hội viên](internal-membership.md#internal-membership-get) |
 | `UserStatusResult` | `id`: integer dương/int32; `status`: ACTIVE hoặc BANNED | Không trường nào | Cập nhật trạng thái nội bộ |
 | `GoogleRegistrationResult` | `user`: UserProfile; `token`: TokenPair | Không trường nào | Hoàn tất đăng ký Google; giữ `data.user` và `data.token` |
 

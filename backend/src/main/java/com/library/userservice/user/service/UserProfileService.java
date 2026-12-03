@@ -45,7 +45,7 @@ public class UserProfileService {
         var details = profileWallets.findByUserId(principal.userId()).orElseThrow(UserProfileService::inactive);
         var now = clock.instant();
         var expiry = details.vipExpiredAt();
-        var tier = "VIP".equals(details.membershipTier()) && expiry != null && expiry.isAfter(now) ? "VIP" : "FREE";
+        var tier = MembershipTier.effective(details.membershipTier(), expiry, now);
         var wallet = details.availableBalance() == null ? null : new WalletBalances(
                 Long.toString(details.availableBalance()), Long.toString(details.heldBalance()));
         return new UserProfileWithWallet(profile(user), tier, expiry, wallet);

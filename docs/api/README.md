@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**, bao gồm GET hồ sơ mở rộng. Phần Wallet còn **10 API mới và 1 phần mở rộng API V1** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**, bao gồm hai phần mở rộng GET hồ sơ và GET user nội bộ. Phần Wallet còn **10 API mới** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -24,7 +24,7 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 | 12 | [POST /api/v1/auth/google/register](current-contract.md#google-register) | UC08 | registrationToken hợp lệ và dữ liệu hoàn tất |
 | 13 | [POST /api/v1/users/me/password/request-code](current-contract.md#password-request-code) | UC09 | Phiên hợp lệ, user chưa có mật khẩu |
 | 14 | [POST /api/v1/users/me/password/set](current-contract.md#password-set) | UC09 | Phiên hợp lệ, OTP SET_PASSWORD, mật khẩu mới |
-| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow/Admin Service | Giai đoạn chức năng tin tưởng service; Service JWT/users:read bổ sung sau |
+| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow, E-Reading và Admin, gồm hạng hội viên và hạn VIP | Giai đoạn chức năng tin tưởng service; Service JWT/users:read bổ sung sau |
 | 16 | [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) | Admin Service | Giai đoạn chức năng tin tưởng service; vẫn yêu cầu X-Admin-Access-Token và actor ADMIN hợp lệ; Service JWT/users:status:write bổ sung sau |
 | 17 | [GET /api/v1/users/me/sessions](sessions.md#session-list) | UC10 | Phiên hợp lệ, chỉ dữ liệu của mình |
 | 18 | [DELETE /api/v1/users/me/sessions/{sessionId}](sessions.md#session-revoke) | UC11 | Phiên hợp lệ; phiên đích của mình và khác sid |
@@ -35,7 +35,7 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 
 ## Phạm vi Wallet
 
-Phạm vi gồm một phần mở rộng đã triển khai và 11 thay đổi còn ở trạng thái thiết kế. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+Phạm vi gồm hai phần mở rộng đã triển khai và 10 API mới ở trạng thái thiết kế. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 
 ### 10 API mới `DESIGN_ONLY`
 
@@ -57,7 +57,7 @@ Phạm vi gồm một phần mở rộng đã triển khai và 11 thay đổi c�
 | Method và đường dẫn | Phần mở rộng | Trạng thái |
 | --- | --- | --- |
 | [GET /api/v1/users/me](user-wallet-reads.md#wallet-profile-get) | Trả hạng hội viên, hạn VIP và số dư ví | `IMPLEMENTED` |
-| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin | `DESIGN_ONLY` |
+| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin | `IMPLEMENTED` |
 
 ## Đọc hợp đồng đúng phiên bản
 
