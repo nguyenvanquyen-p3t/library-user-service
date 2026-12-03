@@ -12,6 +12,7 @@ import com.library.userservice.security.UserSessionAuthenticator;
 import com.library.userservice.session.persistence.UserSession;
 import com.library.userservice.session.persistence.UserSessionRepository;
 import com.library.userservice.user.dto.UserProfile;
+import com.library.userservice.user.dto.UserProfileWithWallet;
 import com.library.userservice.user.persistence.RoleRepository;
 import com.library.userservice.user.persistence.User;
 import com.library.userservice.user.persistence.UserRepository;
@@ -81,7 +82,7 @@ class UserProfileHttpTests extends UserSecurityTestKeys {
         when(roles.findNamesByUserId(3)).thenReturn(List.of());
         var result = new UserProfile(3, "reader", "reader@example.com", "Reader", null,
                 UserStatus.ACTIVE, List.of(), false, List.of());
-        when(profiles.getProfile(any())).thenReturn(result);
+        when(profiles.getProfile(any())).thenReturn(new UserProfileWithWallet(result, "FREE", null, null));
         when(profiles.updateProfile(any(), any())).thenReturn(result);
         access = tokens.issue(3, sid);
     }
@@ -92,7 +93,16 @@ class UserProfileHttpTests extends UserSecurityTestKeys {
             assertCode(response, 200, method.equals("GET") ? "PROFILE_GET_SUCCESS" : "PROFILE_UPDATE_SUCCESS");
             var body = mapper.readTree(response.body());
             assertThat(body.size()).isEqualTo(4); assertThat(body.path("success").asBoolean()).isTrue();
-            assertThat(body.path("data").size()).isEqualTo(9);
+            boolean get = method.equals("GET");
+            var data = body.path("data");
+            assertThat(data.size()).isEqualTo(get ? 12 : 9);
+            if (get) {
+                assertThat(data.path("membershipTier").asText()).isEqualTo("FREE");
+                assertThat(data.path("vipExpiredAt").isNull()).isTrue();
+                assertThat(data.path("wallet").isNull()).isTrue();
+            } else {
+                assertThat(data.has("membershipTier") || data.has("vipExpiredAt") || data.has("wallet")).isFalse();
+            }
             assertThat(body.path("data").path("phoneNumber").isNull()).isTrue();
             assertThat(body.path("data").path("roles").isEmpty()).isTrue();
             assertThat(body.path("data").path("linkedProviders").isEmpty()).isTrue();

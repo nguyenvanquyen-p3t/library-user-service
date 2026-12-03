@@ -11,10 +11,10 @@
 5. [Quyết định còn mở](../decisions/open-decisions.md): xác định câu hỏi ảnh hưởng trực tiếp đến phần sắp làm; không tự chốt.
 6. [Chạy cục bộ](local-development.md), [Quy trình phát triển](development.md), [AGENTS.md](../../AGENTS.md).
 
-## Hiện trạng cần biết (2026-11-30)
+## Hiện trạng cần biết (2026-12-03)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** gồm nền tảng backend, bảo mật người dùng (`Argon2id`, JWT RS256/PEM theo Q14), toàn bộ `UC01`–`UC12`, tra cứu user nội bộ, cập nhật trạng thái nội bộ (`X-Admin-Access-Token`) và introspection RFC 7662. Xem chi tiết từng nhóm trong `docs/features/` và `docs/api/`.
-- **Mở rộng Wallet:** Flyway [V7 cho schema lõi](../design/data-model.md#user-wallet-schema), [V8 cho `WalletTopUps`](../design/data-model.md#wallet-topup-storage) và [V9 cho `MembershipPurchases`](../design/data-model.md#membership-purchase-storage) đã áp dụng vào DB dự án ngày 2026-11-30 (**12 bảng nghiệp vụ**). [Thiết kế Wallet](../api/README.md#user-wallet-design) gồm 10 API mới và 2 API V1 được mở rộng, đều ở trạng thái `DESIGN_ONLY`. Tổng theo thiết kế là 30 API. [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+- **Mở rộng Wallet:** Flyway [V7](../design/data-model.md#user-wallet-schema), [V8](../design/data-model.md#wallet-topup-storage) và [V9](../design/data-model.md#membership-purchase-storage) đã áp dụng vào DB dự án ngày 2026-11-30 (**12 bảng nghiệp vụ**). GET hồ sơ đã trả hạng hội viên và số dư ví. Còn 10 API mới và 1 phần mở rộng API V1 ở trạng thái `DESIGN_ONLY`. [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 - **Hoãn xác thực service (quyết định 2026-11-10):** các service mặc định tin tưởng nhau trong giai đoạn code chức năng; chưa yêu cầu Service JWT ở 3 API nội bộ/introspection. Service JWT (`Q03`/`Q11a`) bổ sung sau khi hoàn tất chức năng. User JWT, phiên, ownership và actor `ADMIN` vẫn bắt buộc.
 - **Lưu ý môi trường & migration:**
   - Lệnh backend chạy từ `backend/` vì `.env` được tìm theo thư mục làm việc; cổng mặc định là `5001`.

@@ -93,6 +93,8 @@ class GoogleAuthIntegrationTests extends UserSecurityTestKeys {
         String registration = begin.path("registrationToken").asText();
         var registered = assertCode(register(registration, " " + prefix + " ", "  Reader Name  "), 201, "GOOGLE_REGISTER_SUCCESS");
         var user = registered.path("user");
+        assertThat(user.size()).isEqualTo(9);
+        assertThat(user.has("membershipTier") || user.has("vipExpiredAt") || user.has("wallet")).isFalse();
         assertThat(user.path("email").asText()).isEqualTo(email);
         assertThat(user.path("userName").asText()).isEqualTo(prefix);
         assertThat(user.path("fullName").asText()).isEqualTo("Reader Name");

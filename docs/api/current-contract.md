@@ -19,7 +19,8 @@ Request có body của 16 API bên dưới dùng JSON; API không có body đư�
 
 | Operation/nhóm | Schema của data |
 | --- | --- |
-| Đăng ký Local; GET/PATCH hồ sơ | `UserProfile` |
+| Đăng ký Local và PATCH hồ sơ | `UserProfile` |
+| GET hồ sơ | `UserProfileWithWallet` |
 | Login; refresh | `TokenPair` |
 | Ba API xin OTP REGISTER/PASSWORD_RESET/SET_PASSWORD | `OtpRequestResult` |
 | Logout; reset/đổi/thiết lập mật khẩu | null |
@@ -347,7 +348,7 @@ Không chỉnh dữ liệu trong [danh mục nguồn](source-catalog.md) để g
 
 **Đã triển khai — IMPLEMENTED ngày 2026-11-12.** [Implementation UC06](../features/user-profile.md): READ_COMMITTED/readOnly, user từ principal, role/provider hiện tại từ database; user không còn trả 401 SESSION_INACTIVE. Không thay đổi dữ liệu.
 
-[Phần mở rộng hội viên và số dư ví](user-wallet-reads.md#wallet-profile-get) đã chốt thiết kế ngày 2026-11-29. Response hiện hành bên dưới vẫn dùng `UserProfile`.
+Response dùng `UserProfileWithWallet`, gồm hồ sơ hiện hành và [hạng hội viên hiệu lực, hạn VIP đã lưu và số dư ví](user-wallet-reads.md#wallet-profile-get).
 
 **Luồng:** UC06. **Nguồn:** [Sheet1, hàng 9](source-catalog.md#get-apiv1usersme).
 
@@ -381,7 +382,13 @@ Không chỉnh dữ liệu trong [danh mục nguồn](source-catalog.md) để g
     "hasPassword": true,
     "linkedProviders": [
       "GOOGLE"
-    ]
+    ],
+    "membershipTier": "FREE",
+    "vipExpiredAt": null,
+    "wallet": {
+      "availableBalance": "0",
+      "heldBalance": "0"
+    }
   }
 }
 ```

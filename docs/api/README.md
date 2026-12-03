@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**. Phần Wallet có **10 API mới và 2 API V1 được mở rộng**, đều ở trạng thái `DESIGN_ONLY`. [Thiết kế Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**, bao gồm GET hồ sơ mở rộng. Phần Wallet còn **10 API mới và 1 phần mở rộng API V1** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -17,7 +17,7 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 | 5 | [POST /api/v1/auth/logout](current-contract.md#logout) | UC04 | Refresh token kể cả token cũ còn xác định được phiên |
 | 6 | [POST /api/v1/auth/forgot-password/request-code](current-contract.md#forgot-password-request-code) | UC05 | Công khai, email |
 | 7 | [POST /api/v1/auth/reset-password](current-contract.md#reset-password) | UC05 | OTP PASSWORD_RESET và mật khẩu mới |
-| 8 | [GET /api/v1/users/me](current-contract.md#profile-get) | UC06 | Access token, user ACTIVE, phiên hợp lệ |
+| 8 | [GET /api/v1/users/me](current-contract.md#profile-get) | UC06, gồm hạng hội viên và số dư ví | Access token, user ACTIVE, phiên hợp lệ |
 | 9 | [PATCH /api/v1/users/me](current-contract.md#profile-update) | UC06 | Như trên; chỉ fullName/phoneNumber |
 | 10 | [PUT /api/v1/users/me/password](current-contract.md#password-change) | UC07 | Phiên hợp lệ và mật khẩu hiện tại |
 | 11 | [POST /api/v1/auth/google](current-contract.md#google) | UC08 | Google ID Token được server xác minh |
@@ -33,11 +33,11 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 
 <a id="user-wallet-design"></a>
 
-## Thiết kế Wallet
+## Phạm vi Wallet
 
-Cả 12 thay đổi dưới đây có nhãn `DESIGN_ONLY`. Các chi tiết hợp đồng chưa xác nhận được ghi riêng. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+Phạm vi gồm một phần mở rộng đã triển khai và 11 thay đổi còn ở trạng thái thiết kế. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 
-### 10 API mới
+### 10 API mới `DESIGN_ONLY`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
@@ -54,10 +54,10 @@ Cả 12 thay đổi dưới đây có nhãn `DESIGN_ONLY`. Các chi tiết hợp
 
 ### 2 API V1 được mở rộng
 
-| Method và đường dẫn | Phần mở rộng |
-| --- | --- |
-| [GET /api/v1/users/me](user-wallet-reads.md#wallet-profile-get) | Trả hạng hội viên, hạn VIP và số dư ví |
-| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin |
+| Method và đường dẫn | Phần mở rộng | Trạng thái |
+| --- | --- | --- |
+| [GET /api/v1/users/me](user-wallet-reads.md#wallet-profile-get) | Trả hạng hội viên, hạn VIP và số dư ví | `IMPLEMENTED` |
+| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin | `DESIGN_ONLY` |
 
 ## Đọc hợp đồng đúng phiên bản
 

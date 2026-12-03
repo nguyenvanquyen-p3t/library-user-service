@@ -8,6 +8,9 @@ import com.library.userservice.security.UserPrincipal;
 import com.library.userservice.session.persistence.UserSession;
 import com.library.userservice.session.persistence.UserSessionRepository;
 import com.library.userservice.user.dto.ProfilePatchRequest;
+import com.library.userservice.user.dto.UserProfileWithWallet.WalletBalances;
+import com.library.userservice.user.persistence.ProfileWalletRepository;
+import com.library.userservice.user.persistence.ProfileWalletRepository.ProfileWallet;
 import com.library.userservice.user.persistence.RoleRepository;
 import com.library.userservice.user.persistence.User;
 import com.library.userservice.user.persistence.UserRepository;
@@ -29,8 +32,9 @@ class UserProfileServiceTests {
     private final RoleRepository roles = mock(RoleRepository.class);
     private final UserIdentityRepository identities = mock(UserIdentityRepository.class);
     private final UserSessionRepository sessions = mock(UserSessionRepository.class);
+    private final ProfileWalletRepository profileWallets = mock(ProfileWalletRepository.class);
     private final Clock clock = mock(Clock.class);
-    private final UserProfileService profiles = new UserProfileService(users, roles, identities, sessions, clock);
+    private final UserProfileService profiles = new UserProfileService(users, roles, identities, sessions, profileWallets, clock);
     private final Instant now = Instant.parse("2026-11-12T00:00:00Z");
     private final UserPrincipal principal = new UserPrincipal(3, UUID.randomUUID(), List.of("OLD_ROLE"));
     private User user;
@@ -42,6 +46,7 @@ class UserProfileServiceTests {
         user.setStatus(UserStatus.ACTIVE); user.setPhoneNumber("12345678");
         session = new UserSession(); session.setUserId(3); session.setExpiresAt(now.plusSeconds(60));
         when(users.findById(3)).thenReturn(Optional.of(user));
+        when(profileWallets.findByUserId(3)).thenReturn(Optional.of(new ProfileWallet("FREE", null, null, null)));
         when(users.findByIdForUpdate(3)).thenReturn(Optional.of(user));
         when(users.save(any())).thenAnswer(call -> call.getArgument(0));
         when(sessions.findById(principal.sessionId())).thenReturn(Optional.of(session));
@@ -63,11 +68,31 @@ class UserProfileServiceTests {
         result = profiles.getProfile(principal);
         assertThat(result.roles()).isEmpty(); assertThat(result.linkedProviders()).isEmpty();
         assertThat(result.phoneNumber()).isNull(); assertThat(result.hasPassword()).isTrue();
-        verify(users, never()).save(any()); verifyNoInteractions(sessions, clock);
+        assertThat(result.membershipTier()).isEqualTo("FREE");
+        assertThat(result.vipExpiredAt()).isNull();
+        assertThat(result.wallet()).isNull();
+        verify(users, never()).save(any()); verifyNoInteractions(sessions);
+    }
+
+    @Test void readsEffectiveVipTierAtTheExpirationBoundaryAndPreservesStoredExpiry() {
+        for (var expiry : List.of(now.plusSeconds(1), now, now.minusSeconds(1))) {
+            when(profileWallets.findByUserId(3)).thenReturn(Optional.of(new ProfileWallet("VIP", expiry, Long.MAX_VALUE, 0L)));
+            var result = profiles.getProfile(principal);
+            assertThat(result.membershipTier()).isEqualTo(expiry.isAfter(now) ? "VIP" : "FREE");
+            assertThat(result.vipExpiredAt()).isEqualTo(expiry);
+            assertThat(result.wallet()).isEqualTo(new WalletBalances("9223372036854775807", "0"));
+        }
     }
 
     @Test void missingUserOnReadIsInactive() {
         when(users.findById(3)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> profiles.getProfile(principal)).isInstanceOfSatisfying(ApplicationException.class,
+                error -> assertThat(error.code()).isEqualTo(ErrorCode.SESSION_INACTIVE));
+        verifyNoInteractions(profileWallets);
+    }
+
+    @Test void userRemovedBeforeReadingWalletDetailsIsInactive() {
+        when(profileWallets.findByUserId(3)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> profiles.getProfile(principal)).isInstanceOfSatisfying(ApplicationException.class,
                 error -> assertThat(error.code()).isEqualTo(ErrorCode.SESSION_INACTIVE));
     }
@@ -86,6 +111,7 @@ class UserProfileServiceTests {
         assertThat(user.getFullName()).isEqualTo("Nguyễn Văn A");
         assertThat(user.getUserName()).isEqualTo("reader"); assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         verify(sessions, never()).save(any());
+        verifyNoInteractions(profileWallets);
     }
 
     @Test void rejectsMissingOrBannedUserBeforeWriting() {

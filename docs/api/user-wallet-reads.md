@@ -1,12 +1,12 @@
 # Hồ sơ và đọc ví
 
-**Thiết kế đã xác nhận ngày 2026-11-29, chưa triển khai.** Hai thao tác dùng Bearer của người dùng và envelope JSON hiện hành. Backend lấy user từ phiên hợp lệ và chỉ đọc dữ liệu của chính user đó. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-read) · [OpenAPI thiết kế](user-wallet-design.yaml)
+Hai thao tác dùng Bearer của người dùng và envelope JSON hiện hành. Backend lấy user từ phiên hợp lệ và chỉ đọc dữ liệu của chính user đó. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-read)
 
 <a id="wallet-profile-get"></a>
 
 ## Mở rộng GET /api/v1/users/me
 
-Giữ HTTP 200 và `PROFILE_GET_SUCCESS` khi thành công. Schema response của GET giữ đủ trường của `UserProfile` và thêm ba trường bắt buộc xuất hiện dưới `data`. Thao tác giữ xác thực và ánh xạ lỗi hiện hành. [Hợp đồng GET đang chạy](current-contract.md#profile-get)
+**`IMPLEMENTED`.** Giữ HTTP 200 và `PROFILE_GET_SUCCESS` khi thành công. Schema `UserProfileWithWallet` giữ đủ trường của `UserProfile` và thêm ba trường bắt buộc xuất hiện dưới `data`. Thao tác giữ xác thực và ánh xạ lỗi hiện hành. [Hợp đồng GET đang chạy](current-contract.md#profile-get) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
 | Trường | Kiểu | Quy tắc |
 | --- | --- | --- |
@@ -44,6 +44,8 @@ Hai số dư là chuỗi số nguyên VND không âm, chẳng hạn `"0"`. Ví d
 <a id="wallet-transactions-get"></a>
 
 ## GET /api/v1/users/me/wallet/transactions
+
+**`DESIGN_ONLY`.** [OpenAPI thiết kế](user-wallet-design.yaml)
 
 Request chỉ dùng query để phân trang. Dùng quy ước phân trang của [API danh sách phiên](sessions.md#session-list).
 

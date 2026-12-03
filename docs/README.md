@@ -2,15 +2,15 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-11-30)
+## Hiện trạng tổng quan (2026-12-03)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
-| **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**; 215 test pass trên `UserDB_test` | [Bản đồ 20 API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
+| **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**, 219 test đạt trên `UserDB_test`. | [Bản đồ 20 API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
 | **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | **10 API mới và 2 API V1 được mở rộng** ở trạng thái `DESIGN_ONLY`. Tổng theo thiết kế là **30 API**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
-| **Lịch sử triển khai & kiểm thử** | Lưu tập trung theo mốc ngày (2026-10-19 → 2026-11-30) | [Changelog](changelog.md) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | GET hồ sơ trả hạng hội viên và số dư ví (`IMPLEMENTED`). **10 API mới và 1 phần mở rộng API V1** ở trạng thái `DESIGN_ONLY`. Tổng theo thiết kế là **30 API**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Lịch sử triển khai & kiểm thử** | Lưu tập trung theo mốc ngày (2026-10-19 → 2026-12-03) | [Changelog](changelog.md) |
 
 ## Cấu trúc thư mục `docs/`
 
