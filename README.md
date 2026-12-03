@@ -10,7 +10,7 @@ Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mụ
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** đăng ký Local (`UC01`), đăng nhập/refresh/logout (`UC02`–`UC04`), quên/đặt lại mật khẩu (`UC05`), hồ sơ (`UC06`), đổi mật khẩu (`UC07`), Google auth (`UC08`), thiết lập mật khẩu lần đầu (`UC09`), quản lý phiên (`UC10`–`UC12`), cùng 3 API nội bộ (tra cứu user, cập nhật trạng thái với actor `ADMIN`, và introspection RFC 7662). Xem [bản đồ 20 API](docs/api/README.md).
 - **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án (xác nhận ngày 2026-11-30): [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
-- **Wallet:** GET hồ sơ đã trả hạng hội viên, hạn VIP và số dư ví. GET user nội bộ đã trả hạng hội viên và hạn VIP. Còn **10 API mới** ở trạng thái `DESIGN_ONLY`, trong tổng **30 API** theo thiết kế. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [OpenAPI thiết kế](docs/api/user-wallet-design.yaml) · [Quyết định còn mở](docs/decisions/open-decisions.md#user-wallet-pending)
+- **Wallet:** Đã triển khai GET lịch sử ví. GET hồ sơ trả hạng hội viên, hạn VIP và số dư ví. GET user nội bộ trả hạng hội viên và hạn VIP. Tổng cộng **21/30 API đã triển khai**, còn **9 API Wallet `DESIGN_ONLY`**. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Quyết định còn mở](docs/decisions/open-decisions.md#user-wallet-pending)
 - **Phần chưa triển khai / chờ giai đoạn sau:**
   - **Xác thực service (Service JWT):** theo [quyết định ngày 2026-11-10](docs/decisions/confirmed-decisions.md#deferred-service-auth), các service mặc định tin tưởng nhau trong giai đoạn code chức năng và bổ sung Service JWT sau. Xác thực user JWT, phiên, ownership và `X-Admin-Access-Token` vẫn bắt buộc.
   - **Gateway và tác vụ dọn dẹp phiên/token định kỳ.**
@@ -68,7 +68,7 @@ File dùng định dạng Java properties: `KEY=value`, không bao giá trị b�
 
 Ứng dụng cần cặp khóa PEM hợp lệ trong `.secrets/` để khởi động. Login cần tài khoản `ACTIVE` có hash Argon2id đúng định dạng. Người dùng có thể tạo tài khoản qua UC01 sau khi cấu hình OTP/SMTP. Xem [cấu hình khóa](docs/features/user-security.md#cấu-hình-khóa-và-khởi-động).
 
-Mở Swagger UI tại `http://localhost:5001/swagger-ui.html`. Đặc tả JSON tại `/v3/api-docs` và YAML tại `/v3/api-docs.yaml`. UI tắt `Try it out` và hiển thị 20 operation đã triển khai. Xem [OpenAPI/Swagger UI](docs/api/openapi.md).
+Mở Swagger UI tại `http://localhost:5001/swagger-ui.html`. Đặc tả JSON tại `/v3/api-docs` và YAML tại `/v3/api-docs.yaml`. UI tắt `Try it out` và hiển thị các operation đã triển khai. Xem [OpenAPI/Swagger UI](docs/api/openapi.md).
 
 Xem [hướng dẫn môi trường cục bộ](docs/guides/local-development.md) để cấu hình chi tiết OTP/SMTP/Google, đóng gói JAR và xử lý lỗi.
 

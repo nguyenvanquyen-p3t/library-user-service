@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**, bao gồm hai phần mở rộng GET hồ sơ và GET user nội bộ. Phần Wallet còn **10 API mới** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **30 API**. Hiện có **21 API đã triển khai**, gồm 20 API V1 và lịch sử giao dịch ví. Phần Wallet còn **9 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -35,13 +35,18 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 
 ## Phạm vi Wallet
 
-Phạm vi gồm hai phần mở rộng đã triển khai và 10 API mới ở trạng thái thiết kế. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+Phạm vi gồm hai phần mở rộng V1 đã triển khai và 10 API mới. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 
-### 10 API mới `DESIGN_ONLY`
+### API mới `IMPLEMENTED`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
 | [GET /api/v1/users/me/wallet/transactions](user-wallet-reads.md#wallet-transactions-get) | Xem lịch sử ví |
+
+### 9 API mới `DESIGN_ONLY`
+
+| Method và đường dẫn | Luồng |
+| --- | --- |
 | [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) | Giữ cọc cho Borrow |
 | [POST /api/v1/internal/wallet/release](user-wallet-deposits.md#deposit-release) | Hoàn cọc cho Borrow |
 | [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |

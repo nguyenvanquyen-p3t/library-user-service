@@ -191,11 +191,13 @@ class LoginIntegrationTests extends UserSecurityTestKeys {
         assertThat(response.statusCode()).isEqualTo(200);
         var paths = mapper.readTree(response.body()).path("paths"); int count = 0;
         for (var path : paths) for (var operation : path) count++;
-        assertThat(count).isEqualTo(20);
+        assertThat(count).isEqualTo(21);
         assertThat(paths.path("/api/v1/auth/login").path("post").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/auth/refresh").path("post").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/auth/logout").path("post").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/users/me").path("get").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
+        assertThat(paths.path("/api/v1/users/me/wallet/transactions").path("get").path("x-implementation-status").asText())
+                .isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/users/me").path("patch").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/users/me/password").path("put").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(paths.path("/api/v1/users/me/sessions").path("get").path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
