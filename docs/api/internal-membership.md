@@ -1,12 +1,12 @@
 # Tích hợp hội viên nội bộ
 
-**Thiết kế đã xác nhận ngày 2026-11-29, chưa triển khai phần mở rộng.** User Service cung cấp hạng hội viên hiệu lực. Borrow áp dụng quy định mượn/cọc. E-Reading đối chiếu `AccessLevel`. Admin tra cứu hội viên, xem ví và điều chỉnh hạng thủ công. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
+User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. E-Reading đối chiếu `AccessLevel`. Admin tra cứu hội viên. Hai API riêng để Admin xem ví và điều chỉnh hạng thủ công ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
 <a id="internal-membership-get"></a>
 
 ## Mở rộng GET /api/v1/internal/users/{id}
 
-Giữ HTTP 200/`USER_GET_SUCCESS` và năm trường của `InternalUserSummary`. Bổ sung hai trường bắt buộc xuất hiện là `membershipTier` (`FREE` hoặc `VIP`) và `vipExpiredAt` (date-time UTC hoặc null). Hạng `VIP` chỉ có hiệu lực khi `VipExpiredAt` còn trong tương lai. VIP hết hạn trả `FREE` và vẫn hiển thị ngày hết hạn đã lưu. Tài khoản chưa có ngày hết hạn trả null. Borrow và E-Reading dùng cả `status` để quyết định quyền nghiệp vụ. [GET nội bộ đang chạy](internal-integration.md#tra-cứu-user) · [Quy tắc hồ sơ](user-wallet-reads.md#wallet-profile-get)
+**`IMPLEMENTED` ngày 2026-12-03.** HTTP 200 với `USER_GET_SUCCESS` trả năm trường V1 cùng hai trường luôn xuất hiện là `membershipTier` (`FREE` hoặc `VIP`) và `vipExpiredAt` (date-time UTC hoặc `null`). Chỉ trả `VIP` khi hạng lưu là `VIP` và `VipExpiredAt` còn trong tương lai. Đúng mốc hết hạn hoặc đã hết hạn trả `FREE` và vẫn hiển thị ngày hết hạn đã lưu. Tài khoản chưa có ngày hết hạn trả `null`. Borrow và E-Reading dùng cả `status` để quyết định quyền nghiệp vụ. [GET nội bộ đang chạy](internal-integration.md#tra-cứu-user) · [Quy tắc hồ sơ](user-wallet-reads.md#wallet-profile-get) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
 ```json
 {

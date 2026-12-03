@@ -8,7 +8,7 @@ Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagge
 
 [OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng của **20 API V1 hiện hành** dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET hồ sơ với hạng hội viên và số dư ví. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **11 thay đổi `DESIGN_ONLY`**, gồm 10 API mới và phần mở rộng GET user nội bộ. Service JWT trên nhóm hội viên nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả hạng hội viên và hạn VIP trên GET hồ sơ và GET user nội bộ, cùng số dư ví trên GET hồ sơ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **10 API mới `DESIGN_ONLY`**. Service JWT trên nhóm hội viên nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
 19 operation dùng envelope; introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`; required và nullable được mô tả riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa**, nên mô tả trong `description` thay vì áp sai độ dài lên chuỗi thô; xác nhận mật khẩu và kiểm tra quyền/phiên cũng cần xử lý phía server khi triển khai.
 

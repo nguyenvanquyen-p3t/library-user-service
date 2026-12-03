@@ -8,6 +8,7 @@ Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật 
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-03 | Mở rộng [GET user nội bộ](api/internal-membership.md#internal-membership-get) với hạng hội viên hiệu lực và hạn VIP đã lưu cho Borrow, E-Reading và Admin. | 20 operation runtime, gồm cả hai phần mở rộng. Còn 10 API Wallet mới ở trạng thái `DESIGN_ONLY`. |
 | 2026-12-03 | Mở rộng [GET hồ sơ](api/user-wallet-reads.md#wallet-profile-get) với hạng hội viên hiệu lực, hạn VIP đã lưu và số dư ví. | 20 operation runtime. Các phần Wallet còn ở trạng thái `DESIGN_ONLY` gồm 10 API mới và phần mở rộng GET user nội bộ. |
 | 2026-11-30 | Thêm [migration V9 `MembershipPurchases`](design/data-model.md#membership-purchase-storage) để lưu đơn mua/gia hạn VIP và giá, thời hạn gói tại lúc đặt mua. | 12 bảng nghiệp vụ sau khi áp dụng. API mua/gia hạn VIP ở trạng thái `DESIGN_ONLY`. |
 | 2026-11-30 | Thêm [migration V8 `WalletTopUps`](design/data-model.md#wallet-topup-storage) để lưu yêu cầu nạp và liên kết giao dịch đã ghi có. | 11 bảng nghiệp vụ sau khi áp dụng. API nạp tiền ở trạng thái `DESIGN_ONLY`. |

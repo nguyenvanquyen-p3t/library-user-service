@@ -33,4 +33,4 @@ Ba thao tác ví nội bộ cho Borrow đã có [hợp đồng thiết kế](../
 | Book Catalog & E-Reading | Cần biết hạng hội viên và VIP còn hiệu lực hay đã hết hạn để đối chiếu với `AccessLevel`. Với Ebook VIP, tài khoản `FREE` hoặc đã hết hạn VIP chỉ được đọc thử theo giới hạn. |
 | System Admin & Analytics | Cần xem trạng thái VIP và số dư ví cọc của độc giả, hỗ trợ nâng/hạ hạng thủ công, và thống kê số hội viên VIP, doanh thu bán gói, tổng tiền cọc đang giữ. Cách lấy dữ liệu cần được thống nhất giữa các service. |
 
-API tra cứu user nội bộ hiện trả `id`, `userName`, `fullName`, `status` và `roles`. Thiết kế đã chốt bổ sung hạng và hạn VIP vào GET chung, đồng thời bổ sung API Admin xem số dư và chỉnh hạng. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)
+API tra cứu user nội bộ đã trả `membershipTier` và `vipExpiredAt` cùng các trường V1. Hai API Admin xem số dư và chỉnh hạng ở trạng thái `DESIGN_ONLY`. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)

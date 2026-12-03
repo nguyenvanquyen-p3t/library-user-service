@@ -737,11 +737,11 @@ Response dùng `UserProfileWithWallet`, gồm hồ sơ hiện hành và [hạng 
 
 **IMPLEMENTED ngày 2026-11-15:** [implementation](internal-integration.md#tra-cứu-user) dùng READ_COMMITTED/readOnly, roles hiện tại theo tên tăng dần, trả cả BANNED. Chain riêng bỏ qua Authorization trong giai đoạn tin tưởng service; mọi response có Cache-Control no-store. Service JWT/users:read và lỗi 401/403 bên dưới áp dụng ở bước bảo mật service sau.
 
-[Phần mở rộng hạng hội viên và hạn VIP](internal-membership.md#internal-membership-get) đã chốt thiết kế ngày 2026-11-29. Response hiện hành bên dưới vẫn dùng `InternalUserSummary`.
+[Phần mở rộng hạng hội viên và hạn VIP](internal-membership.md#internal-membership-get) đã triển khai ngày 2026-12-03. `InternalUserSummary` trả hạng hiệu lực theo cùng quy tắc với GET hồ sơ và ngày hết hạn đã lưu theo UTC hoặc `null`.
 
-**Luồng:** Borrow Service. **Nguồn:** [Sheet1, hàng 18](source-catalog.md#get-apiv1internalusersid).
+**Luồng:** Borrow, E-Reading và Admin. **Nguồn V1:** [Sheet1, hàng 18](source-catalog.md#get-apiv1internalusersid).
 
-**Xác thực/đầu vào:** Giai đoạn chức năng mặc định tin tưởng service, không yêu cầu Service JWT hoặc kiểm tra quyền users:read. Borrow/Admin vẫn là bên gọi theo thiết kế; chưa có lớp xác thực service để chứng minh bên gọi. Sau khi hoàn tất chức năng, bổ sung Service JWT/quyền users:read và giới hạn caller theo [Q03](../decisions/confirmed-decisions.md#internal-service-auth).
+**Xác thực/đầu vào:** Giai đoạn chức năng mặc định tin tưởng service. Xác thực caller qua Service JWT và kiểm tra quyền `users:read` thuộc bước sau khi hoàn tất chức năng. Quyền cụ thể của E-Reading còn chờ chốt. [Q03](../decisions/confirmed-decisions.md#internal-service-auth) · [Quyền hội viên nội bộ](../decisions/open-decisions.md#internal-membership-pending)
 
 **Đã xác nhận — hành vi:** Trả thông tin cơ bản, kể cả user BANNED để service gọi kiểm tra nghiệp vụ. HTTP 200 không bảo đảm đủ điều kiện mượn. id là User ID kiểu Integer theo nguồn; xem [tích hợp Borrow](internal-integration.md#tra-cứu-user).
 
@@ -765,7 +765,9 @@ Response dùng `UserProfileWithWallet`, gồm hồ sơ hiện hành và [hạng 
     "status": "ACTIVE",
     "roles": [
       "READER"
-    ]
+    ],
+    "membershipTier": "FREE",
+    "vipExpiredAt": null
   }
 }
 ```

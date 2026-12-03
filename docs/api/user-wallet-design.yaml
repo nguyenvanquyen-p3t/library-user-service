@@ -268,43 +268,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/users/{id}:
-    get:
-      operationId: getInternalUser
-      summary: Tra cứu người dùng kèm hạng hội viên hiệu lực
-      description: Phần mở rộng response cho Borrow, E-Reading và Admin. Service JWT mô tả kiến trúc đích.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/internal-membership.md#internal-membership-get
-      security:
-        - ServiceJwt: []
-      parameters:
-        - $ref: '#/components/parameters/InternalMembershipUserId'
-      responses:
-        '200':
-          description: USER_GET_SUCCESS với hạng hội viên hiệu lực và ngày hết hạn VIP đã lưu.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/GetInternalUserResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/MembershipOverview'
-        '400':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError400'
-        '401':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError401'
-        '403':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
-        '404':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/internal/users/{id}/wallet:
     get:
       operationId: getAdminUserWallet

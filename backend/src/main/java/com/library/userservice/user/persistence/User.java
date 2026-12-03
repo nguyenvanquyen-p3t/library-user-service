@@ -41,6 +41,12 @@ public class User {
     @Column(name = "\"Status\"", nullable = false, length = 20)
     private UserStatus status;
 
+    @Column(name = "\"MembershipTier\"", nullable = false, length = 20, insertable = false, updatable = false)
+    private String membershipTier;
+
+    @Column(name = "\"VipExpiredAt\"", insertable = false, updatable = false)
+    private Instant vipExpiredAt;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "\"CreatedAt\"", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
@@ -64,6 +70,8 @@ public class User {
     public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }
+    public String getMembershipTier() { return membershipTier; }
+    public Instant getVipExpiredAt() { return vipExpiredAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

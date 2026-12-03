@@ -855,7 +855,7 @@ paths:
       tags:
       - Nội bộ
       operationId: getInternalUser
-      summary: Tra cứu user cho Borrow/Admin Service
+      summary: Tra cứu user và hạng hội viên cho Borrow, E-Reading và Admin
       description: |-
         IMPLEMENTED ngày 2026-11-15. Giai đoạn chức năng mặc định tin tưởng service gọi,
         bỏ qua Authorization theo quyết định hoãn Service JWT ngày 2026-11-10.
@@ -864,6 +864,9 @@ paths:
         user không tồn tại trả 404 USER_NOT_FOUND.
 
         Trả thông tin cơ bản, kể cả user BANNED để service gọi kiểm tra nghiệp vụ. HTTP 200 không bảo đảm đủ điều kiện mượn. id là User ID kiểu Integer theo nguồn; xem tích hợp Borrow.
+
+        Trả hạng hội viên hiệu lực theo cùng quy tắc với GET hồ sơ. VIP hết hạn trả FREE
+        và vẫn trả ngày hết hạn đã lưu theo UTC.
 
         PENDING DECISION Q03: cấu hình Service JWT (thuật toán, issuer/audience/subject, TTL, claim quyền và khóa). Không dùng cấu hình user token thay thế.
         ServiceJwt, quyền users:read và lỗi 401/403 bên dưới là hợp đồng đích sau khi hoàn tất chức năng.
@@ -898,6 +901,8 @@ paths:
                       status: ACTIVE
                       roles:
                       - READER
+                      membershipTier: FREE
+                      vipExpiredAt: null
         '400':
           $ref: '#/components/responses/GetInternalUserError400'
         '401':
@@ -1845,6 +1850,8 @@ components:
       - fullName
       - status
       - roles
+      - membershipTier
+      - vipExpiredAt
       properties:
         id:
           type: integer
@@ -1868,6 +1875,17 @@ components:
           items:
             type: string
           description: Role hiện tại; có thể rỗng, hỗ trợ nhiều role. Không có API quản lý role.
+        membershipTier:
+          type: string
+          enum:
+          - FREE
+          - VIP
+          description: Chỉ trả VIP khi hạng lưu là VIP và ngày hết hạn còn trong tương lai.
+        vipExpiredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Ngày hết hạn đã lưu theo UTC, kể cả khi đã qua. Null khi chưa có ngày hết hạn.
     UserStatusResult:
       type: object
       required:
