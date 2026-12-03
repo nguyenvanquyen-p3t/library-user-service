@@ -67,7 +67,7 @@ class ApiDocumentationTests {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void publishesAllTwentyDesignedOperationsAndTheirSecurity() throws Exception {
+    void publishesAllImplementedOperationsAndTheirSecurity() throws Exception {
         var result = get("/v3/api-docs");
         assertThat(result.statusCode()).isEqualTo(200);
         var document = mapper.readTree(result.body());
@@ -82,13 +82,14 @@ class ApiDocumentationTests {
                                 "requestPasswordResetCode", "resetPassword", "authenticateWithGoogle", "completeGoogleRegistration",
                                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
-                                "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword")
+                                "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
+                                "listMyWalletTransactions")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(20);
+        assertThat(count).isEqualTo(21);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -134,6 +135,32 @@ class ApiDocumentationTests {
         var yaml = get("/v3/api-docs.yaml");
         assertThat(yaml.statusCode()).isEqualTo(200);
         assertThat(yaml.body()).contains("introspectUserAccessToken");
+    }
+
+    @Test
+    void publishesWalletTransactionPaginationAndResponseSchemas() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var document = mapper.readTree(response.body());
+        var operation = document.path("paths").path("/api/v1/users/me/wallet/transactions").path("get");
+        assertThat(operation.path("security").get(0).has("UserAccessToken")).isTrue();
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(operation.path("parameters")).extracting(parameter -> parameter.path("name").asText())
+                .containsExactly("page", "size");
+        assertThat(operation.at("/parameters/0/schema/default").asInt(-1)).isZero();
+        assertThat(operation.at("/parameters/1/schema/default").asInt()).isEqualTo(20);
+        assertThat(operation.at("/parameters/1/schema/maximum").asInt()).isEqualTo(100);
+        assertThat(operation.at("/responses/200/content/application~1json/schema/$ref").asText())
+                .isEqualTo("#/components/schemas/WalletTransactionListResponse");
+        assertThat(operation.path("responses").has("403")).isTrue();
+        var schemas = document.path("components").path("schemas");
+        assertThat(schemas.path("WalletTransactionListResponse").at("/properties/messageCode/enum/0").asText())
+                .isEqualTo("WALLET_TRANSACTION_LIST_SUCCESS");
+        assertThat(schemas.path("WalletTransactionPage").path("required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("items", "page", "size", "totalElements");
+        assertThat(schemas.path("WalletTransactionItem").path("required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("id", "type", "availableDelta", "heldDelta", "createdAt");
+        assertThat(schemas.path("WalletDelta").path("type").asText()).isEqualTo("string");
     }
 
     @Test

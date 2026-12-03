@@ -45,7 +45,7 @@ Hai số dư là chuỗi số nguyên VND không âm, chẳng hạn `"0"`. Ví d
 
 ## GET /api/v1/users/me/wallet/transactions
 
-**`DESIGN_ONLY`.** [OpenAPI thiết kế](user-wallet-design.yaml)
+**`IMPLEMENTED`.** HTTP 200 dùng `WALLET_TRANSACTION_LIST_SUCCESS`. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Quyết định mã thành công](../decisions/confirmed-decisions.md#wallet-transaction-list-success)
 
 Request chỉ dùng query để phân trang. Dùng quy ước phân trang của [API danh sách phiên](sessions.md#session-list).
 
@@ -55,6 +55,8 @@ Request chỉ dùng query để phân trang. Dùng quy ước phân trang của 
 | `size` | integer int32 | 20 | 1–100 |
 
 Sắp xếp theo `createdAt DESC, id DESC`. `data` có đủ `items`, `page`, `size` và `totalElements` theo quy ước danh sách phiên. Tổng đếm toàn bộ giao dịch của ví. Ví chưa có giao dịch hoặc trang vượt kết quả trả 200 với `items: []` và giữ `page`/`size` đã yêu cầu. Tài khoản không có ví trả 403 `ACCESS_DENIED`. Query sai kiểu hoặc ngoài giới hạn trả 400 `VALIDATION_ERROR`. Lỗi xác thực, method và hạ tầng dùng [quy tắc HTTP chung](http-errors.md).
+
+Backend lấy chủ ví từ `UserPrincipal`. Kiểm tra ví, đếm tổng và đọc trang trong cùng snapshot `REPEATABLE_READ` chỉ đọc. Index V7 trên `UserId`, `CreatedAt DESC`, `Id DESC` hỗ trợ truy vấn trang.
 
 Mỗi mục xuất hiện đủ năm trường sau.
 
@@ -66,7 +68,7 @@ Mỗi mục xuất hiện đủ năm trường sau.
 | `heldDelta` | string | Thay đổi số dư đang giữ, số nguyên VND có thể âm |
 | `createdAt` | string date-time UTC | Thời điểm ghi giao dịch |
 
-Ví dụ 200 sau một giao dịch giữ 50.000 đồng. Mã thành công `WALLET_TRANSACTION_LIST_SUCCESS` là đề xuất đang [chờ xác nhận](../decisions/open-decisions.md#user-wallet-pending).
+Ví dụ 200 sau một giao dịch giữ 50.000 đồng.
 
 ```json
 {

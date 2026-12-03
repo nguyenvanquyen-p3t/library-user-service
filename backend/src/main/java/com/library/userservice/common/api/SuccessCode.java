@@ -21,7 +21,8 @@ public enum SuccessCode {
     USER_STATUS_UPDATE_SUCCESS(200, "Cập nhật trạng thái thành công"),
     SESSION_LIST_SUCCESS(200, "Lấy danh sách phiên thành công"),
     SESSION_REVOKE_SUCCESS(200, "Đã xử lý yêu cầu đăng xuất phiên"),
-    OTHER_SESSIONS_REVOKED(200, "Đã xử lý yêu cầu đăng xuất các phiên khác");
+    OTHER_SESSIONS_REVOKED(200, "Đã xử lý yêu cầu đăng xuất các phiên khác"),
+    WALLET_TRANSACTION_LIST_SUCCESS(200, "Lấy lịch sử giao dịch ví thành công");
 
     private final int status;
     private final String message;

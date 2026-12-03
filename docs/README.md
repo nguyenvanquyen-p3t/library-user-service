@@ -6,10 +6,10 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
-| **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**, 222 test đạt trên `UserDB_test`. | [Bản đồ 20 API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
+| **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**. | [Bản đồ API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
 | **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | GET hồ sơ trả hạng hội viên, hạn VIP và số dư ví. GET user nội bộ trả hạng hội viên và hạn VIP. Cả hai phần mở rộng đã `IMPLEMENTED`. **10 API mới** ở trạng thái `DESIGN_ONLY`. Tổng theo thiết kế là **30 API**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví và hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **9 API `DESIGN_ONLY`**. Tổng hiện trạng là **21/30 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Lịch sử triển khai & kiểm thử** | Lưu tập trung theo mốc ngày (2026-10-19 → 2026-12-03) | [Changelog](changelog.md) |
 
 ## Cấu trúc thư mục `docs/`
@@ -39,8 +39,8 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20/20 API V1 đã triển khai cùng nền tảng backend và migration V1–V9 trong repo.
-- **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md); không tự đồng nghĩa đã có code (ví dụ Service JWT đang hoãn, API ví/VIP chưa triển khai).
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1 và API lịch sử ví, cùng nền tảng backend và migration V1–V9 trong repo.
+- **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.
 

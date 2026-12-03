@@ -20,7 +20,11 @@ Mỗi cập nhật ví khóa dòng `Wallets` và ghi số dư, khoản giữ li�
 
 **Hồ sơ và đọc ví đã chốt ngày 2026-11-29.** Mở rộng riêng response của `GET /api/v1/users/me` với `membershipTier`, `vipExpiredAt`, `wallet.availableBalance` và `wallet.heldBalance`. Trả hạng hiệu lực tại thời điểm đọc. VIP hết hạn trả `FREE` và vẫn trả ngày hết hạn đã lưu theo UTC. Tài khoản chưa có hạn VIP trả `vipExpiredAt: null`. Tài khoản không có ví trả `wallet: null`. Ví có số dư bằng 0 trả `"0"`. Số dư và số tiền thay đổi trả bằng chuỗi số nguyên VND. Giữ schema chung `UserProfile` cho PATCH hồ sơ và đăng ký Local/Google.
 
-Thêm `GET /api/v1/users/me/wallet/transactions` để đọc lịch sử của ví thuộc user từ phiên đăng nhập. Mỗi mục trả `id`, `type`, `availableDelta`, `heldDelta` và `createdAt`. Dùng `page` và `size` mặc định 0 và 20, tối đa 100 mục mỗi trang. Sắp theo `createdAt DESC, id DESC`. Ví chưa có giao dịch hoặc trang vượt kết quả trả 200 với `items: []`. Tài khoản không có ví trả 403 `ACCESS_DENIED`. Hai thay đổi đang ở trạng thái thiết kế. [Hợp đồng hồ sơ và đọc ví](../api/user-wallet-reads.md)
+Thêm `GET /api/v1/users/me/wallet/transactions` để đọc lịch sử của ví thuộc user từ phiên đăng nhập. Mỗi mục trả `id`, `type`, `availableDelta`, `heldDelta` và `createdAt`. Dùng `page` và `size` mặc định 0 và 20, tối đa 100 mục mỗi trang. Sắp theo `createdAt DESC, id DESC`. Ví chưa có giao dịch hoặc trang vượt kết quả trả 200 với `items: []`. Tài khoản không có ví trả 403 `ACCESS_DENIED`. [Hợp đồng hồ sơ và đọc ví](../api/user-wallet-reads.md)
+
+<a id="wallet-transaction-list-success"></a>
+
+**Mã thành công lịch sử ví đã chốt ngày 2026-12-03.** `GET /api/v1/users/me/wallet/transactions` trả `WALLET_TRANSACTION_LIST_SUCCESS` với HTTP 200. [Hợp đồng lịch sử ví](../api/user-wallet-reads.md#wallet-transactions-get)
 
 <a id="user-wallet-deposit"></a>
 

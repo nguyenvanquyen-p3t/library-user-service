@@ -1,16 +1,16 @@
 # OpenAPI và Swagger UI
 
-Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagger UI của Library User Service. Toàn bộ **20/20 operation V1** đã có trạng thái `IMPLEMENTED`; xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
+Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagger UI của Library User Service. Xem hiện trạng tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Đặc tả và trạng thái
 
-[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả đủ 20 operation theo [bản đồ API](README.md), giữ operationId/schema/validation/ví dụ và lỗi. Cả 20 operation có `x-implementation-status: IMPLEMENTED`, gồm hai API thiết lập mật khẩu lần đầu UC09. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có Cache-Control no-store; hai API UC03–UC04 áp dụng cả response lỗi. Controller đăng ký Local, quên và đặt lại mật khẩu, xác thực Google, login/refresh/logout, hồ sơ, đổi và thiết lập mật khẩu, quản lý phiên, introspection, GET user nội bộ và PATCH trạng thái mang `@Hidden` để YAML không bị springdoc ghi đè; test trong context thật kiểm tra đủ 20 operation và trạng thái.
+[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả 21 operation có `x-implementation-status: IMPLEMENTED` theo [bản đồ API](README.md), gồm 20 API V1 và GET lịch sử ví. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có `Cache-Control: no-store`, gồm cả response lỗi của UC03–UC04. Controller mang `@Hidden` để YAML giữ vai trò nguồn hợp đồng. Kiểm thử trong context ứng dụng kiểm tra số lượng, trạng thái và operation ID.
 
-[OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng của **20 API V1 hiện hành** dưới dạng JSON, YAML và Swagger UI.
+[OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả hạng hội viên và hạn VIP trên GET hồ sơ và GET user nội bộ, cùng số dư ví trên GET hồ sơ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **10 API mới `DESIGN_ONLY`**. Service JWT trên nhóm hội viên nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET lịch sử ví và hai phần mở rộng GET hồ sơ, GET user nội bộ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **9 API `DESIGN_ONLY`**. Service JWT trên nhóm hội viên nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
-19 operation dùng envelope; introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`; required và nullable được mô tả riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa**, nên mô tả trong `description` thay vì áp sai độ dài lên chuỗi thô; xác nhận mật khẩu và kiểm tra quyền/phiên cũng cần xử lý phía server khi triển khai.
+20 operation dùng envelope. Introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 
 ## Mở tài liệu
 
@@ -55,7 +55,7 @@ Chạy riêng kiểm thử hạ tầng tài liệu từ `backend/`:
 .\mvnw.cmd -Dtest=ApiDocumentationTests test
 ```
 
-[ApiDocumentationTests](../../backend/src/test/java/com/library/userservice/documentation/ApiDocumentationTests.java) dùng HTTP trên cổng ngẫu nhiên, nạp cấu hình Swagger UI thực tế, bỏ import `.env` và loại auto-configuration datasource/JPA/Flyway. Kiểm tra JSON/YAML, đủ 20 operation và security tương ứng, introspection, UI/tài nguyên/cấu hình tắt thực thi, cùng việc các đường dẫn ngoài tài liệu yêu cầu xác thực. Đây là kiểm thử hạ tầng tài liệu, không xác nhận nghiệp vụ hoặc migration. Không chạy toàn bộ `test` nếu chưa chuẩn bị database kiểm thử theo hướng dẫn dự án.
+[ApiDocumentationTests](../../backend/src/test/java/com/library/userservice/documentation/ApiDocumentationTests.java) dùng HTTP trên cổng ngẫu nhiên, nạp cấu hình Swagger UI thực tế, bỏ import `.env` và loại auto-configuration datasource/JPA/Flyway. Kiểm tra JSON/YAML, số lượng và security của các operation, schema lịch sử ví, introspection, tài nguyên UI và cấu hình tắt thực thi. Chạy bộ kiểm thử nghiệp vụ trên database kiểm thử riêng theo [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
 Trong lần xây dựng 2026-11-01 đã build bằng Java 25/Maven Wrapper và kiểm tra cấu trúc/tham chiếu đặc tả bằng `openapi-spec-validator`. Công cụ Python phục vụ kiểm tra nằm trong `backend/target/`, không thêm vào dependency ứng dụng. Maven Wrapper có sửa kiểm tra `Target` rỗng của thư mục `.m2` để chạy được trên thư mục thường của Windows.
 

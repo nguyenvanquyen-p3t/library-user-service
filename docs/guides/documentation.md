@@ -37,7 +37,7 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 | Bản đồ và hợp đồng HTTP của 20 API V1 | [Bản đồ API](../api/README.md), [16 API hiện hành](../api/current-contract.md), [4 API phiên/introspection](../api/sessions.md) | Tích hợp nội bộ không chép lại JSON |
 | Hợp đồng nghiệp vụ Wallet | [Đọc ví và hồ sơ](../api/user-wallet-reads.md), [Cọc nội bộ](../api/user-wallet-deposits.md), [Nạp tiền](../api/user-wallet-topups.md), [Mua/gia hạn VIP](../api/user-membership-purchases.md), [Hội viên nội bộ](../api/internal-membership.md) | Trạng thái theo [bản đồ API](../api/README.md#user-wallet-design). Chi tiết chưa chốt ở [open-decisions.md](../decisions/open-decisions.md#user-wallet-pending). |
 | Quy tắc schema JSON & HTTP/lỗi dùng chung | [Schema JSON](../api/json-schema.md), [HTTP/lỗi](../api/http-errors.md) | Không sao chép danh mục mã vào từng operation |
-| Hợp đồng HTTP đọc bằng máy | [user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) (20 API V1), [user-wallet-design.yaml](../api/user-wallet-design.yaml) (10 API Wallet `DESIGN_ONLY`), [OpenAPI/Swagger UI](../api/openapi.md) | Đồng bộ với Markdown và kiểm tra bằng `ApiDocumentationTests` |
+| Hợp đồng HTTP đọc bằng máy | [user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) (API đã triển khai), [user-wallet-design.yaml](../api/user-wallet-design.yaml) (API Wallet `DESIGN_ONLY`), [OpenAPI/Swagger UI](../api/openapi.md) | Đồng bộ với Markdown và kiểm tra bằng `ApiDocumentationTests` |
 | Dữ liệu Excel lịch sử | [Danh mục nguồn](../api/source-catalog.md) | Giữ nguyên ví dụ lịch sử, không sửa theo quyết định mới |
 | Cấu hình môi trường, chạy/đóng gói và xử lý lỗi | [Môi trường cục bộ](local-development.md) | README giữ chạy nhanh, không lặp chi tiết |
 | Quy trình phát triển và kế hoạch kiểm thử | [Phát triển & kiểm thử](development.md) | Kết quả gắn với lần chạy thật; lịch sử cũ chuyển sang changelog |
@@ -46,7 +46,7 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 
 Dùng bốn nhãn nhất quán: **Đã xác nhận**, **Theo nguồn/chưa xác nhận**, **Đề xuất**, **PENDING DECISION**. Phân biệt rõ các nhãn này với **Đã triển khai (`IMPLEMENTED`)**: chỉ gắn trạng thái triển khai khi đối chiếu được code và kiểm tra thực tế.
 
-- **Tổng 30 API theo thiết kế.** [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) có 20 operation `IMPLEMENTED`, gồm GET hồ sơ và GET user nội bộ mở rộng. [OpenAPI thiết kế Wallet](../api/user-wallet-design.yaml) có 10 API mới ở trạng thái `DESIGN_ONLY`.
+- **Tổng 30 API theo thiết kế.** [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) có 21 operation `IMPLEMENTED`, gồm 20 API V1 và GET lịch sử ví. [OpenAPI thiết kế Wallet](../api/user-wallet-design.yaml) có 9 API `DESIGN_ONLY`.
 - [source-catalog.md](../api/source-catalog.md) giữ nguyên ví dụ Excel lịch sử để truy vết, không sửa mã hoặc nhãn theo quyết định mới.
 - Các quyết định về Service JWT (`Q03`/`Q11a`), cấu hình môi trường SMTP (`Q06`), Google Client ID (`Q07`), retention phiên (`Q15`) và các chi tiết còn mở của Wallet tiếp tục theo dõi tại [open-decisions.md](../decisions/open-decisions.md).
 

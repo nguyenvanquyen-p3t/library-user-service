@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 20 operation V1 đã triển khai (IMPLEMENTED). Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 19 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 21 operation đã triển khai (IMPLEMENTED), gồm 20 API V1 và lịch sử giao dịch ví. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 20 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -18,6 +18,7 @@ tags:
 - name: Google
 - name: Hồ sơ
 - name: Phiên
+- name: Ví
 - name: Nội bộ
 paths:
   /api/v1/auth/register/request-code:
@@ -1314,6 +1315,80 @@ paths:
           minimum: 1
         description: User ID, integer dương/int32.
 
+  /api/v1/users/me/wallet/transactions:
+    get:
+      tags:
+      - Ví
+      operationId: listMyWalletTransactions
+      summary: Xem lịch sử giao dịch ví của mình
+      description: Đọc giao dịch của ví thuộc user từ phiên đăng nhập. Sắp theo createdAt DESC, id DESC.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-wallet-reads.md#wallet-transactions-get
+      security:
+      - UserAccessToken: []
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Lịch sử ví theo trang. Ví trống hoặc trang vượt kết quả trả items rỗng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletTransactionListResponse'
+              example:
+                success: true
+                messageCode: WALLET_TRANSACTION_LIST_SUCCESS
+                message: Lấy lịch sử giao dịch ví thành công
+                data:
+                  items:
+                  - id: 18
+                    type: HOLD
+                    availableDelta: '-50000'
+                    heldDelta: '50000'
+                    createdAt: '2026-11-29T09:00:00Z'
+                  page: 0
+                  size: 20
+                  totalElements: 1
+        '400':
+          description: VALIDATION_ERROR khi query phân trang sai kiểu hoặc ngoài giới hạn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '401':
+          $ref: '#/components/responses/GetMyProfileError401'
+        '403':
+          description: ACCESS_DENIED khi tài khoản không có ví.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error403'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum: [ACCESS_DENIED]
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/users/me/sessions:
     get:
       tags:
@@ -1801,6 +1876,65 @@ components:
       pattern: '^(0|[1-9][0-9]*)$'
       description: Số nguyên VND không âm, trong phạm vi BIGINT.
       example: '0'
+    WalletDelta:
+      type: string
+      pattern: '^(0|-?[1-9][0-9]*)$'
+      description: Thay đổi số dư theo đồng VND, trong phạm vi BIGINT.
+      example: '-50000'
+    WalletTransactionItem:
+      type: object
+      required: [id, type, availableDelta, heldDelta, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        type:
+          type: string
+          enum: [TOPUP, HOLD, RELEASE, DEDUCT]
+        availableDelta:
+          $ref: '#/components/schemas/WalletDelta'
+        heldDelta:
+          $ref: '#/components/schemas/WalletDelta'
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm ghi giao dịch theo UTC.
+    WalletTransactionPage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalletTransactionItem'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+    WalletTransactionListResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          enum: [WALLET_TRANSACTION_LIST_SUCCESS]
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WalletTransactionPage'
     TokenPair:
       type: object
       required:
