@@ -1,0 +1,62 @@
+# Hướng dẫn phát triển và kiểm thử
+
+Hướng dẫn quy trình thay đổi code, chạy kiểm thử và bảo trì tài liệu cho Library User Service. Để xem cấu hình môi trường cục bộ, đọc [local-development.md](local-development.md). Nhật ký chi tiết các đợt chạy test cũ được lưu tại [changelog.md](../changelog.md#lich-su-kiem-thu).
+
+## Bắt đầu
+
+Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạy từ `backend/` để import `.env` đúng vị trí. Không lưu mật khẩu thực vào docs hoặc commit `.env`.
+
+## Quy trình thay đổi
+
+1. Đọc [kiến trúc](../design/architecture.md), [quyết định đã xác nhận](../decisions/confirmed-decisions.md) và use case liên quan. Hiện 20/20 API V1 đã triển khai. Repo có [V7 cho schema lõi Wallet](../design/data-model.md#user-wallet-schema), [V8 cho yêu cầu nạp](../design/data-model.md#wallet-topup-storage) và [V9 cho đơn VIP](../design/data-model.md#membership-purchase-storage), tổng 12 bảng nghiệp vụ sau khi áp dụng. API ví và VIP ở trạng thái `DESIGN_ONLY`. Hỏi chủ dự án trước khi giải quyết yêu cầu chưa rõ.
+2. Tra cứu operation tại [bản đồ API](../api/README.md) và bản hiện hành được liên kết; [source-catalog.md](../api/source-catalog.md) chỉ để truy vết Excel. Chốt các mục `PENDING DECISION` liên quan trước khi tích hợp; riêng cấu hình Service JWT (`Q03`/`Q11a`) chốt ở bước sau khi hoàn tất chức năng theo quyết định ngày 2026-11-10.
+3. Khi được yêu cầu triển khai, viết code và kiểm thử hành vi; thêm migration mới nếu cần thay schema đã chia sẻ (không sửa migration đã áp dụng). Giữ transaction tách khỏi HTTP, không trả entity chứa hash và khóa cùng bản ghi user để tuần tự với các writer hiện có (xem [foundation.md](../design/foundation.md) và [requirements.md](../design/requirements.md#ranh-giới-transaction)).
+4. Với yêu cầu docs-only, chỉ sửa và kiểm tra tài liệu (link, anchor, JSON, OpenAPI). Không chạy migration hay đụng database không cần thiết.
+5. Cập nhật hiện trạng tại [docs/README.md](../README.md), bổ sung mốc mới vào [changelog.md](../changelog.md) và ghi rõ các kiểm tra thực sự đã chạy.
+
+## Kiểm thử hiện có
+
+### Kết quả kiểm thử mới nhất
+
+- **2026-11-30 — Migration V9 `MembershipPurchases`:** Flyway áp dụng đủ V1–V9 trên database trống `UserDB_test` thuộc PostgreSQL 18.4 tạm. Maven Wrapper dùng cache cục bộ và thư mục tạm JVM trong `backend/target`. Toàn bộ **215 test** đạt, 0 lỗi và 0 bỏ qua. Kiểm tra SQL nâng từ V8 có dữ liệu đã commit xác nhận 12 bảng nghiệp vụ, bảng đơn mua ban đầu rỗng, dữ liệu user, ví, cọc, lịch sử và yêu cầu nạp giữ nguyên. Kiểm tra thêm FK đến user, mã gói, giá, thời hạn, trạng thái, dữ liệu xác nhận thanh toán, thời điểm áp dụng và mã thanh toán trùng. Mọi lần áp dụng trong đợt này dùng database kiểm thử.
+- **2026-11-30 — Migration V8 `WalletTopUps`:** Flyway áp dụng đủ V1–V8 trên database trống `UserDB_test` thuộc PostgreSQL 18.4 tạm. Lượt chạy lại bằng Maven Wrapper và cache cục bộ đạt **215 test**, 0 lỗi và 0 bỏ qua, với thư mục tạm JVM cho JUnit trong `backend/target`. Kiểm tra SQL riêng nâng từ V7 giữ nguyên ví, khoản cọc và lịch sử, xác nhận 11 bảng nghiệp vụ và bảng yêu cầu nạp ban đầu rỗng. Các ca SQL kiểm tra ví không tồn tại, số tiền không hợp lệ, nguồn rỗng, trạng thái, thời điểm ghi có, liên kết lịch sử và mã thanh toán trùng. Mọi lần áp dụng trong đợt này dùng database kiểm thử.
+- **2026-11-29 — Migration V7 Wallet:** Flyway áp dụng đủ V1–V7 trên PostgreSQL 18.4 tạm; toàn bộ suite đạt **215 test** trên `UserDB_test`. Kiểm tra SQL nâng từ V6 có dữ liệu user, phiên và refresh token xác nhận backfill ví đúng role `READER`, trigger tạo ví khi gán `READER`, giữ token hiện có và từ chối thao tác trùng, sai chủ ví hoặc sửa/xóa lịch sử giao dịch. V7 chưa được áp dụng vào database dự án trong đợt này.
+- **2026-11-23 — Hoàn tất 20/20 API V1 (UC09):** Toàn bộ suite **215 test** (0 lỗi, 0 bỏ qua) trên PostgreSQL 18.4 tạm (`UserDB_test`), SMTP và JWKS giả lập, khóa RSA tạm. OpenAPI xác nhận đủ **20 IMPLEMENTED**.
+
+Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem tại [nhật ký kiểm thử](../changelog.md#lich-su-kiem-thu).
+
+### Cách chạy kiểm thử từ `backend/`
+
+- **Kiểm tra nhanh hạ tầng OpenAPI/Swagger** (không cần `.env` hoặc database):
+
+```powershell
+.\mvnw.cmd -Dtest=ApiDocumentationTests test
+```
+
+- **Kiểm tra nhóm unit/HTTP không dùng database** (không đọc `.env`, dùng repository/service giả lập và khóa RSA tạm):
+
+```powershell
+.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests" test
+```
+
+- **Chạy toàn bộ suite (gồm integration tests trên PostgreSQL thật):** database `UserDB_test` và credentials phải được chuẩn bị trước; **V6 yêu cầu `RefreshTokens` rỗng, không dùng database dự án**:
+
+```powershell
+.\mvnw.cmd "-Dspring.datasource.url=jdbc:postgresql://localhost:5432/UserDB_test" test
+```
+
+> Lưu ý: Các lớp `*IntegrationTests` và `PersistenceFoundationTests` chỉ kích hoạt khi system property `spring.datasource.url` chỉ rõ database `UserDB_test`. Test persistence rollback fixture; các test integration có commit thật và tự dọn fixture theo ID user. Test dùng khóa RSA ngẫu nhiên trong thư mục tạm, không đọc private key dự án.
+
+## Kế hoạch kiểm thử các phần chưa triển khai
+
+Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), các bài test danh tính/quyền service bằng **Service JWT** (thiếu/sai/hết hạn Service JWT, kiểm tra quyền `users:read`, `users:status:write`, `tokens:introspect`, chặn caller trái phép) và kiểm thử **API Gateway** thuộc bước bổ sung bảo mật service sau khi hoàn tất chức năng.
+
+Khi triển khai nhóm chức năng **Wallet** (nạp tiền, giữ/hoàn/khấu trừ cọc, mua/gia hạn VIP), cần bổ sung kiểm thử trên PostgreSQL thật cho:
+- Khóa dòng `Wallets` khi nhiều giao dịch ví đồng thời trên cùng user.
+- Idempotency theo `(Source, OperationKey)` khi Borrow hoặc cổng thanh toán retry.
+- Bảo toàn bất biến `HeldBalance = SUM(DepositHolds.RemainingAmount)` và từ chối `UPDATE`/`DELETE` trên `WalletTransactions`.
+- Kiểm tra quyền lợi VIP theo `MembershipTier = VIP` và `VipExpiredAt > now`.
+
+## Khi sửa tài liệu
+
+Theo [nơi duy trì chính và quy ước bảo trì](documentation.md#noi-duy-tri-chinh), kiểm tra toàn bộ link tương đối/anchor, khối JSON, đường dẫn tham chiếu trong `user-service.yaml`, mapping UC/API và nhãn trạng thái sau mỗi lần chỉnh sửa. Không chạy ứng dụng hay chạm database chỉ để sửa Markdown (chỉ chạy `ApiDocumentationTests` nếu có cập nhật `user-service.yaml`).

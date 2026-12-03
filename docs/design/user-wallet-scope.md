@@ -1,0 +1,36 @@
+# Phạm vi Wallet theo đặc tả LibHub
+
+**Đã áp dụng schema V7–V9 (12 bảng nghiệp vụ) vào DB dự án theo xác nhận ngày 2026-11-30.** Flyway V7 bổ sung hạng hội viên và 3 bảng ví tiền cọc; V8 thêm `WalletTopUps` và V9 thêm `MembershipPurchases`. Repo có 20 API V1 đã triển khai; các API và luồng nghiệp vụ Wallet dưới đây đang ở trạng thái `DESIGN_ONLY`. [Quyết định mở rộng](../decisions/confirmed-decisions.md#user-wallet-expansion) · [Migration V7](data-model.md#user-wallet-schema) · [Bản đồ API hiện hành](../api/README.md)
+
+## Đăng ký và hồ sơ
+
+| Nghiệp vụ | Yêu cầu | Use case và API liên quan |
+| --- | --- | --- |
+| Đăng ký tài khoản | Tài khoản `READER` mới có `MembershipTier = FREE`, `VipExpiredAt = NULL` và ví có số dư khả dụng, số dư đang giữ đều bằng `0`. | Áp dụng cho đăng ký Local (UC01) và hoàn tất đăng ký Google (UC08). |
+| Xem hồ sơ | Hiển thị hạng hội viên hiệu lực, ngày hết hạn VIP và hai số dư ví cọc. | [Mở rộng GET hồ sơ (UC06)](../api/user-wallet-reads.md#wallet-profile-get) |
+| Xem lịch sử ví | Đọc các giao dịch ví của chính mình theo trang. | [GET lịch sử ví](../api/user-wallet-reads.md#wallet-transactions-get) |
+
+Hạng hội viên phục vụ quyền lợi đọc và mượn sách. Role `READER`, `LIBRARIAN`, `ADMIN` phục vụ phân quyền tài khoản. [Luồng UC01–UC12](use-cases.md) · [Quyết định về role](../decisions/confirmed-decisions.md#roles)
+
+## Ví tiền cọc và gói VIP
+
+- **Nạp tiền (`TOPUP`).** [Migration V8](data-model.md#wallet-topup-storage) tạo bảng `WalletTopUps` để User Service lưu yêu cầu nạp. Theo thiết kế API, khi thanh toán được xác nhận, service cộng tiền vào `Wallets.AvailableBalance` và ghi giao dịch vào `WalletTransactions`. Độc giả có thể tra cứu yêu cầu của mình, xem hai số dư và lịch sử giao dịch ví. [Hợp đồng nạp tiền](../api/user-wallet-topups.md) · [Chi tiết nạp tiền còn mở](../decisions/open-decisions.md#wallet-topup-pending)
+- **Mua hoặc gia hạn VIP.** [Migration V9](data-model.md#membership-purchase-storage) tạo bảng `MembershipPurchases`. Theo thiết kế API, User Service cập nhật `MembershipTier` cùng `VipExpiredAt` sau khi xác minh thanh toán. Admin quản lý cấu hình `MembershipPackages`, gồm giá, thời hạn, số sách và số ngày được mượn, tỷ lệ giảm cọc và giới hạn đọc thử theo hạng. [Hợp đồng VIP](../api/user-membership-purchases.md)
+
+## Tích hợp với các service
+
+Ba thao tác ví nội bộ cho Borrow đã có [hợp đồng thiết kế](../api/user-wallet-deposits.md). Các endpoint đang ở trạng thái `DESIGN_ONLY`.
+
+| API | Thời điểm Borrow gọi | Tác động lên ví |
+| --- | --- | --- |
+| [POST /api/v1/internal/wallet/hold](../api/user-wallet-deposits.md#deposit-hold) | UC08 của Borrow, trước khi lưu phiếu mượn `PENDING` | Tạm giữ tiền cọc. Khi số dư không đủ, báo lỗi để yêu cầu độc giả nạp thêm. |
+| [POST /api/v1/internal/wallet/release](../api/user-wallet-deposits.md#deposit-release) | UC09 của Borrow, khi phiếu `REJECTED` hoặc `RETURNED`. Cũng dùng khi hủy tạo phiếu sau khi đã giữ cọc. | Hoàn toàn bộ tiền cọc còn giữ về số dư khả dụng. |
+| [POST /api/v1/internal/wallet/deduct](../api/user-wallet-deposits.md#deposit-deduct) | UC10 của Borrow, khi phiếu chuyển `OVERDUE` | Khấu trừ số tiền Borrow yêu cầu trong giới hạn cọc đang giữ. |
+
+| Service | Dữ liệu hoặc thao tác cần phối hợp |
+| --- | --- |
+| Borrow & Return | Dùng hạng hội viên từ User Service và quy định từ Admin để tính cọc và giới hạn mượn. Tài khoản `FREE` cọc 100% `DepositPrice` và mượn ít cuốn hơn. `VIP` được giảm hoặc miễn cọc và mượn nhiều cuốn hơn. |
+| Book Catalog & E-Reading | Cần biết hạng hội viên và VIP còn hiệu lực hay đã hết hạn để đối chiếu với `AccessLevel`. Với Ebook VIP, tài khoản `FREE` hoặc đã hết hạn VIP chỉ được đọc thử theo giới hạn. |
+| System Admin & Analytics | Cần xem trạng thái VIP và số dư ví cọc của độc giả, hỗ trợ nâng/hạ hạng thủ công, và thống kê số hội viên VIP, doanh thu bán gói, tổng tiền cọc đang giữ. Cách lấy dữ liệu cần được thống nhất giữa các service. |
+
+API tra cứu user nội bộ hiện trả `id`, `userName`, `fullName`, `status` và `roles`. Thiết kế đã chốt bổ sung hạng và hạn VIP vào GET chung, đồng thời bổ sung API Admin xem số dư và chỉnh hạng. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)

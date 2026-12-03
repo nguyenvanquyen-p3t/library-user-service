@@ -1,29 +1,27 @@
 # Thiết kế API quản lý phiên và introspection
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](../user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
-
-Nguồn bàn giao: 2026-10-22; biên tập ngày 2026-10-24, cập nhật hợp đồng ba API phiên và introspection theo xác nhận ngày 2026-10-26; không đối chiếu lại Word/database. **Ba endpoint quản lý phiên UC10–UC12 đã triển khai ngày 2026-11-14; introspection đã triển khai ngày 2026-11-15; nền tảng user JWT/login UC02 đã có từ ngày 2026-11-10. [OpenAPI/Swagger UI](openapi.md) có từ ngày 2026-11-01.** Chủ dự án đã yêu cầu 3 API quản lý phiên và introspection RFC 7662 cho Gateway. Tổng thiết kế: 7 bảng, 20 API. Web và Android tiếp tục nhận/gửi refresh token qua JSON; không chuyển sang cookie. [GET user nội bộ](internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
+Tài liệu này mô tả hợp đồng HTTP của 3 API quản lý phiên (`UC10`–`UC12`) và endpoint introspection RFC 7662 dành cho Gateway. Cả 4 endpoint này (cùng 16 API gốc) đều đã triển khai (`20/20 IMPLEMENTED`), có đặc tả [OpenAPI/Swagger UI](openapi.md); Gateway và Service JWT thuộc giai đoạn tích hợp sau. Web và Android tiếp tục nhận/gửi refresh token qua JSON; không chuyển sang cookie. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Những điểm đã chốt
 
-**Implementation ngày 2026-11-10:** [login UC02/nền tảng user JWT](../user-security.md) đã tạo session và refresh token đúng schema hiện có, kiểm tra user/phiên/role cho Bearer. Tại mốc UC02 bốn endpoint trong tài liệu này chưa triển khai; ngày 2026-11-11 đã thêm rotation UC03 và thu hồi phiên bằng logout UC04; ngày 2026-11-14 đã thêm [quản lý phiên UC10–UC12](../user-sessions.md); ngày 2026-11-15 đã thêm introspection để Gateway gọi, Gateway chưa triển khai.
+**Implementation ngày 2026-11-10:** [login UC02/nền tảng user JWT](../features/user-security.md) đã tạo session và refresh token đúng schema hiện có, kiểm tra user/phiên/role cho Bearer. Tại mốc UC02 bốn endpoint trong tài liệu này chưa triển khai; ngày 2026-11-11 đã thêm rotation UC03 và thu hồi phiên bằng logout UC04; ngày 2026-11-14 đã thêm [quản lý phiên UC10–UC12](../features/user-sessions.md); ngày 2026-11-15 đã thêm introspection để Gateway gọi, Gateway chưa triển khai.
 
 - Thêm UserSessions, liên kết RefreshTokens.SessionId. Không có bảng Devices riêng: thông tin thiết bị là metadata của phiên, không phải bằng chứng danh tính.
-- Theo [quyết định ngày 2026-11-10](../confirmed-decisions.md#deferred-service-auth), giai đoạn chức năng mặc định tin tưởng Gateway, chưa yêu cầu Service JWT hoặc kiểm tra quyền service. Sau khi hoàn tất tất cả chức năng mới bổ sung **Service JWT**, tách khỏi access token người dùng được kiểm tra.
+- Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), giai đoạn chức năng mặc định tin tưởng Gateway, chưa yêu cầu Service JWT hoặc kiểm tra quyền service. Sau khi hoàn tất tất cả chức năng mới bổ sung **Service JWT**, tách khỏi access token người dùng được kiểm tra.
 - Access token người dùng ký RS256; thiết kế mở rộng thêm `sid` chỉ phiên, `sub` chỉ user. Rotation giữ cùng sid.
-- Ngày 2026-10-31 chốt [user access token Q14](../confirmed-decisions.md#access-token-key-pair): một cặp khóa cố định, iss urn:library:user-service dùng chung, aud ["library-api"], kid user-access-v1, cấp/phân phối public key qua file/cấu hình và thay khóa có kiểm soát. Private key ký/public key xác minh chữ ký, không giải mã JWT hoặc tự sinh khóa mỗi lần cấp token/khởi động lại.
+- Ngày 2026-10-31 chốt [user access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair): một cặp khóa cố định, iss urn:library:user-service dùng chung, aud ["library-api"], kid user-access-v1, cấp/phân phối public key qua file/cấu hình và thay khóa có kiểm soát. Private key ký/public key xác minh chữ ký, không giải mã JWT hoặc tự sinh khóa mỗi lần cấp token/khởi động lại.
 - Migration V6 chỉ chạy khi **RefreshTokens hoàn toàn rỗng**, kể cả không còn bản ghi token hết hạn/đã thu hồi. Không tự xóa, thu hồi hoặc gán phiên giả cho token cũ.
 - API quản lý role vẫn ngoài phạm vi. Không thêm Redis hoặc JWT blacklist.
 
-Hành vi được ghi là **Đã xác nhận** tuân theo sổ quyết định. [Schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md) áp dụng kiểu ID/thời gian, status và các mã đã nêu; ba API phiên dùng envelope chung, introspection có định dạng riêng. Chủ dự án chốt ngày 2026-10-26 [ba API phiên](../confirmed-decisions.md#session-response-contract) và [introspection](../confirmed-decisions.md#introspection-contract). User access token Q14 chốt ngày 2026-10-31; cấu hình Service JWT còn Q03/Q11a, các tình huống/mã/chi tiết ngoài danh mục vẫn thuộc [Q09](../open-decisions.md#q09). Ba API phiên và introspection đã triển khai; Service JWT/Gateway còn ở bước sau.
+Hành vi được ghi là **Đã xác nhận** tuân theo sổ quyết định. [Schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md) áp dụng kiểu ID/thời gian, status và các mã đã nêu; ba API phiên dùng envelope chung, introspection có định dạng riêng. Chủ dự án chốt ngày 2026-10-26 [ba API phiên](../decisions/confirmed-decisions.md#session-response-contract) và [introspection](../decisions/confirmed-decisions.md#introspection-contract). User access token Q14 chốt ngày 2026-10-31; cấu hình Service JWT còn Q03/Q11a, các tình huống/mã/chi tiết ngoài danh mục vẫn thuộc [Q09](../decisions/open-decisions.md#q09). Ba API phiên và introspection đã triển khai; Service JWT/Gateway còn ở bước sau.
 
-Chính sách [token](../confirmed-decisions.md#user-tokens) và [thời hạn session](../confirmed-decisions.md#session-lifetime) được duy trì tại sổ quyết định. Session hết hạn thì access token bị introspection từ chối và refresh thất bại dù token còn hạn riêng; refresh không gia hạn session. LastSeenAt chỉ phục vụ hiển thị hoạt động gần nhất. Chi tiết Service JWT còn [Q11a](../open-decisions.md#q11a).
+Chính sách [token](../decisions/confirmed-decisions.md#user-tokens) và [thời hạn session](../decisions/confirmed-decisions.md#session-lifetime) được duy trì tại sổ quyết định. Session hết hạn thì access token bị introspection từ chối và refresh thất bại dù token còn hạn riêng; refresh không gia hạn session. LastSeenAt chỉ phục vụ hiển thị hoạt động gần nhất. Chi tiết Service JWT còn [Q11a](../decisions/open-decisions.md#q11a).
 
 <a id="session-list"></a>
 
 ## Danh sách phiên của chính mình
 
-**IMPLEMENTED ngày 2026-11-14:** [UC10](../user-sessions.md) dùng REPEATABLE_READ/readOnly, kiểm tra caller, đếm và lấy trang trong cùng snapshot/now. Giữ LastSeenAt và metadata đã lưu.
+**IMPLEMENTED ngày 2026-11-14:** [UC10](../features/user-sessions.md) dùng REPEATABLE_READ/readOnly, kiểm tra caller, đếm và lấy trang trong cùng snapshot/now. Giữ LastSeenAt và metadata đã lưu.
 
 `GET /api/v1/users/me/sessions?page=0&size=20`
 
@@ -102,7 +100,7 @@ Ví dụ data khi yêu cầu trang vượt số lượng kết quả (HTTP 200, 
 
 ## Đăng xuất một phiên khác (UC11)
 
-**IMPLEMENTED ngày 2026-11-14:** khóa user/kiểm tra lại caller, phiên đích còn hiệu lực ghi SESSION_REVOKED và thu hồi token còn hiệu lực cùng transaction. Phiên đích đã kết thúc không sửa phiên/token. [Chi tiết](../user-sessions.md).
+**IMPLEMENTED ngày 2026-11-14:** khóa user/kiểm tra lại caller, phiên đích còn hiệu lực ghi SESSION_REVOKED và thu hồi token còn hiệu lực cùng transaction. Phiên đích đã kết thúc không sửa phiên/token. [Chi tiết](../features/user-sessions.md).
 
 `DELETE /api/v1/users/me/sessions/{sessionId}`
 
@@ -123,7 +121,7 @@ Không có request body. Người gọi phải có phiên hiện tại hợp l�
 
 ## Đăng xuất các phiên khác
 
-**IMPLEMENTED ngày 2026-11-14:** khóa user/kiểm tra lại caller; thu hồi token còn hiệu lực thuộc các phiên khác còn hiệu lực trước khi ghi OTHER_SESSIONS_REVOKED lên phiên; giữ lịch sử đã kết thúc. [Chi tiết](../user-sessions.md).
+**IMPLEMENTED ngày 2026-11-14:** khóa user/kiểm tra lại caller; thu hồi token còn hiệu lực thuộc các phiên khác còn hiệu lực trước khi ghi OTHER_SESSIONS_REVOKED lên phiên; giữ lịch sử đã kết thúc. [Chi tiết](../features/user-sessions.md).
 
 `POST /api/v1/users/me/sessions/revoke-others`
 
@@ -140,7 +138,7 @@ Không có request body; không nhận currentSessionId từ client. Giữ phiê
 
 revokedCount chỉ đếm số phiên còn hiệu lực được chính thao tác này thu hồi thành công, không đếm phiên hiện tại, phiên đã thu hồi/hết hạn hoặc số refresh token. Không có phiên cần thu hồi thì HTTP 200 với revokedCount 0; gọi lại khi chưa có phiên mới cũng trả 0. Transaction thất bại phải trả lỗi, không trả thành công hoặc số đếm một phần. Ví dụ đang dùng A, còn B/C hợp lệ: lần đầu thu hồi B/C trả 2, gọi lại khi chưa có phiên mới trả 0.
 
-Thao tác này không cấm đăng nhập mới sau transaction. Các writer phải tuần tự hóa với thu hồi theo [yêu cầu nhất quán](../requirements.md#tính-nhất-quán-khi-có-request-đồng-thời); UC11/UC12 đã dùng READ_COMMITTED, khóa user rồi lấy now/kiểm tra lại caller theo [quyết định ngày 2026-11-14](../confirmed-decisions.md#user-sessions-uc10-uc12).
+Thao tác này không cấm đăng nhập mới sau transaction. Các writer phải tuần tự hóa với thu hồi theo [yêu cầu nhất quán](../design/requirements.md#tính-nhất-quán-khi-có-request-đồng-thời); UC11/UC12 đã dùng READ_COMMITTED, khóa user rồi lấy now/kiểm tra lại caller theo [quyết định ngày 2026-11-14](../decisions/confirmed-decisions.md#user-sessions-uc10-uc12).
 
 ## Lỗi API người dùng
 
@@ -163,7 +161,7 @@ Client xóa token và yêu cầu đăng nhập lại khi phiên bị thu hồi; 
 
 `POST /api/v1/internal/oauth2/introspect`
 
-**IMPLEMENTED ngày 2026-11-15:** `internal.web.IntrospectionController` và `internal.service.IntrospectionService` đã triển khai. Tại mốc introspection có **10 IMPLEMENTED/10 DESIGN_ONLY**; sau đó cùng ngày thêm [GET user nội bộ](internal-integration.md#tra-cứu-user), tại mốc GET user nội bộ có 11 IMPLEMENTED/9 DESIGN_ONLY. Chỉ endpoint User Service đã có; Gateway và xác thực Service JWT chưa triển khai. Các mốc triển khai trước ngày này trong tài liệu là lịch sử.
+**IMPLEMENTED ngày 2026-11-15:** `internal.web.IntrospectionController` và `internal.service.IntrospectionService` đã triển khai (chỉ endpoint User Service; Gateway và xác thực Service JWT thuộc giai đoạn sau).
 
 **Implementation và transaction đọc**
 
@@ -176,7 +174,7 @@ Client xóa token và yêu cầu đăng nhập lại khi phiên bị thu hồi; 
 
 **Kiểm thử implementation**
 
-`IntrospectionServiceTests` kiểm tra mapping/nguồn roles, giữ token/hint và chỉ chuyển đúng hai mã xác thực thành inactive. `IntrospectionHttpTests` dùng HTTP/filter/controller/mapper thật với repository giả lập, không database/.env; kiểm tra form body độc lập query/cookie, schema/header, bỏ qua Authorization, method/media type và lỗi hạ tầng. `IntrospectionIntegrationTests` chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm và fixture theo ID; kiểm tra transaction đọc thật, JWT/phiên tại biên, roles hiện tại, không thay đổi dữ liệu và introspection sau rotation/logout/đổi mật khẩu/UC11/UC12 commit. Kết quả thực tế tại [development](../development.md#kiểm-thử-hiện-có).
+`IntrospectionServiceTests` kiểm tra mapping/nguồn roles, giữ token/hint và chỉ chuyển đúng hai mã xác thực thành inactive. `IntrospectionHttpTests` dùng HTTP/filter/controller/mapper thật với repository giả lập, không database/.env; kiểm tra form body độc lập query/cookie, schema/header, bỏ qua Authorization, method/media type và lỗi hạ tầng. `IntrospectionIntegrationTests` chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm và fixture theo ID; kiểm tra transaction đọc thật, JWT/phiên tại biên, roles hiện tại, không thay đổi dữ liệu và introspection sau rotation/logout/đổi mật khẩu/UC11/UC12 commit. Kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có).
 
 **Giai đoạn chức năng theo quyết định ngày 2026-11-10:** Gateway không cần gửi Service JWT; User Service mặc định tin tưởng service gọi, bỏ qua bước danh tính/quyền Gateway và xử lý user token trong form. User token vẫn được xác minh đầy đủ theo điều kiện active bên dưới. Q11a chưa chốt không chặn triển khai introspection.
 
@@ -262,11 +260,11 @@ Mọi response introspection dùng Content-Type application/json và Cache-Contr
 
 ## Danh tính Gateway và vận hành
 
-Các yêu cầu danh tính/quyền Gateway, lỗi 401 xác thực service và kiểm thử Service JWT dưới đây được áp dụng ở bước bổ sung xác thực service **sau khi hoàn tất tất cả chức năng**. Giai đoạn chức năng mặc định tin tưởng Gateway theo [quyết định ngày 2026-11-10](../confirmed-decisions.md#deferred-service-auth); kiểm tra user token/phiên, lỗi form/hạ tầng và Cache-Control no-store vẫn áp dụng. Nền tảng user security/login UC02 đã thay cấu hình runtime; endpoint introspection đã triển khai ngày 2026-11-15; xác thực service vẫn hoãn.
+Các yêu cầu danh tính/quyền Gateway, lỗi 401 xác thực service và kiểm thử Service JWT dưới đây được áp dụng ở bước bổ sung xác thực service **sau khi hoàn tất tất cả chức năng**. Giai đoạn chức năng mặc định tin tưởng Gateway theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth); kiểm tra user token/phiên, lỗi form/hạ tầng và Cache-Control no-store vẫn áp dụng. Nền tảng user security/login UC02 đã thay cấu hình runtime; endpoint introspection đã triển khai ngày 2026-11-15; xác thực service vẫn hoãn.
 
-**Đã chốt Service JWT** và quyền Gateway tokens:introspect theo [Q03 ngày 2026-10-31](../confirmed-decisions.md#internal-service-auth). Vẫn **PENDING DECISION** về bên phát token, thuật toán, issuer, audience dành riêng cho introspection, subject của Gateway, TTL, tập claim/cách biểu diễn quyền và phân phối/rotation khóa. Chủ dự án giữ cấu hình Service JWT Q11a để nghiên cứu thêm; Q14 đã chốt riêng cho user token, không mặc định áp RS256/5 phút, issuer/audience/kid hoặc phương án public key/JWKS sang Service JWT. Không tự chọn HTTP Basic, API Key hoặc dùng Private Key người dùng cho Gateway.
+**Đã chốt Service JWT** và quyền Gateway tokens:introspect theo [Q03 ngày 2026-10-31](../decisions/confirmed-decisions.md#internal-service-auth). Vẫn **PENDING DECISION** về bên phát token, thuật toán, issuer, audience dành riêng cho introspection, subject của Gateway, TTL, tập claim/cách biểu diễn quyền và phân phối/rotation khóa. Chủ dự án giữ cấu hình Service JWT Q11a để nghiên cứu thêm; Q14 đã chốt riêng cho user token, không mặc định áp RS256/5 phút, issuer/audience/kid hoặc phương án public key/JWKS sang Service JWT. Không tự chọn HTTP Basic, API Key hoặc dùng Private Key người dùng cho Gateway.
 
-Đề xuất tách cấu hình xác minh Service JWT khỏi cấu hình user access token và từ chối dùng token này ở sai mục đích. Theo [Q04 đã chốt](../confirmed-decisions.md#user-tokens), Gateway không cache active response ở giai đoạn đầu; không chuyển request được bảo vệ khi introspection lỗi. Các route công khai, refresh UC03 và logout UC04 cần chính sách riêng; không bắt buộc access token còn hạn cho refresh hoặc logout bằng refresh token theo quy tắc đã chốt.
+Đề xuất tách cấu hình xác minh Service JWT khỏi cấu hình user access token và từ chối dùng token này ở sai mục đích. Theo [Q04 đã chốt](../decisions/confirmed-decisions.md#user-tokens), Gateway không cache active response ở giai đoạn đầu; không chuyển request được bảo vệ khi introspection lỗi. Các route công khai, refresh UC03 và logout UC04 cần chính sách riêng; không bắt buộc access token còn hạn cho refresh hoặc logout bằng refresh token theo quy tắc đã chốt.
 
 Gateway cần đối chiếu audience với route đích, chặn đường client đi vòng vào backend và loại header danh tính không đáng tin. Service nghiệp vụ vẫn kiểm tra quyền trên dữ liệu. Không cam kết hủy request đã vượt qua kiểm tra trước khi transaction thu hồi commit.
 
@@ -276,14 +274,14 @@ Các thay đổi đã được đưa vào từng operation của [16 API hiện 
 
 ## Lưu giữ refresh token đã chốt
 
-Áp dụng [retention đã chốt](../confirmed-decisions.md#refresh-retention): giữ toàn bộ lịch sử token của phiên đến khi phiên kết thúc cộng 7 ngày; không xóa riêng token cũ khi phiên còn hiệu lực. Công thức, lịch chạy và ranh giới dọn được duy trì tại sổ quyết định, chưa có tác vụ thực thi.
+Áp dụng [retention đã chốt](../decisions/confirmed-decisions.md#refresh-retention): giữ toàn bộ lịch sử token của phiên đến khi phiên kết thúc cộng 7 ngày; không xóa riêng token cũ khi phiên còn hiệu lực. Công thức, lịch chạy và ranh giới dọn được duy trì tại sổ quyết định, chưa có tác vụ thực thi.
 
-Sau khi dọn, UC03 từ chối token không tìm thấy; UC04 trả kết quả chung, không khẳng định vừa thu hồi được phiên server. Retention không gia hạn token/session hoặc quyết định việc xóa UserSessions; phần xóa phiên còn [Q15](../open-decisions.md#q15).
+Sau khi dọn, UC03 từ chối token không tìm thấy; UC04 trả kết quả chung, không khẳng định vừa thu hồi được phiên server. Retention không gia hạn token/session hoặc quyết định việc xóa UserSessions; phần xóa phiên còn [Q15](../decisions/open-decisions.md#q15).
 
 ## Migration và kế hoạch kiểm thử
 
-V6 kiểm tra RefreshTokens rỗng trước khi thay đổi schema, thêm UserSessions và SessionId NOT NULL, FK ghép bảo đảm user/phiên, cùng trigger không cho chuyển token sang phiên khác. V6 đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25; đợt cập nhật tài liệu này không kiểm tra hoặc thay đổi database. Xem [trạng thái migration và mô hình dữ liệu](../data-model.md#migration-v6-quản-lý-phiên).
+V6 kiểm tra RefreshTokens rỗng trước khi thay đổi schema, thêm UserSessions và SessionId NOT NULL, FK ghép bảo đảm user/phiên, cùng trigger không cho chuyển token sang phiên khác. V6 đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25; đợt cập nhật tài liệu này không kiểm tra hoặc thay đổi database. Xem [trạng thái migration và mô hình dữ liệu](../design/data-model.md#migration-v6-quản-lý-phiên).
 
 **Kế hoạch kiểm thử migration khi được yêu cầu**, trên PostgreSQL riêng: chạy V1–V6 trên database mới; từ chối V6 khi V1–V5 có token; giữ nguyên dữ liệu khi thất bại; kiểm tra FK khác user/khác phiên, SessionId bắt buộc/bất biến, thời gian và xóa token thay thế.
 
-Khi được yêu cầu code API: kiểm thử JWT/Service JWT độc lập, ownership, từ chối thu hồi phiên hiện tại ở UC11, giữ phiên hiện tại ở UC12, thu hồi lặp lại, refresh cạnh tranh revoke, token cũ sau mở khóa, Gateway timeout và chặn đường đi vòng. Đã có test endpoint phiên UC10–UC12; đã có test endpoint introspection ngày 2026-11-15; test login UC02 và nền tảng user security đã có. Kết quả thực tế UC10–UC12 tại [development](../development.md#kiểm-thử-hiện-có); các ca Gateway/Service JWT chưa triển khai vẫn là kế hoạch, không phải bằng chứng đã pass.
+Khi được yêu cầu code API: kiểm thử JWT/Service JWT độc lập, ownership, từ chối thu hồi phiên hiện tại ở UC11, giữ phiên hiện tại ở UC12, thu hồi lặp lại, refresh cạnh tranh revoke, token cũ sau mở khóa, Gateway timeout và chặn đường đi vòng. Đã có test endpoint phiên UC10–UC12; đã có test endpoint introspection ngày 2026-11-15; test login UC02 và nền tảng user security đã có. Kết quả thực tế UC10–UC12 tại [development](../guides/development.md#kiểm-thử-hiện-có); các ca Gateway/Service JWT chưa triển khai vẫn là kế hoạch, không phải bằng chứng đã pass.

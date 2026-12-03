@@ -1,8 +1,6 @@
 # Hồ sơ cá nhân UC06
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
-
-GET/PATCH hồ sơ triển khai ngày 2026-11-12 theo kế hoạch chủ dự án duyệt. Tại mốc UC06 có 5 IMPLEMENTED/15 DESIGN_ONLY; ngày 2026-11-13 thêm [đổi mật khẩu UC07](user-password.md), ngày 2026-11-14 thêm [quản lý phiên UC10–UC12](user-sessions.md), ngày 2026-11-15 thêm [introspection](api/sessions.md#introspect). Giữ nguyên 7 bảng và Flyway V1–V6. Hợp đồng HTTP tại [GET](api/current-contract.md#profile-get), [PATCH](api/current-contract.md#profile-update), [schema JSON](api/json-schema.md#profile-patch); quyết định tại [UC06](confirmed-decisions.md#user-profile-uc06). [GET user nội bộ](api/internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
+GET/PATCH hồ sơ (`UC06`) triển khai ngày 2026-11-12 theo kế hoạch chủ dự án duyệt. Hợp đồng HTTP tại [GET](../api/current-contract.md#profile-get), [PATCH](../api/current-contract.md#profile-update), [schema JSON](../api/json-schema.md#profile-patch); quyết định tại [UC06](../decisions/confirmed-decisions.md#user-profile-uc06). Xem tổng quan hiện trạng tại [docs/README.md](../README.md).
 
 ## Thành phần và xác thực
 
@@ -39,4 +37,4 @@ Database test và credentials phải được chuẩn bị trước; V6 vẫn y�
 .\mvnw.cmd "-Dspring.datasource.url=jdbc:postgresql://localhost:5432/UserDB_test" test
 ```
 
-Kết quả thực tế và môi trường từng lần chạy duy trì tại [hướng dẫn phát triển](development.md#kiểm-thử-hiện-có). Không triển khai mật khẩu, API quản lý phiên, Service JWT, Google, SMTP hoặc cleanup trong đợt UC06.
+Kết quả thực tế và môi trường từng lần chạy duy trì tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có). Không triển khai mật khẩu, API quản lý phiên, Service JWT, Google, SMTP hoặc cleanup trong đợt UC06.

@@ -1,8 +1,10 @@
-# Bản đồ 20 API thiết kế
+# Bản đồ API Library User Service
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](../user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
+Phạm vi đã chốt gồm **30 API**. Hiện có **20 API V1 đã triển khai**. Phần Wallet có **10 API mới và 2 API V1 được mở rộng**, đều ở trạng thái `DESIGN_ONLY`. [Thiết kế Wallet](#user-wallet-design)
 
-**Login UC02 đã triển khai ngày 2026-11-10; refresh/logout UC03–UC04 ngày 2026-11-11. GET/PATCH hồ sơ UC06 đã triển khai ngày 2026-11-12. Đổi mật khẩu UC07 triển khai ngày 2026-11-13. Ngày 2026-11-14 triển khai [quản lý phiên UC10–UC12](../user-sessions.md); ngày 2026-11-15 thêm [introspection](sessions.md#introspect).** Xem [bảo mật người dùng](../user-security.md). 12 use case không tương ứng một-một với 20 endpoint; hai endpoint nội bộ phục vụ service khác và introspection phục vụ Gateway. [GET user nội bộ](internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
+## 20 API V1 đã triển khai
+
+Toàn bộ **20/20 API V1** đã triển khai (`IMPLEMENTED`); xem tổng quan hiện trạng tại [docs/README.md](../README.md) và lịch sử triển khai tại [changelog.md](../changelog.md). 12 use case không tương ứng một-một với 20 endpoint; hai endpoint nội bộ phục vụ Borrow/Admin Service và introspection phục vụ Gateway.
 
 Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đủ 20 operation này. [Đặc tả YAML](../../backend/src/main/resources/openapi/user-service.yaml) ghi trạng thái `IMPLEMENTED` cho cả 20 operation, gồm hai API UC09 mới. UI tắt `Try it out`.
 
@@ -29,14 +31,42 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 | 19 | [POST /api/v1/users/me/sessions/revoke-others](sessions.md#session-revoke-others) | UC12 | Phiên hợp lệ; giữ sid từ token đã xác minh |
 | 20 | [POST /api/v1/internal/oauth2/introspect](sessions.md#introspect) | Gateway | Giai đoạn chức năng tin tưởng service; user token vẫn trong form body; Service JWT/tokens:introspect bổ sung sau |
 
+<a id="user-wallet-design"></a>
+
+## Thiết kế Wallet
+
+Cả 12 thay đổi dưới đây có nhãn `DESIGN_ONLY`. Các chi tiết hợp đồng chưa xác nhận được ghi riêng. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+
+### 10 API mới
+
+| Method và đường dẫn | Luồng |
+| --- | --- |
+| [GET /api/v1/users/me/wallet/transactions](user-wallet-reads.md#wallet-transactions-get) | Xem lịch sử ví |
+| [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) | Giữ cọc cho Borrow |
+| [POST /api/v1/internal/wallet/release](user-wallet-deposits.md#deposit-release) | Hoàn cọc cho Borrow |
+| [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |
+| [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
+| [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
+| [POST /api/v1/users/me/membership/purchases](user-membership-purchases.md#membership-purchase-create) | Tạo đơn mua/gia hạn VIP |
+| [GET /api/v1/users/me/membership/purchases/{purchaseId}](user-membership-purchases.md#membership-purchase-get) | Tra cứu đơn VIP |
+| [GET /api/v1/internal/users/{id}/wallet](internal-membership.md#internal-admin-wallet-get) | Admin xem số dư ví |
+| [PATCH /api/v1/internal/users/{id}/membership](internal-membership.md#internal-admin-membership-patch) | Admin nâng/hạ hạng hội viên |
+
+### 2 API V1 được mở rộng
+
+| Method và đường dẫn | Phần mở rộng |
+| --- | --- |
+| [GET /api/v1/users/me](user-wallet-reads.md#wallet-profile-get) | Trả hạng hội viên, hạn VIP và số dư ví |
+| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin |
+
 ## Đọc hợp đồng đúng phiên bản
 
-Theo [quyết định ngày 2026-11-10](../confirmed-decisions.md#deferred-service-auth), giai đoạn code chức năng mặc định tin tưởng service; chỉ bổ sung xác thực/quyền service sau khi hoàn tất tất cả chức năng. Các yêu cầu Service JWT trong thiết kế/OpenAPI là hợp đồng đích cho bước sau, không chặn triển khai ba operation nội bộ. Xác thực user/phiên/actor vẫn áp dụng.
+Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), giai đoạn code chức năng mặc định tin tưởng service; chỉ bổ sung xác thực/quyền service sau khi hoàn tất tất cả chức năng. Các yêu cầu Service JWT trong thiết kế/OpenAPI là hợp đồng đích cho bước sau, không chặn triển khai ba operation nội bộ. Xác thực user/phiên/actor vẫn áp dụng.
 
-[16 API hiện hành](current-contract.md) là nơi tra cứu request/response của các API gốc theo quyết định mới nhất; [API phiên](sessions.md) duy trì 4 API mới. [Danh mục nguồn](source-catalog.md) giữ nguyên dữ liệu Excel lịch sử, không dùng làm bản hợp đồng cuối cùng. [Tích hợp nội bộ](internal-integration.md) mô tả trách nhiệm/quyền/retry; [use case](../use-cases.md) mô tả tương tác; [yêu cầu](../requirements.md) duy trì transaction.
+[16 API hiện hành](current-contract.md) là nơi tra cứu request/response của các API gốc theo quyết định mới nhất; [API phiên](sessions.md) duy trì 4 API mới. [Danh mục nguồn](source-catalog.md) giữ nguyên dữ liệu Excel lịch sử, không dùng làm bản hợp đồng cuối cùng. [Tích hợp nội bộ](internal-integration.md) mô tả trách nhiệm/quyền/retry; [use case](../design/use-cases.md) mô tả tương tác; [yêu cầu](../design/requirements.md) duy trì transaction.
 
 Bản hiện hành dùng TTL và tác động lên session đã chốt thay ví dụ nguồn cũ. Mỗi operation ghi rõ điều kiện xác thực, quy tắc được xác nhận và phần còn chờ quyết định. Refresh/logout không đòi access token còn hạn; UC11 không cho chọn phiên hiện tại. Introspection dùng form URL encoded và JSON RFC 7662, không bọc envelope.
 
-[User access token Q14 đã chốt ngày 2026-10-31](../confirmed-decisions.md#access-token-key-pair): issuer chung urn:library:user-service, aud ["library-api"], kid user-access-v1; cặp khóa cố định trong backend/.secrets/, phân phối public key qua file/cấu hình và thay khóa có kiểm soát. Cấu hình Service JWT Q03/Q11a vẫn mở; không áp các giá trị Q14 sang Service JWT.
+[User access token Q14 đã chốt ngày 2026-10-31](../decisions/confirmed-decisions.md#access-token-key-pair): issuer chung urn:library:user-service, aud ["library-api"], kid user-access-v1; cặp khóa cố định trong backend/.secrets/, phân phối public key qua file/cấu hình và thay khóa có kiểm soát. Cấu hình Service JWT Q03/Q11a vẫn mở; không áp các giá trị Q14 sang Service JWT.
 
-[Schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md) chốt ngày 2026-10-25 duy trì envelope, required/null request/response của 16 API gốc, biến thể Google, mở rộng response, validation, PATCH, status/messageCode, data.errors và Retry-After. Ngày 2026-10-26 chốt [ba API phiên](../confirmed-decisions.md#session-response-contract), [danh mục mã phản hồi](../confirmed-decisions.md#response-code-contract) và [introspection](../confirmed-decisions.md#introspection-contract). Cả 20 API đã có schema request/response xác nhận: 19 API dùng envelope/mã thành công, introspection dùng JSON riêng với roles từ database và bộ lỗi/header đã chốt. Ngày 2026-10-31 chốt [Service JWT/quyền và actor Admin](../confirmed-decisions.md#internal-service-auth), [hành vi SMTP](../confirmed-decisions.md#otp-email-delivery), [quản trị trạng thái](../confirmed-decisions.md#admin-status-contract) và [lỗi tích hợp](../confirmed-decisions.md#integration-error-contract). Cấu hình JWT, lựa chọn/cấu hình môi trường SMTP và tình huống/mã ngoài danh mục vẫn thuộc [quyết định còn mở](../open-decisions.md). [Q13 đã chốt ngày 2026-10-25](../confirmed-decisions.md#password-otp-flow): UC05/UC09 gửi OTP cùng mật khẩu mới/xác nhận trong request hoàn tất; không có verify-code endpoint riêng trong 20 API. Đã có [OpenAPI/Swagger UI](openapi.md) cho hợp đồng; login/refresh/logout UC02–UC04, hồ sơ UC06, đổi mật khẩu UC07 và quản lý phiên UC10–UC12 và introspection cùng GET user nội bộ và PATCH trạng thái đã triển khai. Hai API UC01 được bổ sung ngày 2026-11-20.
+[Schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md) chốt ngày 2026-10-25 duy trì envelope, required/null request/response của 16 API gốc, biến thể Google, mở rộng response, validation, PATCH, status/messageCode, data.errors và Retry-After. Ngày 2026-10-26 chốt [ba API phiên](../decisions/confirmed-decisions.md#session-response-contract), [danh mục mã phản hồi](../decisions/confirmed-decisions.md#response-code-contract) và [introspection](../decisions/confirmed-decisions.md#introspection-contract). Cả 20 API đã có schema request/response xác nhận: 19 API dùng envelope/mã thành công, introspection dùng JSON riêng với roles từ database và bộ lỗi/header đã chốt. Ngày 2026-10-31 chốt [Service JWT/quyền và actor Admin](../decisions/confirmed-decisions.md#internal-service-auth), [hành vi SMTP](../decisions/confirmed-decisions.md#otp-email-delivery), [quản trị trạng thái](../decisions/confirmed-decisions.md#admin-status-contract) và [lỗi tích hợp](../decisions/confirmed-decisions.md#integration-error-contract). Cấu hình JWT, lựa chọn/cấu hình môi trường SMTP và tình huống/mã ngoài danh mục vẫn thuộc [quyết định còn mở](../decisions/open-decisions.md). [Q13 đã chốt ngày 2026-10-25](../decisions/confirmed-decisions.md#password-otp-flow): UC05/UC09 gửi OTP cùng mật khẩu mới/xác nhận trong request hoàn tất; không có verify-code endpoint riêng trong 20 API. Đã có [OpenAPI/Swagger UI](openapi.md) cho hợp đồng; login/refresh/logout UC02–UC04, hồ sơ UC06, đổi mật khẩu UC07 và quản lý phiên UC10–UC12 và introspection cùng GET user nội bộ và PATCH trạng thái đã triển khai. Hai API UC01 được bổ sung ngày 2026-11-20.

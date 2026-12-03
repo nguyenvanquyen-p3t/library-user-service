@@ -1,8 +1,6 @@
 # Nền tảng bảo mật người dùng và login UC02
 
-**Hiện trạng ngày 2026-11-23.** [Thiết lập mật khẩu lần đầu UC09](user-password-setup.md) đã triển khai. Tổng **20 IMPLEMENTED**. Các số liệu theo mốc trước là lịch sử.
-
-Nền tảng bảo mật/login UC02 triển khai ngày 2026-11-10; refresh/logout UC03–UC04 bổ sung ngày 2026-11-11 theo kế hoạch được chủ dự án duyệt. GET/PATCH hồ sơ [UC06](user-profile.md) bổ sung ngày 2026-11-12; ngày 2026-11-13 thêm [đổi mật khẩu UC07](user-password.md), ngày 2026-11-14 thêm [quản lý phiên UC10–UC12](user-sessions.md), ngày 2026-11-15 thêm [introspection](api/sessions.md#introspect). Không sửa V1–V6 hoặc dữ liệu dự án. [Quyết định UC02](confirmed-decisions.md#user-security-uc02) và [UC03–UC04](confirmed-decisions.md#refresh-logout-uc03-uc04) duy trì lựa chọn nghiệp vụ; tài liệu này duy trì cách dùng implementation. [GET user nội bộ](api/internal-integration.md#tra-cứu-user) triển khai ngày 2026-11-15, tại mốc GET user nội bộ có **11 IMPLEMENTED/9 DESIGN_ONLY**.
+Nền tảng bảo mật người dùng và login (`UC02`) triển khai ngày 2026-11-10; refresh/logout (`UC03`–`UC04`) bổ sung ngày 2026-11-11 theo kế hoạch được chủ dự án duyệt. [Quyết định UC02](../decisions/confirmed-decisions.md#user-security-uc02) và [UC03–UC04](../decisions/confirmed-decisions.md#refresh-logout-uc03-uc04) duy trì lựa chọn nghiệp vụ; tài liệu này duy trì cấu hình và cách dùng implementation. Xem tổng quan hiện trạng tại [docs/README.md](../README.md).
 
 ## Thành phần và trách nhiệm
 
@@ -18,7 +16,7 @@ Argon2id dùng Bouncy Castle; tham số khởi đầu theo [OWASP Password Stora
 
 ## Cấu hình khóa và khởi động
 
-Chạy Maven/JAR từ `backend/` như [hướng dẫn cục bộ](local-development.md). Database phải được chuẩn bị trước; Flyway vẫn tự chạy và V6 vẫn yêu cầu RefreshTokens hoàn toàn rỗng. Không xóa dữ liệu hoặc sửa migration để vượt điều kiện.
+Chạy Maven/JAR từ `backend/` như [hướng dẫn cục bộ](../guides/local-development.md). Database phải được chuẩn bị trước; Flyway vẫn tự chạy và V6 vẫn yêu cầu RefreshTokens hoàn toàn rỗng. Không xóa dữ liệu hoặc sửa migration để vượt điều kiện.
 
 | Thuộc tính `app.security.user-access` | Giá trị mặc định |
 | --- | --- |
@@ -36,7 +34,7 @@ Danh sách `public-keys` hỗ trợ giữ public key cũ trong lúc thay khóa c
 
 ## HTTP và transaction
 
-**Runtime ngày 2026-11-17:** có sáu filter chain. Chain trạng thái riêng yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization khi hoãn Service JWT. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service ghi kiểm tra lại actor sau khóa. [Chi tiết](api/internal-integration.md#cap-nhat-trang-thai-implementation); các mô tả năm chain bên dưới là mốc GET nội bộ trước đó.
+**Runtime ngày 2026-11-17:** có sáu filter chain. Chain trạng thái riêng yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization khi hoãn Service JWT. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service ghi kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation); các mô tả năm chain bên dưới là mốc GET nội bộ trước đó.
 
 Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUCCESS` và `TokenPair` hiện hành, `Cache-Control: no-store`. Không seed user hoặc cấp mật khẩu mặc định; cần có tài khoản ACTIVE mang hash Argon2id đúng định dạng trước khi đăng nhập. Các fixture trong test không phải tài khoản ứng dụng.
 
@@ -47,7 +45,7 @@ Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUC
 
 Các writer password/status/refresh/revoke sau này phải khóa cùng user trước khi đọc/ghi dữ liệu phiên/token để tuần tự với login. Tầng xác thực request chỉ kiểm tra tại thời điểm đọc; không cam kết hủy request đã qua kiểm tra trước commit thu hồi.
 
-Runtime sau GET user nội bộ ngày 2026-11-15 dùng năm filter chain. Chain tra cứu /api/v1/internal/users/{id} riêng mặc định tin tưởng service và bỏ qua Authorization, mọi response có Cache-Control no-store; các path /status/path con tiếp tục qua chain Bearer. Tại mốc introspection cùng ngày đã dùng bốn filter chain, thêm chain riêng cho [introspection](api/sessions.md#introspect) mặc định tin tưởng service; ba chain còn lại gồm: GET tài liệu công khai; ba path login/refresh/logout mọi method công khai để MVC trả 405/415 và bỏ qua Bearer cũ; các request còn lại yêu cầu user Bearer. Header writer của chain công khai đặt Cache-Control no-store cả khi validation/nghiệp vụ lỗi. HTTP Basic, form login, logout mặc định, CSRF và HTTP session đã tắt; default user tự sinh của Spring Boot cũng bị loại. Không nhận token qua cookie/query, không tin header tự khai user/role. Error dispatch giữ lỗi HTTP gốc. Method security được bật cho endpoint có kiểm tra quyền sau này.
+Runtime sau GET user nội bộ ngày 2026-11-15 dùng năm filter chain. Chain tra cứu /api/v1/internal/users/{id} riêng mặc định tin tưởng service và bỏ qua Authorization, mọi response có Cache-Control no-store; các path /status/path con tiếp tục qua chain Bearer. Tại mốc introspection cùng ngày đã dùng bốn filter chain, thêm chain riêng cho [introspection](../api/sessions.md#introspect) mặc định tin tưởng service; ba chain còn lại gồm: GET tài liệu công khai; ba path login/refresh/logout mọi method công khai để MVC trả 405/415 và bỏ qua Bearer cũ; các request còn lại yêu cầu user Bearer. Header writer của chain công khai đặt Cache-Control no-store cả khi validation/nghiệp vụ lỗi. HTTP Basic, form login, logout mặc định, CSRF và HTTP session đã tắt; default user tự sinh của Spring Boot cũng bị loại. Không nhận token qua cookie/query, không tin header tự khai user/role. Error dispatch giữ lỗi HTTP gốc. Method security được bật cho endpoint có kiểm tra quyền sau này.
 
 ## Refresh và logout UC03–UC04
 
@@ -95,4 +93,4 @@ Toàn bộ test cần PostgreSQL riêng và credentials đã cấu hình, **ch�
 
 `RefreshLogoutServiceTests` dùng Clock kiểm soát để kiểm tra biên thời gian và thứ tự lỗi. `RefreshLogoutIntegrationTests` chỉ bật trên UserDB_test, kiểm tra HTTP/commit thật, lịch sử rotation, logout bằng token cũ, rollback lỗi lưu/ký/COMMIT, hai refresh và refresh/logout ở cả hai thứ tự có chờ khóa thực. Fixture được dọn theo ID user; khóa test tạm như UC02.
 
-[API quản lý phiên UC10–UC12](user-sessions.md) đã triển khai ngày 2026-11-14. Introspection đã có ngày 2026-11-15. [Đăng ký Local UC01](user-registration.md) đã triển khai ngày 2026-11-20. Quản trị trạng thái đã triển khai ngày 2026-11-17. Đổi mật khẩu UC07 đã triển khai ngày 2026-11-13. GET/PATCH hồ sơ UC06 đã triển khai; xem [transaction UC06](user-profile.md#transaction-và-patch). Actor Admin đã có ngày 2026-11-17 cho PATCH trạng thái; [UC05](user-password-reset.md) và [UC08](user-google-auth.md) đã triển khai ngày 2026-11-22. UC08 dùng chung phần cấp phiên và cặp token với Local login. Gateway, CORS, rate limit login, thiết lập mật khẩu lần đầu và cleanup thuộc các phần chưa triển khai. Kết quả lần chạy được ghi ở [hướng dẫn phát triển](development.md#kiểm-thử-hiện-có).
+Toàn bộ 20 API V1 (UC01–UC12 và 3 API nội bộ) đã triển khai; xem bảng tổng quan tại [docs/README.md](../README.md) và các mốc tại [changelog.md](../changelog.md). UC08 dùng chung phần cấp phiên và cặp token với Local login. Gateway, Service JWT, CORS, rate limit login, API ví/VIP và cleanup thuộc các phần chưa triển khai. Kết quả kiểm thử được ghi ở [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).

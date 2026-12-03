@@ -1,42 +1,47 @@
 # Tài liệu Library User Service
 
-**Hiện trạng ngày 2026-11-29.** Repo có [migration V7 cho User & Wallet](data-model.md#user-wallet-schema). Tổng **20 API đã triển khai**, gần nhất là [thiết lập mật khẩu lần đầu UC09](user-password-setup.md). Các API ví và VIP thuộc đợt triển khai sau.
+Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/Gateway, Web/Android và coding agent. Cập nhật tổ chức tài liệu: 2026-10-24; lần đối chiếu Word được bàn giao: 2026-10-22.
+## Hiện trạng tổng quan (2026-11-30)
 
-User Service quản lý dữ liệu tài khoản và cung cấp API. Ngày 2026-10-19, chủ dự án mở rộng thành **7 bảng và 20 API thiết kế**, thêm quản lý phiên và introspection cho Gateway; refresh token vẫn trong JSON cho Web/Android. Admin Service điều phối khóa/mở khóa; quản lý role qua API vẫn ngoài phạm vi.
+| Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
+| --- | --- | --- |
+| **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**; 215 test pass trên `UserDB_test` | [Bản đồ 20 API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
+| **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
+| **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | **10 API mới và 2 API V1 được mở rộng** ở trạng thái `DESIGN_ONLY`. Tổng theo thiết kế là **30 API**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Lịch sử triển khai & kiểm thử** | Lưu tập trung theo mốc ngày (2026-10-19 → 2026-11-30) | [Changelog](changelog.md) |
+
+## Cấu trúc thư mục `docs/`
+
+| Thư mục / File | Vai trò |
+| --- | --- |
+| `docs/README.md` | Mục lục điều hướng và bảng hiện trạng tổng quan duy nhất |
+| [changelog.md](changelog.md) | Nhật ký các mốc triển khai và lịch sử chạy kiểm thử |
+| `docs/design/` | Kiến trúc, mô hình dữ liệu V1–V9, nền tảng backend, transaction, 12 use case và phạm vi Wallet |
+| `docs/decisions/` | Sổ quyết định đã xác nhận và danh mục `PENDING DECISION` |
+| `docs/api/` | Bản đồ API V1 và Wallet, hợp đồng hiện hành, API phiên/introspection, tích hợp nội bộ, schema JSON, HTTP/lỗi, OpenAPI và danh mục nguồn Excel |
+| `docs/features/` | Tài liệu triển khai chi tiết từng nhóm chức năng (`UC01`–`UC12`) |
+| `docs/guides/` | Hướng dẫn chạy cục bộ, quy trình phát triển/kiểm thử, bàn giao phiên làm việc và quy ước tài liệu |
 
 ## Đọc theo nhu cầu
 
 | Nhóm nhu cầu | Bắt đầu tại | Tra cứu tiếp |
 | --- | --- | --- |
-| Bắt đầu dự án hoặc phiên làm việc | [README dự án](../README.md), [bàn giao](handoff.md) | [AGENTS.md](../AGENTS.md) cho coding agent |
-| Hiểu nghiệp vụ và thiết kế | [12 use case](use-cases.md), [kiến trúc](architecture.md) | [Transaction và yêu cầu](requirements.md), [quyết định đã xác nhận](confirmed-decisions.md) |
-| Tra cứu phạm vi mở rộng LibHub đã xác nhận | [Phạm vi User & Wallet Service](user-wallet-scope.md) | [Quyết định còn mở về hội viên và ví cọc](open-decisions.md#user-wallet-pending) |
-| Triển khai hoặc tích hợp API | [Bản đồ 20 operation](api/README.md) | [Schema JSON](api/json-schema.md), [HTTP/lỗi](api/http-errors.md), [16 API hiện hành](api/current-contract.md), [4 API phiên/introspection](api/sessions.md), [tích hợp nội bộ](api/internal-integration.md) |
-| Tra cứu schema và nguồn lịch sử | [Mô hình dữ liệu](data-model.md) | [16 API nguồn Excel](api/source-catalog.md) |
-| Chạy và phát triển cục bộ | [Môi trường cục bộ](local-development.md) | [Quy trình phát triển và kiểm thử](development.md) |
-| Nền tảng backend đã triển khai | [Package, entity/repository, DTO và lỗi](foundation.md) | [Schema](data-model.md), [hợp đồng API](api/README.md) |
-| Bảo mật và login UC02 đã triển khai | [JWT, khóa, phiên, HTTP và test](user-security.md) | [Hợp đồng login](api/current-contract.md#login) |
-| Hồ sơ UC06 đã triển khai | [GET/PATCH và transaction](user-profile.md) | [Hợp đồng hồ sơ](api/current-contract.md#profile-get) |
-| Đổi mật khẩu UC07 đã triển khai | [HTTP, transaction và kiểm thử](user-password.md) | [Hợp đồng đổi mật khẩu](api/current-contract.md#password-change) |
-| Quên và đặt lại mật khẩu UC05 | [OTP, SMTP và thu hồi phiên](user-password-reset.md) | [Hợp đồng UC05](api/current-contract.md#forgot-password-request-code) |
-| Đăng nhập và đăng ký Google UC08 | [Xác minh, liên kết và cấu hình](user-google-auth.md) | [Hợp đồng UC08](api/current-contract.md#google) |
-| Thiết lập mật khẩu lần đầu UC09 | [OTP, SMTP và thu hồi phiên](user-password-setup.md) | [Hợp đồng UC09](api/current-contract.md#password-request-code) |
-| Quản lý phiên UC10–UC12 đã triển khai | [Danh sách và thu hồi phiên](user-sessions.md) | [Hợp đồng phiên](api/sessions.md) |
-| Làm rõ yêu cầu và bảo trì docs | [Quyết định còn mở](open-decisions.md) | [Quy ước và nguồn tham chiếu](documentation.md) |
+| Bắt đầu dự án hoặc phiên làm việc mới | [README dự án](../README.md), [Bàn giao](guides/handoff.md) | [AGENTS.md](../AGENTS.md) cho coding agent |
+| Hiểu nghiệp vụ và thiết kế hệ thống | [12 use case](design/use-cases.md), [Kiến trúc](design/architecture.md) | [Transaction & yêu cầu](design/requirements.md), [Quyết định đã xác nhận](decisions/confirmed-decisions.md) |
+| Tra cứu phạm vi mở rộng Wallet | [Phạm vi Wallet](design/user-wallet-scope.md) | [Migration V7](design/data-model.md#user-wallet-schema), [Migration V8](design/data-model.md#wallet-topup-storage), [Migration V9](design/data-model.md#membership-purchase-storage), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| Triển khai hoặc tích hợp API | [Bản đồ API](api/README.md) | [Schema JSON](api/json-schema.md), [HTTP/lỗi](api/http-errors.md), [16 API hiện hành](api/current-contract.md), [4 API phiên/introspection](api/sessions.md), [Tích hợp nội bộ](api/internal-integration.md) |
+| Tra cứu schema và nguồn lịch sử | [Mô hình dữ liệu](design/data-model.md) | [16 API nguồn Excel](api/source-catalog.md), [Nền tảng backend](design/foundation.md) |
+| Chạy và phát triển cục bộ | [Môi trường cục bộ](guides/local-development.md) | [Phát triển & kiểm thử](guides/development.md) |
+| Tra cứu implementation từng chức năng | [Bảo mật & UC02–UC04](features/user-security.md), [Đăng ký Local UC01](features/user-registration.md), [Google UC08](features/user-google-auth.md) | [Quên mật khẩu UC05](features/user-password-reset.md), [Hồ sơ UC06](features/user-profile.md), [Đổi mật khẩu UC07](features/user-password.md), [Đặt mật khẩu lần đầu UC09](features/user-password-setup.md), [Quản lý phiên UC10–UC12](features/user-sessions.md) |
+| Làm rõ yêu cầu và bảo trì docs | [Quyết định còn mở](decisions/open-decisions.md) | [Quy ước tài liệu](guides/documentation.md), [Changelog](changelog.md) |
 
 ## Trạng thái và nguồn sự thật
 
-**Quyết định mới ngày 2026-11-10:** [các service mặc định tin tưởng nhau trong giai đoạn code chức năng](confirmed-decisions.md#deferred-service-auth); xác thực/quyền service bằng Service JWT được bổ sung sau khi hoàn tất tất cả chức năng. User JWT, phiên, ownership và actor ADMIN vẫn giữ nguyên. Quyết định này chỉ hoãn xác thực service; nền tảng user security/login UC02 đã triển khai theo yêu cầu sau đó cùng ngày.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20/20 API V1 đã triển khai cùng nền tảng backend và migration V1–V9 trong repo.
+- **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md); không tự đồng nghĩa đã có code (ví dụ Service JWT đang hoãn, API ví/VIP chưa triển khai).
+- **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
+- **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.
 
-Quyết định ngày 2026-10-31: [xác thực/quyền service và actor Admin](confirmed-decisions.md#internal-service-auth), [hành vi SMTP](confirmed-decisions.md#otp-email-delivery), [quản trị trạng thái](confirmed-decisions.md#admin-status-contract), [lỗi tích hợp](confirmed-decisions.md#integration-error-contract) và [user access token Q14](confirmed-decisions.md#access-token-key-pair) đã chốt. Cấu hình Service JWT Q03/Q11a tiếp tục PENDING DECISION. Ngày 2026-11-01 bổ sung [OpenAPI và Swagger UI](api/openapi.md); ngày 2026-11-10 triển khai [bảo mật người dùng/login UC02](user-security.md). Ngày 2026-11-11 triển khai thêm refresh/logout UC03–UC04; ngày 2026-11-12 thêm [hồ sơ UC06](user-profile.md); ngày 2026-11-13 thêm [đổi mật khẩu UC07](user-password.md); ngày 2026-11-14 thêm [quản lý phiên UC10–UC12](user-sessions.md), ngày 2026-11-15 thêm [introspection](api/sessions.md#introspect), sau đó cùng ngày triển khai [GET user nội bộ](api/internal-integration.md#tra-cứu-user), tại mốc GET user nội bộ có 11 IMPLEMENTED/9 DESIGN_ONLY.
-
-- **Đã có trong repo:** cấu hình khởi động, Flyway V1–V7, [nền tảng backend](foundation.md), [bảo mật/login UC02](user-security.md), test nền tảng/persistence/context/login và OpenAPI/Swagger UI. V6 đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25; xem [trạng thái migration](data-model.md#migration-v6-quản-lý-phiên). Đã có refresh/logout UC03–UC04 ngày 2026-11-11, GET/PATCH hồ sơ UC06 ngày 2026-11-12 và đổi mật khẩu UC07 ngày 2026-11-13; ngày 2026-11-14 thêm UC10–UC12; đã có introspection ngày 2026-11-15; đã có GET user nội bộ ngày 2026-11-15; PATCH trạng thái đã có ngày 2026-11-17; ngày 2026-11-20 thêm [đăng ký Local UC01](user-registration.md). Ngày 2026-11-22 thêm [quên và đặt lại mật khẩu UC05](user-password-reset.md). Cùng ngày thêm [hai API Google UC08](user-google-auth.md). Ngày 2026-11-23 thêm [thiết lập mật khẩu lần đầu UC09](user-password-setup.md). Gateway thuộc giai đoạn tích hợp sau.
-- **Thiết kế nguồn:** yêu cầu ghi trong `DacTaUseCase.docx` và `ThietKeApi.xlsx`, chưa đồng nghĩa API đã chạy.
-- **Đã xác nhận:** quyết định do chủ dự án nêu trực tiếp, được ghi trong [sổ quyết định](confirmed-decisions.md); không đồng nghĩa đã triển khai.
-- **PENDING DECISION:** thiếu thông tin hoặc cần giải quyết khác biệt giữa nguồn; không dùng làm hợp đồng tích hợp cuối cùng.
-
-Luồng Word đã được đưa vào [use-cases.md](use-cases.md); danh mục nguồn giữ dữ liệu Excel và vị trí ô. Bản API hiện hành tổng hợp các thay đổi đã chốt để tra cứu trực tiếp, vẫn đánh dấu phần chưa xác nhận. Bộ docs đọc độc lập, không yêu cầu DOCX/XLSX hoặc lịch sử chat. File nguồn là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
-
-Hiện trạng thực thi lấy từ code/config/migration; ý định thiết kế lấy từ quyết định đã xác nhận, rồi đến nguồn chưa bị thay thế. Mỗi loại nội dung có [nơi duy trì chính](documentation.md#noi-duy-tri-chinh); không suy ra hành vi đang chạy từ ví dụ thiết kế. Ngày 2026-11-03 triển khai nền tảng backend; ngày 2026-11-10 bổ sung nền tảng user security/login UC02; ngày 2026-11-11 thêm refresh/logout UC03–UC04, ngày 2026-11-12 thêm GET/PATCH hồ sơ UC06. Ngày 2026-11-13 thêm đổi mật khẩu UC07. Không thay schema; ngày 2026-11-14 thêm [quản lý phiên UC10–UC12](user-sessions.md), ngày 2026-11-15 thêm [introspection](api/sessions.md#introspect), sau đó thêm GET user nội bộ, tại mốc GET user nội bộ có 11 IMPLEMENTED/9 DESIGN_ONLY.
+Mỗi loại nội dung có [nơi duy trì chính](guides/documentation.md#noi-duy-tri-chinh); hiện trạng tổng quan được duy trì tập trung tại trang này và lịch sử các mốc trước được lưu ở [changelog.md](changelog.md).

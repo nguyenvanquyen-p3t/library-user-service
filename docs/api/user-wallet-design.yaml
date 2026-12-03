@@ -1,0 +1,922 @@
+openapi: 3.0.3
+info:
+  title: Library User Service - Thiết kế Wallet
+  version: 0.1.0-design
+  description: Hợp đồng thiết kế cho phần mở rộng Wallet đã xác nhận ngày 2026-11-29.
+security:
+  - UserAccessToken: []
+paths:
+  /api/v1/users/me:
+    get:
+      operationId: getMyProfile
+      summary: Xem hồ sơ có hạng hội viên và số dư ví
+      description: Phần mở rộng response GET hồ sơ đang ở trạng thái thiết kế.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-reads.md#wallet-profile-get
+      responses:
+        '200':
+          description: PROFILE_GET_SUCCESS
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/GetMyProfileResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserProfileWithWallet'
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/users/me/wallet/transactions:
+    get:
+      operationId: listMyWalletTransactions
+      summary: Xem lịch sử giao dịch ví của mình
+      description: Đọc giao dịch của ví thuộc user từ phiên đăng nhập. Sắp theo createdAt DESC, id DESC.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-reads.md#wallet-transactions-get
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Lịch sử ví theo trang. Ví trống hoặc trang vượt kết quả trả items rỗng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletTransactionListResponse'
+        '400':
+          description: VALIDATION_ERROR khi query phân trang sai kiểu hoặc ngoài giới hạn.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+                  - type: object
+                    properties:
+                      messageCode:
+                        type: string
+                        enum: [VALIDATION_ERROR]
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '403':
+          description: ACCESS_DENIED khi tài khoản không có ví.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error403'
+                  - type: object
+                    properties:
+                      messageCode:
+                        type: string
+                        enum: [ACCESS_DENIED]
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/users/me/wallet/top-ups:
+    post:
+      operationId: createMyWalletTopUp
+      summary: Tạo yêu cầu nạp tiền vào ví của mình
+      description: Tạo yêu cầu PENDING theo chủ ví trong phiên đăng nhập và trả thông tin thanh toán.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-topups.md#wallet-topup-create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              additionalProperties: false
+              properties:
+                amount:
+                  $ref: '#/components/schemas/WalletTopUpAmount'
+      responses:
+        '201':
+          description: Yêu cầu PENDING đã được tạo. Mã thành công và chi tiết thông tin thanh toán còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/WalletTopUpResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [payment]
+                        properties:
+                          status:
+                            type: string
+                            enum: [PENDING]
+                          payment:
+                            type: object
+                            description: Thông tin hướng dẫn thanh toán. Cấu trúc phụ thuộc cổng thanh toán được chọn.
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/users/me/wallet/top-ups/{topUpId}:
+    get:
+      operationId: getMyWalletTopUp
+      summary: Xem trạng thái yêu cầu nạp tiền của mình
+      description: Tra cứu theo topUpId và user từ phiên đăng nhập. Trạng thái SUCCEEDED xác nhận đã cộng tiền.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-topups.md#wallet-topup-get
+      parameters:
+        - name: topUpId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID của yêu cầu nạp do User Service cấp.
+      responses:
+        '200':
+          description: Trạng thái yêu cầu nạp của người gọi. Mã thành công còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletTopUpResponse'
+        '400':
+          description: VALIDATION_ERROR khi topUpId sai định dạng.
+          content:
+            application/json:
+              schema:
+                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '404':
+          description: Yêu cầu nạp không tồn tại hoặc thuộc người dùng khác. Mã lỗi cụ thể còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingErrorResponse'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/users/me/membership/purchases:
+    post:
+      operationId: createMyMembershipPurchase
+      summary: Tạo đơn mua hoặc gia hạn VIP
+      description: Lưu giá và thời hạn từ Admin khi tạo đơn PENDING và trả thông tin thanh toán riêng.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-membership-purchases.md#membership-purchase-create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [packageId]
+              additionalProperties: false
+              properties:
+                packageId:
+                  description: Mã gói do Admin Service cấp. Kiểu ID theo hợp đồng với Admin đang chờ chốt (chuỗi hoặc số nguyên, không null).
+                  nullable: false
+                  oneOf:
+                    - type: string
+                      minLength: 1
+                    - type: integer
+                      format: int64
+                      minimum: 1
+                  example: vip-30
+      responses:
+        '201':
+          description: Đơn PENDING đã được tạo. Mã thành công và thông tin thanh toán còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/MembershipPurchaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [payment]
+                        properties:
+                          status:
+                            type: string
+                            enum: [PENDING]
+                          payment:
+                            type: object
+                            description: Thông tin hướng dẫn thanh toán. Cấu trúc phụ thuộc cổng thanh toán được chọn.
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/users/me/membership/purchases/{purchaseId}:
+    get:
+      operationId: getMyMembershipPurchase
+      summary: Xem trạng thái đơn mua hoặc gia hạn VIP của mình
+      description: Tra theo purchaseId và user từ phiên đăng nhập. SUCCEEDED xác nhận hạn VIP đã cập nhật.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-membership-purchases.md#membership-purchase-get
+      parameters:
+        - name: purchaseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID của đơn do User Service cấp.
+      responses:
+        '200':
+          description: Trạng thái đơn của người gọi. Mã thành công còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPurchaseResponse'
+        '400':
+          description: VALIDATION_ERROR khi purchaseId sai định dạng.
+          content:
+            application/json:
+              schema:
+                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+        '401':
+          $ref: '#/components/responses/UserAuthenticationError'
+        '404':
+          description: Đơn mua VIP không tồn tại hoặc thuộc người dùng khác. Mã lỗi cụ thể còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingErrorResponse'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/users/{id}:
+    get:
+      operationId: getInternalUser
+      summary: Tra cứu người dùng kèm hạng hội viên hiệu lực
+      description: Phần mở rộng response cho Borrow, E-Reading và Admin. Service JWT mô tả kiến trúc đích.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/internal-membership.md#internal-membership-get
+      security:
+        - ServiceJwt: []
+      parameters:
+        - $ref: '#/components/parameters/InternalMembershipUserId'
+      responses:
+        '200':
+          description: USER_GET_SUCCESS với hạng hội viên hiệu lực và ngày hết hạn VIP đã lưu.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/GetInternalUserResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MembershipOverview'
+        '400':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError400'
+        '401':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError401'
+        '403':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
+        '404':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/users/{id}/wallet:
+    get:
+      operationId: getAdminUserWallet
+      summary: Xem số dư ví của người dùng cho Admin
+      description: Service JWT mô tả kiến trúc đích. Xác thực trong giai đoạn chức năng và phản hồi khi chưa có ví còn chờ chốt.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/internal-membership.md#internal-admin-wallet-get
+      security:
+        - ServiceJwt: []
+      parameters:
+        - $ref: '#/components/parameters/InternalMembershipUserId'
+      responses:
+        '200':
+          description: Hai số dư khi user có ví. Mã thành công còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/InternalMembershipAdminSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/WalletBalances'
+        '400':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError400'
+        '401':
+          $ref: '#/components/responses/InternalServiceAuthError'
+        '403':
+          $ref: '#/components/responses/InternalServiceForbiddenError'
+        '404':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/users/{id}/membership:
+    patch:
+      operationId: updateAdminUserMembership
+      summary: Nâng hoặc hạ hạng hội viên thủ công
+      description: Kiến trúc đích dùng Service JWT cùng token của actor Admin. X-Admin-Access-Token đã bắt buộc ở giai đoạn chức năng. Audit ghi sau commit.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/internal-membership.md#internal-admin-membership-patch
+      security:
+        - ServiceJwt: []
+          AdminAccessToken: []
+      parameters:
+        - $ref: '#/components/parameters/InternalMembershipUserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMembershipUpdateRequest'
+      responses:
+        '200':
+          description: Hạng và hạn VIP sau cập nhật. Mã thành công còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/InternalMembershipAdminSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/MembershipOverview'
+                          - type: object
+                            required: [id]
+                            properties:
+                              id:
+                                type: integer
+                                format: int32
+                                minimum: 1
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+        '401':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/UpdateUserStatusError401'
+        '403':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
+        '404':
+          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/wallet/hold:
+    post:
+      operationId: holdBorrowDeposit
+      summary: Giữ tiền cọc cho phiếu mượn
+      description: Chuyển amount từ khả dụng sang đang giữ. Gửi lại cùng key và nội dung trả kết quả đã commit. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-hold
+      security:
+        - ServiceJwt: []
+      requestBody:
+        $ref: '#/components/requestBodies/WalletDepositAmountRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/WalletDepositSuccess'
+        '400':
+          $ref: '#/components/responses/WalletDepositBadRequest'
+        '401':
+          $ref: '#/components/responses/InternalServiceAuthError'
+        '403':
+          $ref: '#/components/responses/InternalServiceForbiddenError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: INSUFFICIENT_WALLET_BALANCE hoặc IDEMPOTENCY_CONFLICT. Mã lỗi khi phiếu đã có cọc với key khác còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletDepositNullDataConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/wallet/release:
+    post:
+      operationId: releaseBorrowDeposit
+      summary: Hoàn số tiền cọc còn giữ của phiếu mượn
+      description: Hoàn toàn bộ phần còn giữ và đóng khoản cọc. Gửi lại cùng key và nội dung trả kết quả đã commit. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-release
+      security:
+        - ServiceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletReleaseRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/WalletDepositSuccess'
+        '400':
+          $ref: '#/components/responses/WalletDepositBadRequest'
+        '401':
+          $ref: '#/components/responses/InternalServiceAuthError'
+        '403':
+          $ref: '#/components/responses/InternalServiceForbiddenError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: IDEMPOTENCY_CONFLICT. Phản hồi khi khoản cọc đã đóng và nhận một thao tác mới còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletDepositNullDataConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/wallet/deduct:
+    post:
+      operationId: deductBorrowDeposit
+      summary: Khấu trừ từ tiền cọc đang giữ
+      description: Khấu trừ đúng amount và đóng khoản cọc nếu phần còn giữ về 0. Giữ nguyên số dư khi amount vượt cọc. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
+      x-implementation-status: DESIGN_ONLY
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-deduct
+      security:
+        - ServiceJwt: []
+      requestBody:
+        $ref: '#/components/requestBodies/WalletDepositAmountRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/WalletDepositSuccess'
+        '400':
+          $ref: '#/components/responses/WalletDepositBadRequest'
+        '401':
+          $ref: '#/components/responses/InternalServiceAuthError'
+        '403':
+          $ref: '#/components/responses/InternalServiceForbiddenError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: IDEMPOTENCY_CONFLICT hoặc yêu cầu vượt số tiền cọc đang giữ. Trường hợp vượt cọc có data.remainingAmount. Mã lỗi vượt cọc còn chờ chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletDeductConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    UserAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceJwt:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/securitySchemes/ServiceJwt'
+    AdminAccessToken:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/securitySchemes/AdminAccessToken'
+  parameters:
+    InternalMembershipUserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+  responses:
+    UserAuthenticationError:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetMyProfileError401'
+    InternalServiceAuthError:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError401'
+    InternalServiceForbiddenError:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
+    MethodNotAllowed:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/MethodNotAllowed'
+    UnsupportedMediaType:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/UnsupportedMediaType'
+    InternalError:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/InternalError'
+    ServiceUnavailable:
+      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/ServiceUnavailable'
+    WalletDepositSuccess:
+      description: ID giao dịch và các thay đổi số dư đã commit. Mã thành công còn chờ chốt theo thao tác.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WalletDepositResult'
+    WalletDepositBadRequest:
+      description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+      content:
+        application/json:
+          schema:
+            $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
+  requestBodies:
+    WalletDepositAmountRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WalletDepositAmount'
+  schemas:
+    UserProfileWithWallet:
+      allOf:
+        - $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/UserProfile'
+        - type: object
+          required: [membershipTier, vipExpiredAt, wallet]
+          properties:
+            membershipTier:
+              type: string
+              enum: [FREE, VIP]
+              description: Hạng hiệu lực. VIP hết hạn trả FREE.
+            vipExpiredAt:
+              type: string
+              format: date-time
+              nullable: true
+              description: Ngày hết hạn đã lưu theo UTC, kể cả ngày đã qua. Null nếu chưa có ngày hết hạn.
+            wallet:
+              $ref: '#/components/schemas/NullableWalletBalances'
+    WalletBalances:
+      type: object
+      description: Hai số dư khả dụng và đang giữ theo VND.
+      required: [availableBalance, heldBalance]
+      properties:
+        availableBalance:
+          $ref: '#/components/schemas/WalletBalance'
+        heldBalance:
+          $ref: '#/components/schemas/WalletBalance'
+    NullableWalletBalances:
+      type: object
+      nullable: true
+      description: Null khi tài khoản không có ví.
+      required: [availableBalance, heldBalance]
+      properties:
+        availableBalance:
+          $ref: '#/components/schemas/WalletBalance'
+        heldBalance:
+          $ref: '#/components/schemas/WalletBalance'
+    WalletBalance:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+      description: Số nguyên VND không âm, trong giới hạn BIGINT.
+      example: '0'
+    WalletDelta:
+      type: string
+      pattern: '^(0|-?[1-9][0-9]*)$'
+      description: Thay đổi số dư theo đồng VND, trong giới hạn BIGINT.
+      example: '-50000'
+    WalletTopUpAmount:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+      description: Số nguyên VND dương, tối đa 9223372036854775807.
+      example: '50000'
+    WalletTopUpResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          minLength: 1
+          description: Mã thành công còn chờ chốt.
+        message:
+          type: string
+        data:
+          type: object
+          required: [topUpId, amount, status]
+          properties:
+            topUpId:
+              type: string
+              format: uuid
+            amount:
+              $ref: '#/components/schemas/WalletTopUpAmount'
+            status:
+              type: string
+              enum: [PENDING, SUCCEEDED]
+              description: Trạng thái đang chờ thanh toán hoặc đã cộng tiền. Các trạng thái thất bại và hết hạn còn chờ chốt.
+    MembershipPurchaseResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          minLength: 1
+          description: Mã thành công còn chờ chốt.
+        message:
+          type: string
+        data:
+          type: object
+          required: [purchaseId, status]
+          properties:
+            purchaseId:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [PENDING, SUCCEEDED]
+              description: Đang chờ xác nhận hoặc đã áp dụng hạn VIP. Các trạng thái thất bại và hết hạn còn chờ chốt.
+    MembershipOverview:
+      type: object
+      required: [membershipTier, vipExpiredAt]
+      properties:
+        membershipTier:
+          type: string
+          enum: [FREE, VIP]
+          description: Hạng hiệu lực tại thời điểm đọc.
+        vipExpiredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Hạn VIP đã lưu theo UTC, kể cả ngày đã qua. Null nếu chưa có hạn VIP.
+    AdminMembershipUpdateRequest:
+      type: object
+      required: [membershipTier, reason]
+      additionalProperties: false
+      properties:
+        membershipTier:
+          type: string
+          enum: [FREE, VIP]
+        reason:
+          type: string
+          pattern: '\S'
+        vipExpiredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Hạn tương lai theo UTC khi nâng lên VIP. Cách xử lý khi hạ hạng còn chờ chốt.
+      oneOf:
+        - properties:
+            membershipTier:
+              type: string
+              enum: [FREE]
+        - required: [vipExpiredAt]
+          properties:
+            membershipTier:
+              type: string
+              enum: [VIP]
+            vipExpiredAt:
+              type: string
+              format: date-time
+              nullable: false
+    InternalMembershipAdminSuccess:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          minLength: 1
+          description: Mã thành công còn chờ chốt.
+        message:
+          type: string
+    WalletReleaseRequest:
+      type: object
+      required: [userId, borrowReference, operationKey]
+      additionalProperties: false
+      properties:
+        userId:
+          type: integer
+          format: int32
+          minimum: 1
+        borrowReference:
+          type: string
+          pattern: '\S'
+          description: Mã ổn định của phiếu mượn do Borrow cấp.
+        operationKey:
+          type: string
+          pattern: '\S'
+          description: Mã thao tác Borrow giữ nguyên khi gửi lại.
+    WalletDepositAmount:
+      type: object
+      required: [userId, borrowReference, operationKey, amount]
+      additionalProperties: false
+      properties:
+        userId:
+          type: integer
+          format: int32
+          minimum: 1
+        borrowReference:
+          type: string
+          pattern: '\S'
+        operationKey:
+          type: string
+          pattern: '\S'
+        amount:
+          type: string
+          pattern: '^[1-9][0-9]{0,18}$'
+          description: Số nguyên VND dương, tối đa 9223372036854775807.
+          example: '50000'
+    WalletDepositResult:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          minLength: 1
+        message:
+          type: string
+        data:
+          type: object
+          required: [transactionId, availableDelta, heldDelta]
+          properties:
+            transactionId:
+              type: integer
+              format: int64
+              minimum: 1
+            availableDelta:
+              $ref: '#/components/schemas/WalletDelta'
+            heldDelta:
+              $ref: '#/components/schemas/WalletDelta'
+    PendingErrorResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        messageCode:
+          type: string
+          minLength: 1
+          description: Mã lỗi cụ thể còn chờ chốt.
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum: [null]
+          description: Luôn null.
+    WalletDepositNullDataConflict:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        messageCode:
+          type: string
+          minLength: 1
+          description: INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT hoặc mã xung đột còn chờ chốt.
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum: [null]
+          description: Luôn null.
+    WalletDeductExceededConflict:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        messageCode:
+          type: string
+          minLength: 1
+          description: Mã lỗi vượt cọc đang giữ còn chờ chốt.
+        message:
+          type: string
+        data:
+          type: object
+          required: [remainingAmount]
+          properties:
+            remainingAmount:
+              $ref: '#/components/schemas/WalletBalance'
+    WalletDeductConflict:
+      oneOf:
+        - $ref: '#/components/schemas/WalletDepositNullDataConflict'
+        - $ref: '#/components/schemas/WalletDeductExceededConflict'
+    WalletTransactionItem:
+      type: object
+      required: [id, type, availableDelta, heldDelta, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        type:
+          type: string
+          enum: [TOPUP, HOLD, RELEASE, DEDUCT]
+        availableDelta:
+          $ref: '#/components/schemas/WalletDelta'
+        heldDelta:
+          $ref: '#/components/schemas/WalletDelta'
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm ghi giao dịch theo UTC.
+    WalletTransactionPage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalletTransactionItem'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+    WalletTransactionListResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          minLength: 1
+          description: PENDING DECISION cho mã thành công.
+          example: WALLET_TRANSACTION_LIST_SUCCESS
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WalletTransactionPage'
