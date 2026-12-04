@@ -55,7 +55,7 @@ Các hợp đồng V1 đã chốt gồm [xác thực service và actor Admin](..
 
 `backend/pom.xml` khai báo Java 25 và Spring Boot 4.1.1, cùng Web MVC, Security, Validation, Data JPA, Flyway và PostgreSQL driver. Đây là phiên bản repo đang dùng, không phải tuyên bố về phiên bản mới nhất của các công nghệ.
 
-`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và login UC02. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. [OpenAPI/Swagger UI](../api/openapi.md) phục vụ 20 API V1 và GET lịch sử ví với trạng thái `IMPLEMENTED`.
+`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và login UC02. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví và POST giữ cọc với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
 
 JWT và user/phiên được xác minh bởi [nền tảng bảo mật](../features/user-security.md); role đọc hiện tại từ database, không chứa trong JWT. Chưa có health endpoint hoặc Actuator.
 

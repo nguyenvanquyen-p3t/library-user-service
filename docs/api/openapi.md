@@ -4,13 +4,13 @@ Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagge
 
 ## Đặc tả và trạng thái
 
-[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả 21 operation có `x-implementation-status: IMPLEMENTED` theo [bản đồ API](README.md), gồm 20 API V1 và GET lịch sử ví. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có `Cache-Control: no-store`, gồm cả response lỗi của UC03–UC04. Controller mang `@Hidden` để YAML giữ vai trò nguồn hợp đồng. Kiểm thử trong context ứng dụng kiểm tra số lượng, trạng thái và operation ID.
+[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả 22 operation có `x-implementation-status: IMPLEMENTED` theo [bản đồ API](README.md), gồm 20 API V1, GET lịch sử ví và POST giữ cọc. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có `Cache-Control: no-store`, gồm cả response lỗi của UC03–UC04. Controller mang `@Hidden` để YAML giữ vai trò nguồn hợp đồng. Kiểm thử trong context ứng dụng kiểm tra số lượng, trạng thái và operation ID.
 
 [OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET lịch sử ví và hai phần mở rộng GET hồ sơ, GET user nội bộ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **9 API `DESIGN_ONLY`**. Service JWT trên nhóm hội viên nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET lịch sử ví, POST giữ cọc và hai phần mở rộng GET hồ sơ, GET user nội bộ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **8 API `DESIGN_ONLY`**. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
-20 operation dùng envelope. Introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
+21 operation dùng envelope. Introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 
 ## Mở tài liệu
 
@@ -33,7 +33,7 @@ Swagger UI tắt `Try it out` bằng `supported-submit-methods: []`, không lưu
 
 ## Xác thực trong hợp đồng
 
-Theo [quyết định hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth), giai đoạn chức năng mặc định tin tưởng service gọi. PATCH trạng thái đã triển khai và xác minh actor qua `X-Admin-Access-Token`. Introspection đã triển khai và xác minh user token cùng phiên. YAML mô tả scheme, quyền và lỗi Service JWT của kiến trúc đích. Khi triển khai xác thực service, PATCH trạng thái sẽ yêu cầu đồng thời `ServiceJwt` và `AdminAccessToken`.
+Giai đoạn chức năng mặc định tin tưởng service gọi. GET user nội bộ và POST giữ cọc áp dụng quy tắc này trên đúng path. PATCH trạng thái xác minh actor qua `X-Admin-Access-Token`. Introspection xác minh user token cùng phiên. YAML mô tả scheme, quyền và lỗi Service JWT của kiến trúc đích. Khi triển khai xác thực service, PATCH trạng thái sẽ yêu cầu đồng thời `ServiceJwt` và `AdminAccessToken`. [Quyết định hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth)
 
 | Scheme | Ý nghĩa |
 | --- | --- |

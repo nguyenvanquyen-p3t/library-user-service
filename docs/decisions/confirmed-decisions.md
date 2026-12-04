@@ -32,6 +32,8 @@ Thêm `GET /api/v1/users/me/wallet/transactions` để đọc lịch sử của 
 
 Borrow lưu mã tham chiếu phiếu và key thao tác trước khi gọi. Gửi lại cùng key và nội dung của giao dịch đã commit trả lại ID và hai delta đã ghi. Cùng key với thao tác, user, phiếu hoặc số tiền khác trả 409 `IDEMPOTENCY_CONFLICT`. Wallet dùng ràng buộc `(Source, OperationKey)` hiện có và khóa hàng ví trong transaction cập nhật số dư, khoản giữ và lịch sử. Khi `hold` timeout, Borrow gửi lại cùng key để xác định kết quả. Nếu đã giữ thành công và hủy việc tạo phiếu, Borrow hoàn cọc bằng key riêng và dùng lại key đó khi gửi lại. Thiết kế này dựa trên V7. [Hợp đồng ví nội bộ](../api/user-wallet-deposits.md) · [Chi tiết phản hồi còn mở](open-decisions.md#wallet-deposit-responses)
 
+**Phản hồi `hold` đã chốt ngày 2026-12-04.** Giữ cọc mới và gửi lại cùng key, cùng nội dung trả 200 `WALLET_HOLD_SUCCESS`. Thiếu ví theo `userId`, kể cả khi user không tồn tại, trả 404 `WALLET_NOT_FOUND`. Phiếu đã có khoản giữ và yêu cầu dùng key khác trả 409 `DEPOSIT_HOLD_ALREADY_EXISTS`. Các lỗi nghiệp vụ trả `data: null`. [Hợp đồng `hold`](../api/user-wallet-deposits.md#deposit-hold)
+
 <a id="wallet-topup-ownership"></a>
 
 **Chủ sở hữu yêu cầu nạp tiền đã chốt ngày 2026-11-29.** User Service tạo, lưu và quản lý vòng đời yêu cầu nạp tiền vào ví, từ khi khởi tạo đến khi ghi nhận kết quả.

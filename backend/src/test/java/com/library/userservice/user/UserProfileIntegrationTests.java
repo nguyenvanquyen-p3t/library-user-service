@@ -246,13 +246,14 @@ class UserProfileIntegrationTests extends UserSecurityTestKeys {
             count++; String id = operation.path("operationId").asText(); assertThat(ids.add(id)).isTrue();
             if (operation.path("x-implementation-status").asText().equals("IMPLEMENTED")) implemented.add(id);
         }
-        assertThat(count).isEqualTo(21);
+        assertThat(count).isEqualTo(22);
         assertThat(implemented).containsExactlyInAnyOrder("requestRegistrationCode", "registerLocalUser", "login",
                 "refreshTokens", "logout", "requestPasswordResetCode", "resetPassword",
                 "authenticateWithGoogle", "completeGoogleRegistration",
                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken", "getInternalUser",
-                "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword", "listMyWalletTransactions");
+                "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword", "listMyWalletTransactions",
+                "holdBorrowDeposit");
     }
 
     private Fixture fixture() {
