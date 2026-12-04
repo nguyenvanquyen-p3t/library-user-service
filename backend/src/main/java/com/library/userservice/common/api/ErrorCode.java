@@ -30,6 +30,7 @@ public enum ErrorCode {
     INSUFFICIENT_WALLET_BALANCE(409, "Số dư khả dụng không đủ để giữ tiền cọc"),
     DEPOSIT_HOLD_ALREADY_EXISTS(409, "Phiếu mượn đã có khoản giữ cọc"),
     DEPOSIT_HOLD_ALREADY_CLOSED(409, "Khoản giữ cọc đã đóng"),
+    INSUFFICIENT_HELD_AMOUNT(409, "Số tiền cọc còn giữ không đủ để khấu trừ"),
     IDEMPOTENCY_CONFLICT(409, "Mã thao tác đã được dùng cho yêu cầu khác"),
     CURRENT_SESSION_REVOKE_NOT_ALLOWED(400, "Không được chọn phiên hiện tại"),
     METHOD_NOT_ALLOWED(405, "Phương thức HTTP không được hỗ trợ"),

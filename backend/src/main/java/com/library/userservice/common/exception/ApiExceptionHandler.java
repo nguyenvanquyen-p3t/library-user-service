@@ -10,6 +10,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -90,6 +91,9 @@ public class ApiExceptionHandler {
     }
 
     public ResponseEntity<Object> handle(Exception exception) {
+        if (exception instanceof InsufficientHeldAmountException insufficient)
+            return response(insufficient.code(),
+                    Map.of("remainingAmount", Long.toString(insufficient.remainingAmount())), new HttpHeaders());
         if (exception instanceof ApplicationException app) {
             var headers = new HttpHeaders();
             if (app.retryAfterSeconds() != null) headers.set(HttpHeaders.RETRY_AFTER, app.retryAfterSeconds().toString());

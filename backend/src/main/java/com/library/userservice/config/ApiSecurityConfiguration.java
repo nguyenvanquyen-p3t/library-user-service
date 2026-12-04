@@ -57,7 +57,8 @@ public class ApiSecurityConfiguration {
     SecurityFilterChain trustedInternalSecurityFilterChain(HttpSecurity http) throws Exception {
         // Giai đoạn chức năng tin tưởng service gọi trên từng path đã duyệt.
         return stateless(http).securityMatcher(InternalUserController.PATH,
-                        WalletDepositController.HOLD_PATH, WalletDepositController.RELEASE_PATH)
+                        WalletDepositController.HOLD_PATH, WalletDepositController.RELEASE_PATH,
+                        WalletDepositController.DEDUCT_PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
     }

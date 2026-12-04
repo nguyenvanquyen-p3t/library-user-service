@@ -8,6 +8,7 @@ Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật 
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-04 | Triển khai [POST khấu trừ cọc](api/user-wallet-deposits.md#deposit-deduct) cho Borrow Service. Khấu trừ đúng số tiền yêu cầu từ phần đang giữ, đóng khoản giữ khi hết cọc và ghi lịch sử trong cùng transaction. | 24 operation runtime, còn 6 API Wallet `DESIGN_ONLY`. |
 | 2026-12-04 | Triển khai [POST hoàn cọc](api/user-wallet-deposits.md#deposit-release) cho Borrow Service. Hoàn số tiền còn giữ, đóng khoản giữ và ghi giao dịch trong cùng transaction. | 23 operation runtime, còn 7 API Wallet `DESIGN_ONLY`. |
 | 2026-12-04 | Triển khai [POST giữ cọc](api/user-wallet-deposits.md#deposit-hold) cho Borrow Service. Dùng khóa thao tác, khóa ví và ràng buộc duy nhất của phiếu để giữ tiền một lần. | 22 operation runtime, còn 8 API Wallet `DESIGN_ONLY`. |
 | 2026-12-03 | Triển khai [GET lịch sử giao dịch ví](api/user-wallet-reads.md#wallet-transactions-get) dùng `WALLET_TRANSACTION_LIST_SUCCESS` và phân trang theo ví của user đã xác thực. | 21 operation runtime, còn 9 API Wallet `DESIGN_ONLY`. |
