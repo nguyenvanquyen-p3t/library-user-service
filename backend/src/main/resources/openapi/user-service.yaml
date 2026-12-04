@@ -1393,6 +1393,83 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/wallet/release:
+    post:
+      tags: [Nội bộ]
+      operationId: releaseBorrowDeposit
+      summary: Hoàn số tiền cọc còn giữ của phiếu mượn
+      description: >-
+        Hoàn toàn bộ phần còn giữ và đóng khoản cọc. Gửi lại cùng key và nội dung
+        trả kết quả đã commit. Giai đoạn chức năng mặc định tin tưởng service gọi.
+        Service JWT mô tả kiến trúc đích.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-release
+      security:
+      - ServiceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletReleaseRequest'
+            example:
+              userId: 3
+              borrowReference: borrow-2026-0001
+              operationKey: d7ba13fb-af6c-461d-a7fb-c1188db0911b
+      responses:
+        '200':
+          description: WALLET_RELEASE_SUCCESS, gồm cả khi gửi lại thao tác đã commit.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletReleaseResponse'
+              example:
+                success: true
+                messageCode: WALLET_RELEASE_SUCCESS
+                message: Hoàn tiền cọc thành công
+                data:
+                  transactionId: 19
+                  availableDelta: '50000'
+                  heldDelta: '-50000'
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - allOf:
+                  - $ref: '#/components/schemas/Error400'
+                  - type: object
+                    properties:
+                      messageCode:
+                        type: string
+                        enum: [INVALID_REQUEST]
+                - $ref: '#/components/schemas/ValidationErrorResponse'
+        '404':
+          description: WALLET_NOT_FOUND khi thiếu ví, hoặc DEPOSIT_HOLD_NOT_FOUND khi phiếu chưa có khoản giữ thuộc ví được chỉ định.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletReleaseNotFoundResponse'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: IDEMPOTENCY_CONFLICT khi key đã dùng cho nội dung khác, hoặc DEPOSIT_HOLD_ALREADY_CLOSED khi dùng key mới cho khoản giữ đã đóng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletReleaseConflictResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/users/me/wallet/transactions:
     get:
       tags:
@@ -2004,7 +2081,52 @@ components:
               $ref: '#/components/schemas/WalletDelta'
             heldDelta:
               $ref: '#/components/schemas/WalletDelta'
-    WalletHoldError:
+    WalletReleaseRequest:
+      type: object
+      required: [userId, borrowReference, operationKey]
+      additionalProperties: false
+      properties:
+        userId:
+          type: integer
+          format: int32
+          minimum: 1
+        borrowReference:
+          type: string
+          pattern: '^[^\x00]*[^\s\x00][^\x00]*$'
+          description: Mã ổn định của phiếu mượn. Backend giữ nguyên giá trị.
+        operationKey:
+          type: string
+          pattern: '^[^\x00]*[^\s\x00][^\x00]*$'
+          description: Mã riêng của thao tác hoàn cọc. Borrow giữ nguyên giá trị khi gửi lại.
+    WalletReleaseResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          enum: [WALLET_RELEASE_SUCCESS]
+        message:
+          type: string
+        data:
+          type: object
+          required: [transactionId, availableDelta, heldDelta]
+          properties:
+            transactionId:
+              type: integer
+              format: int64
+              minimum: 1
+            availableDelta:
+              type: string
+              pattern: '^[1-9][0-9]{0,18}$'
+              description: Số nguyên VND dương, tối đa 9223372036854775807.
+            heldDelta:
+              type: string
+              pattern: '^-[1-9][0-9]{0,18}$'
+              description: Số đối của availableDelta.
+    WalletDepositError:
       type: object
       required: [success, messageCode, message, data]
       properties:
@@ -2019,6 +2141,8 @@ components:
           type: object
           nullable: true
           enum: [null]
+    WalletHoldError:
+      $ref: '#/components/schemas/WalletDepositError'
     WalletHoldNotFoundResponse:
       allOf:
       - $ref: '#/components/schemas/WalletHoldError'
@@ -2035,6 +2159,22 @@ components:
           messageCode:
             type: string
             enum: [INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_EXISTS]
+    WalletReleaseNotFoundResponse:
+      allOf:
+      - $ref: '#/components/schemas/WalletDepositError'
+      - type: object
+        properties:
+          messageCode:
+            type: string
+            enum: [WALLET_NOT_FOUND, DEPOSIT_HOLD_NOT_FOUND]
+    WalletReleaseConflictResponse:
+      allOf:
+      - $ref: '#/components/schemas/WalletDepositError'
+      - type: object
+        properties:
+          messageCode:
+            type: string
+            enum: [IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_CLOSED]
     WalletTransactionItem:
       type: object
       required: [id, type, availableDelta, heldDelta, createdAt]

@@ -34,6 +34,10 @@ Borrow lưu mã tham chiếu phiếu và key thao tác trước khi gọi. Gửi
 
 **Phản hồi `hold` đã chốt ngày 2026-12-04.** Giữ cọc mới và gửi lại cùng key, cùng nội dung trả 200 `WALLET_HOLD_SUCCESS`. Thiếu ví theo `userId`, kể cả khi user không tồn tại, trả 404 `WALLET_NOT_FOUND`. Phiếu đã có khoản giữ và yêu cầu dùng key khác trả 409 `DEPOSIT_HOLD_ALREADY_EXISTS`. Các lỗi nghiệp vụ trả `data: null`. [Hợp đồng `hold`](../api/user-wallet-deposits.md#deposit-hold)
 
+<a id="wallet-release-response"></a>
+
+**Phản hồi `release` đã chốt ngày 2026-12-04.** Hoàn cọc mới và gửi lại cùng key, cùng nội dung trả 200 `WALLET_RELEASE_SUCCESS` với ID giao dịch và hai delta đã ghi. Thiếu ví theo `userId`, kể cả khi user không tồn tại, trả 404 `WALLET_NOT_FOUND`. Phiếu chưa có khoản giữ hoặc khoản giữ thuộc ví khác trả 404 `DEPOSIT_HOLD_NOT_FOUND`. Khoản giữ đã đóng và yêu cầu dùng key mới trả 409 `DEPOSIT_HOLD_ALREADY_CLOSED`. Key đã dùng cho loại thao tác, user hoặc phiếu khác trả 409 `IDEMPOTENCY_CONFLICT`. Các lỗi nghiệp vụ trả `data: null`. [Hợp đồng `release`](../api/user-wallet-deposits.md#deposit-release)
+
 <a id="wallet-topup-ownership"></a>
 
 **Chủ sở hữu yêu cầu nạp tiền đã chốt ngày 2026-11-29.** User Service tạo, lưu và quản lý vòng đời yêu cầu nạp tiền vào ví, từ khi khởi tạo đến khi ghi nhận kết quả.

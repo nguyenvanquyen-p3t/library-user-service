@@ -1,6 +1,6 @@
 # Giữ, hoàn và khấu trừ cọc cho Borrow
 
-Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. `hold` đã triển khai. `release` và `deduct` ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [OpenAPI thiết kế](user-wallet-design.yaml)
+Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. `hold` và `release` đã triển khai. `deduct` đang ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
 ## Request và trách nhiệm của Borrow
 
@@ -37,7 +37,42 @@ Trong transaction `READ_COMMITTED`, service lấy khóa advisory theo `Source = 
 
 ## POST /api/v1/internal/wallet/release
 
-Chỉ nhận ba trường chung. Hoàn toàn bộ `RemainingAmount` về số dư khả dụng, ghi giao dịch `RELEASE`, đưa `RemainingAmount` về 0 và đặt `ClosedAt`. Borrow dùng khi từ chối phiếu, trả sách hoặc hủy tạo phiếu sau khi đã giữ cọc. Nếu các lần khấu trừ trước đã dùng hết cọc, số tiền còn lại để hoàn bằng 0. HTTP/mã lỗi khi một yêu cầu mới đến sau khi khoản cọc đã đóng vẫn chờ chốt.
+**`IMPLEMENTED` ngày 2026-12-04.** Chỉ nhận `userId`, `borrowReference` và `operationKey`. Hai chuỗi được giữ nguyên và không chứa ký tự NUL. Body có thêm `amount` bị từ chối. Borrow dùng khi từ chối phiếu, trả sách hoặc hủy tạo phiếu sau khi đã giữ cọc. [Phản hồi đã chốt](../decisions/confirmed-decisions.md#wallet-release-response)
+
+```json
+{
+  "userId": 3,
+  "borrowReference": "borrow-2026-0001",
+  "operationKey": "d7ba13fb-af6c-461d-a7fb-c1188db0911b"
+}
+```
+
+| Trường hợp | HTTP và `messageCode` |
+| --- | --- |
+| Hoàn cọc mới hoặc gửi lại cùng key và nội dung đã commit | 200 `WALLET_RELEASE_SUCCESS` |
+| Thiếu ví theo `userId`, kể cả khi user không tồn tại | 404 `WALLET_NOT_FOUND` |
+| Phiếu chưa có khoản giữ hoặc khoản giữ thuộc ví khác | 404 `DEPOSIT_HOLD_NOT_FOUND` |
+| Khoản giữ đã đóng và request dùng key mới, kể cả khi cọc đã bị khấu trừ hết | 409 `DEPOSIT_HOLD_ALREADY_CLOSED` |
+| Key đã dùng cho loại thao tác, user hoặc phiếu khác | 409 `IDEMPOTENCY_CONFLICT` |
+
+Trong transaction `READ_COMMITTED`, lấy khóa advisory theo nguồn `BORROW` và `operationKey`, rồi tra lịch sử trước khi đọc ví. Với thao tác mới, khóa ví và khoản giữ theo `userId` và `borrowReference`. Chuyển toàn bộ `RemainingAmount` từ số dư đang giữ sang số dư khả dụng, đặt `RemainingAmount = 0` và `ClosedAt`, rồi ghi giao dịch `RELEASE`. Kết quả thành công được trả sau commit. Lỗi ghi hoặc commit rollback toàn bộ.
+
+Response thành công trả `transactionId`, `availableDelta` dương và `heldDelta` âm dưới dạng chuỗi số nguyên VND. Ví dụ hoàn 50.000 đồng.
+
+```json
+{
+  "success": true,
+  "messageCode": "WALLET_RELEASE_SUCCESS",
+  "message": "Hoàn tiền cọc thành công",
+  "data": {
+    "transactionId": 19,
+    "availableDelta": "50000",
+    "heldDelta": "-50000"
+  }
+}
+```
+
+Lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path.
 
 <a id="deposit-deduct"></a>
 
@@ -68,4 +103,4 @@ Response dùng envelope JSON chung. Thành công HTTP 200 trả `transactionId` 
 }
 ```
 
-Mã thành công và các phản hồi nghiệp vụ còn cần chốt của `release` và `deduct` được theo dõi tại [quyết định còn mở](../decisions/open-decisions.md#wallet-deposit-responses). Sai định dạng JSON, validation và lỗi hạ tầng theo [quy tắc HTTP chung](http-errors.md).
+Mã thành công và các phản hồi nghiệp vụ còn cần chốt của `deduct` được theo dõi tại [quyết định còn mở](../decisions/open-decisions.md#wallet-deposit-responses). Sai định dạng JSON, validation và lỗi hạ tầng theo [quy tắc HTTP chung](http-errors.md).
