@@ -1,6 +1,6 @@
 # Giữ, hoàn và khấu trừ cọc cho Borrow
 
-**Thiết kế đã xác nhận ngày 2026-11-29, chưa triển khai.** Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI thiết kế](user-wallet-design.yaml)
+Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. `hold` đã triển khai. `release` và `deduct` ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
 ## Request và trách nhiệm của Borrow
 
@@ -10,7 +10,7 @@ Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai ch
 
 ## POST /api/v1/internal/wallet/hold
 
-Nhận thêm `amount`, chuỗi số nguyên VND dương trong phạm vi `BIGINT`. Chuyển đúng số tiền từ số dư khả dụng sang số dư đang giữ, tạo khoản giữ và ghi giao dịch `HOLD`. Thiếu số dư khả dụng trả 409 `INSUFFICIENT_WALLET_BALANCE`. Borrow gọi trước khi lưu phiếu `PENDING` và bỏ qua giữ cọc cho phiếu được miễn cọc.
+**`IMPLEMENTED` ngày 2026-12-04.** Nhận thêm `amount`, chuỗi số nguyên VND dương trong phạm vi `BIGINT`, bắt đầu bằng chữ số 1–9. `borrowReference` và `operationKey` được giữ nguyên và không chứa ký tự NUL. Chuyển đúng số tiền từ số dư khả dụng sang số dư đang giữ, tạo khoản giữ và ghi giao dịch `HOLD`. Borrow gọi trước khi lưu phiếu `PENDING` và bỏ qua giữ cọc cho phiếu được miễn cọc.
 
 ```json
 {
@@ -20,6 +20,18 @@ Nhận thêm `amount`, chuỗi số nguyên VND dương trong phạm vi `BIGINT`
   "amount": "50000"
 }
 ```
+
+| Trường hợp | HTTP và `messageCode` |
+| --- | --- |
+| Giữ cọc mới hoặc gửi lại cùng key và nội dung đã commit | 200 `WALLET_HOLD_SUCCESS` |
+| Thiếu ví theo `userId`, kể cả khi user không tồn tại | 404 `WALLET_NOT_FOUND` |
+| Phiếu đã có khoản giữ và request dùng key khác | 409 `DEPOSIT_HOLD_ALREADY_EXISTS` |
+| Key đã dùng cho loại thao tác, user, phiếu hoặc số tiền khác | 409 `IDEMPOTENCY_CONFLICT` |
+| Số dư khả dụng thiếu | 409 `INSUFFICIENT_WALLET_BALANCE` |
+
+Các lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path. Service JWT trong đặc tả mô tả kiến trúc đích.
+
+Trong transaction `READ_COMMITTED`, service lấy khóa advisory theo `Source = BORROW` và `operationKey` rồi tra lịch sử. Với thao tác mới, khóa dòng ví, tạo khoản giữ theo ràng buộc duy nhất của `borrowReference`, kiểm tra số dư và ghi số dư cùng lịch sử. Trả kết quả sau commit. Lỗi làm rollback toàn bộ, kể cả khoản giữ vừa tạo.
 
 <a id="deposit-release"></a>
 
@@ -41,7 +53,7 @@ Nhận thêm `amount` theo định dạng của `hold`. Trừ đúng số tiền
 
 ## Response
 
-Response dùng envelope JSON chung. Thành công trả ID giao dịch và hai delta đã ghi, với hai delta là chuỗi số nguyên VND có thể âm. Dùng HTTP 200 trong đặc tả thiết kế. Ví dụ dưới đây minh họa giao dịch giữ 50.000 đồng. Tên trường `transactionId` dùng cho ID giao dịch trong response của nhóm API ghi ví.
+Response dùng envelope JSON chung. Thành công HTTP 200 trả `transactionId` và hai delta đã ghi, với hai delta là chuỗi số nguyên VND có thể âm. Ví dụ minh họa giao dịch giữ 50.000 đồng.
 
 ```json
 {
@@ -56,4 +68,4 @@ Response dùng envelope JSON chung. Thành công trả ID giao dịch và hai de
 }
 ```
 
-`WALLET_HOLD_SUCCESS` là mã minh họa. Mã thành công của ba thao tác và một số phản hồi nghiệp vụ vẫn ghi tại [quyết định còn mở](../decisions/open-decisions.md#wallet-deposit-responses). Sai định dạng JSON, validation và lỗi hạ tầng theo [quy tắc HTTP chung](http-errors.md).
+Mã thành công và các phản hồi nghiệp vụ còn cần chốt của `release` và `deduct` được theo dõi tại [quyết định còn mở](../decisions/open-decisions.md#wallet-deposit-responses). Sai định dạng JSON, validation và lỗi hạ tầng theo [quy tắc HTTP chung](http-errors.md).

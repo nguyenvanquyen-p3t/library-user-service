@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 21 operation đã triển khai (IMPLEMENTED), gồm 20 API V1 và lịch sử giao dịch ví. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 20 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 22 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, lịch sử giao dịch ví và giữ cọc. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 21 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -1315,6 +1315,84 @@ paths:
           minimum: 1
         description: User ID, integer dương/int32.
 
+  /api/v1/internal/wallet/hold:
+    post:
+      tags: [Nội bộ]
+      operationId: holdBorrowDeposit
+      summary: Giữ tiền cọc cho phiếu mượn
+      description: >-
+        Chuyển amount từ số dư khả dụng sang số dư đang giữ. Gửi lại cùng key và nội dung
+        trả kết quả đã commit. Giai đoạn chức năng mặc định tin tưởng service gọi.
+        Service JWT mô tả kiến trúc đích.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-hold
+      security:
+      - ServiceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletHoldRequest'
+            example:
+              userId: 3
+              borrowReference: borrow-2026-0001
+              operationKey: 2bb0e78d-3054-46f0-972a-76753b734dd4
+              amount: '50000'
+      responses:
+        '200':
+          description: WALLET_HOLD_SUCCESS, gồm cả khi gửi lại thao tác đã commit.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletHoldResponse'
+              example:
+                success: true
+                messageCode: WALLET_HOLD_SUCCESS
+                message: Giữ tiền cọc thành công
+                data:
+                  transactionId: 18
+                  availableDelta: '-50000'
+                  heldDelta: '50000'
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - allOf:
+                  - $ref: '#/components/schemas/Error400'
+                  - type: object
+                    properties:
+                      messageCode:
+                        type: string
+                        enum: [INVALID_REQUEST]
+                - $ref: '#/components/schemas/ValidationErrorResponse'
+        '404':
+          description: WALLET_NOT_FOUND khi userId không có ví, kể cả khi user không tồn tại.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletHoldNotFoundResponse'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT hoặc DEPOSIT_HOLD_ALREADY_EXISTS.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletHoldConflictResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/users/me/wallet/transactions:
     get:
       tags:
@@ -1881,6 +1959,82 @@ components:
       pattern: '^(0|-?[1-9][0-9]*)$'
       description: Thay đổi số dư theo đồng VND, trong phạm vi BIGINT.
       example: '-50000'
+    WalletHoldRequest:
+      type: object
+      required: [userId, borrowReference, operationKey, amount]
+      additionalProperties: false
+      properties:
+        userId:
+          type: integer
+          format: int32
+          minimum: 1
+        borrowReference:
+          type: string
+          pattern: '^[^\x00]*[^\s\x00][^\x00]*$'
+          description: Mã ổn định của phiếu mượn. Backend giữ nguyên giá trị.
+        operationKey:
+          type: string
+          pattern: '^[^\x00]*[^\s\x00][^\x00]*$'
+          description: Mã thao tác do Borrow giữ nguyên khi gửi lại.
+        amount:
+          type: string
+          pattern: '^[1-9][0-9]{0,18}$'
+          description: Số nguyên VND dương, tối đa 9223372036854775807.
+    WalletHoldResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          enum: [WALLET_HOLD_SUCCESS]
+        message:
+          type: string
+        data:
+          type: object
+          required: [transactionId, availableDelta, heldDelta]
+          properties:
+            transactionId:
+              type: integer
+              format: int64
+              minimum: 1
+            availableDelta:
+              $ref: '#/components/schemas/WalletDelta'
+            heldDelta:
+              $ref: '#/components/schemas/WalletDelta'
+    WalletHoldError:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        messageCode:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum: [null]
+    WalletHoldNotFoundResponse:
+      allOf:
+      - $ref: '#/components/schemas/WalletHoldError'
+      - type: object
+        properties:
+          messageCode:
+            type: string
+            enum: [WALLET_NOT_FOUND]
+    WalletHoldConflictResponse:
+      allOf:
+      - $ref: '#/components/schemas/WalletHoldError'
+      - type: object
+        properties:
+          messageCode:
+            type: string
+            enum: [INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_EXISTS]
     WalletTransactionItem:
       type: object
       required: [id, type, availableDelta, heldDelta, createdAt]

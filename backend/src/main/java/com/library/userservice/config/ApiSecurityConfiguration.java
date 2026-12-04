@@ -14,6 +14,7 @@ import com.library.userservice.security.AdminActorAuthenticator;
 import com.library.userservice.security.UserAccessTokenService;
 import com.library.userservice.security.UserBearerAuthenticationFilter;
 import com.library.userservice.security.UserSessionAuthenticator;
+import com.library.userservice.wallet.web.WalletDepositController;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -53,9 +54,9 @@ public class ApiSecurityConfiguration {
 
     @Bean
     @Order(4)
-    SecurityFilterChain internalUserSecurityFilterChain(HttpSecurity http) throws Exception {
-        // Giai đoạn chức năng tin tưởng service gọi; chỉ khớp operation tra cứu user.
-        return stateless(http).securityMatcher(InternalUserController.PATH)
+    SecurityFilterChain trustedInternalSecurityFilterChain(HttpSecurity http) throws Exception {
+        // Giai đoạn chức năng tin tưởng service gọi trên từng path đã duyệt.
+        return stateless(http).securityMatcher(InternalUserController.PATH, WalletDepositController.HOLD_PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
     }

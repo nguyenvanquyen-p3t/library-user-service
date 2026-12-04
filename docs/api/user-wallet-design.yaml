@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Library User Service - Thiết kế Wallet
   version: 0.1.0-design
-  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví đã triển khai.
+  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví và giữ cọc đã triển khai.
 security:
   - UserAccessToken: []
 paths:
@@ -295,40 +295,6 @@ paths:
           $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
         '405':
           $ref: '#/components/responses/MethodNotAllowed'
-        '415':
-          $ref: '#/components/responses/UnsupportedMediaType'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/wallet/hold:
-    post:
-      operationId: holdBorrowDeposit
-      summary: Giữ tiền cọc cho phiếu mượn
-      description: Chuyển amount từ khả dụng sang đang giữ. Gửi lại cùng key và nội dung trả kết quả đã commit. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/user-wallet-deposits.md#deposit-hold
-      security:
-        - ServiceJwt: []
-      requestBody:
-        $ref: '#/components/requestBodies/WalletDepositAmountRequest'
-      responses:
-        '200':
-          $ref: '#/components/responses/WalletDepositSuccess'
-        '400':
-          $ref: '#/components/responses/WalletDepositBadRequest'
-        '401':
-          $ref: '#/components/responses/InternalServiceAuthError'
-        '403':
-          $ref: '#/components/responses/InternalServiceForbiddenError'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '409':
-          description: INSUFFICIENT_WALLET_BALANCE hoặc IDEMPOTENCY_CONFLICT. Mã lỗi khi phiếu đã có cọc với key khác còn chờ chốt.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WalletDepositNullDataConflict'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':

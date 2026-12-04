@@ -19,7 +19,7 @@ Hạng hội viên phục vụ quyền lợi đọc và mượn sách. Role `REA
 
 ## Tích hợp với các service
 
-Ba thao tác ví nội bộ cho Borrow đã có [hợp đồng thiết kế](../api/user-wallet-deposits.md). Các endpoint đang ở trạng thái `DESIGN_ONLY`.
+API giữ cọc đã triển khai. Hai API hoàn và khấu trừ cọc đang ở trạng thái `DESIGN_ONLY`. [Hợp đồng API cọc](../api/user-wallet-deposits.md)
 
 | API | Thời điểm Borrow gọi | Tác động lên ví |
 | --- | --- | --- |

@@ -83,13 +83,13 @@ class ApiDocumentationTests {
                                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
-                                "listMyWalletTransactions")
+                                "listMyWalletTransactions", "holdBorrowDeposit")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(21);
+        assertThat(count).isEqualTo(22);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -135,6 +135,30 @@ class ApiDocumentationTests {
         var yaml = get("/v3/api-docs.yaml");
         assertThat(yaml.statusCode()).isEqualTo(200);
         assertThat(yaml.body()).contains("introspectUserAccessToken");
+    }
+
+    @Test
+    void publishesHoldRequestAndResponses() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var document = mapper.readTree(response.body());
+        var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1hold/post");
+        assertThat(operation.path("operationId").asText()).isEqualTo("holdBorrowDeposit");
+        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "kiến trúc đích");
+        var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
+        assertThat(request.path("required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("userId", "borrowReference", "operationKey", "amount");
+        assertThat(request.path("additionalProperties").asBoolean()).isFalse();
+        assertThat(request.at("/properties/amount/type").asText()).isEqualTo("string");
+        var schemas = document.at("/components/schemas");
+        assertThat(schemas.at("/WalletHoldResponse/properties/messageCode/enum/0").asText())
+                .isEqualTo("WALLET_HOLD_SUCCESS");
+        assertThat(schemas.at("/WalletHoldNotFoundResponse/allOf/1/properties/messageCode/enum/0").asText())
+                .isEqualTo("WALLET_NOT_FOUND");
+        assertThat(schemas.at("/WalletHoldConflictResponse/allOf/1/properties/messageCode/enum"))
+                .extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("INSUFFICIENT_WALLET_BALANCE", "IDEMPOTENCY_CONFLICT", "DEPOSIT_HOLD_ALREADY_EXISTS");
     }
 
     @Test

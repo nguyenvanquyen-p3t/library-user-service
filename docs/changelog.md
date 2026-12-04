@@ -8,6 +8,7 @@ Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật 
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-04 | Triển khai [POST giữ cọc](api/user-wallet-deposits.md#deposit-hold) cho Borrow Service. Dùng khóa thao tác, khóa ví và ràng buộc duy nhất của phiếu để giữ tiền một lần. | 22 operation runtime, còn 8 API Wallet `DESIGN_ONLY`. |
 | 2026-12-03 | Triển khai [GET lịch sử giao dịch ví](api/user-wallet-reads.md#wallet-transactions-get) dùng `WALLET_TRANSACTION_LIST_SUCCESS` và phân trang theo ví của user đã xác thực. | 21 operation runtime, còn 9 API Wallet `DESIGN_ONLY`. |
 | 2026-12-03 | Mở rộng [GET user nội bộ](api/internal-membership.md#internal-membership-get) với hạng hội viên hiệu lực và hạn VIP đã lưu cho Borrow, E-Reading và Admin. | 20 operation runtime, gồm cả hai phần mở rộng. Còn 10 API Wallet mới ở trạng thái `DESIGN_ONLY`. |
 | 2026-12-03 | Mở rộng [GET hồ sơ](api/user-wallet-reads.md#wallet-profile-get) với hạng hội viên hiệu lực, hạn VIP đã lưu và số dư ví. | 20 operation runtime. Các phần Wallet còn ở trạng thái `DESIGN_ONLY` gồm 10 API mới và phần mở rộng GET user nội bộ. |
