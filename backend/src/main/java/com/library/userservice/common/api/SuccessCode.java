@@ -23,7 +23,8 @@ public enum SuccessCode {
     SESSION_REVOKE_SUCCESS(200, "Đã xử lý yêu cầu đăng xuất phiên"),
     OTHER_SESSIONS_REVOKED(200, "Đã xử lý yêu cầu đăng xuất các phiên khác"),
     WALLET_TRANSACTION_LIST_SUCCESS(200, "Lấy lịch sử giao dịch ví thành công"),
-    WALLET_HOLD_SUCCESS(200, "Giữ tiền cọc thành công");
+    WALLET_HOLD_SUCCESS(200, "Giữ tiền cọc thành công"),
+    WALLET_RELEASE_SUCCESS(200, "Hoàn tiền cọc thành công");
 
     private final int status;
     private final String message;

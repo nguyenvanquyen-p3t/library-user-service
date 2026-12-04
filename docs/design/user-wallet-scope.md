@@ -19,7 +19,7 @@ Hạng hội viên phục vụ quyền lợi đọc và mượn sách. Role `REA
 
 ## Tích hợp với các service
 
-API giữ cọc đã triển khai. Hai API hoàn và khấu trừ cọc đang ở trạng thái `DESIGN_ONLY`. [Hợp đồng API cọc](../api/user-wallet-deposits.md)
+API giữ và hoàn cọc đã triển khai. API khấu trừ cọc đang ở trạng thái `DESIGN_ONLY`. [Hợp đồng API cọc](../api/user-wallet-deposits.md)
 
 | API | Thời điểm Borrow gọi | Tác động lên ví |
 | --- | --- | --- |

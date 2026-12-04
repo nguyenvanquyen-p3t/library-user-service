@@ -2,12 +2,14 @@ package com.library.userservice.wallet;
 
 import com.library.userservice.security.UserSecurityTestKeys;
 import com.library.userservice.wallet.dto.HoldDepositRequest;
+import com.library.userservice.wallet.dto.ReleaseDepositRequest;
 import com.library.userservice.wallet.persistence.WalletDepositRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfSystemProperty(named = "spring.datasource.url", matches = "jdbc:postgresql://[^/]+/UserDB_test(?:\\?.*)?")
 class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     private static final String PATH = "/api/v1/internal/wallet/hold";
+    private static final String RELEASE_PATH = "/api/v1/internal/wallet/release";
     private static final String SUCCESS = "WALLET_HOLD_SUCCESS";
     private final List<Integer> fixtureIds = new ArrayList<>();
     @Autowired WebApplicationContext context;
@@ -142,24 +145,156 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     @Test
     void replaysOriginalDeltasAfterDepositCloses() throws Exception {
         int userId = wallet(100L);
-        var request = request(userId, "60");
+        var request = new HoldDepositRequest(userId, " " + key() + " ", key(), "60");
         var original = success(submit(request), "60");
-        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
-            jdbc.update("""
-                    UPDATE "DepositHolds" SET "RemainingAmount" = 0, "ClosedAt" = statement_timestamp()
-                    WHERE "UserId" = ?
-                    """, userId);
-            jdbc.update("UPDATE \"Wallets\" SET \"AvailableBalance\" = 100, \"HeldBalance\" = 0 WHERE \"UserId\" = ?", userId);
-            jdbc.update("""
-                    INSERT INTO "WalletTransactions"
-                        ("UserId", "DepositHoldId", "Type", "AvailableDelta", "HeldDelta", "Source", "OperationKey")
-                    SELECT "UserId", "Id", 'RELEASE', 60, -60, 'BORROW', ? FROM "DepositHolds" WHERE "UserId" = ?
-                    """, key(), userId);
-        });
+        var release = new ReleaseDepositRequest(userId, request.borrowReference(), " " + key() + " ");
+        var released = releaseSuccess(submitRelease(release), 60);
+        assertThat(releaseSuccess(submitRelease(release), 60)).isEqualTo(released);
+        failure(submitRelease(new ReleaseDepositRequest(userId, request.borrowReference(), key())),
+                409, "DEPOSIT_HOLD_ALREADY_CLOSED");
+        assertThat(jdbc.queryForMap("""
+                SELECT h."OriginalAmount", h."RemainingAmount", h."ClosedAt",
+                       t."Type", t."Source", t."OperationKey", t."AvailableDelta", t."HeldDelta"
+                FROM "WalletTransactions" t JOIN "DepositHolds" h ON h."Id" = t."DepositHoldId"
+                WHERE t."Id" = ? AND t."UserId" = h."UserId"
+                """, released.get("transactionId").asLong()))
+                .containsEntry("OriginalAmount", 60L)
+                .containsEntry("RemainingAmount", 0L)
+                .hasEntrySatisfying("ClosedAt", value -> assertThat(value).isNotNull())
+                .containsEntry("Type", "RELEASE")
+                .containsEntry("Source", "BORROW")
+                .containsEntry("OperationKey", release.operationKey())
+                .containsEntry("AvailableDelta", 60L)
+                .containsEntry("HeldDelta", -60L);
         assertThat(success(submit(request), "60")).isEqualTo(original);
         assertThat(countRows("DepositHolds", userId)).isEqualTo(1);
         assertThat(countRows("WalletTransactions", userId)).isEqualTo(2);
         assertThat(balances(userId)).isEqualTo(List.of(100L, 0L));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {20, 60})
+    void releasesOnlyTheRemainingAmountAfterDeduction(long deducted) throws Exception {
+        int userId = wallet(150L);
+        var request = request(userId, "60");
+        var otherHold = request(userId, "50");
+        success(submit(request), "60");
+        success(submit(otherHold), "50");
+        long remaining = 60 - deducted;
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            jdbc.update("""
+                    UPDATE "Wallets" SET "HeldBalance" = "HeldBalance" - ? WHERE "UserId" = ?
+                    """, deducted, userId);
+            jdbc.update("""
+                    UPDATE "DepositHolds" SET "RemainingAmount" = ?,
+                        "ClosedAt" = CASE WHEN ? = 0 THEN statement_timestamp() END
+                    WHERE "UserId" = ? AND "BorrowReference" = ?
+                    """, remaining, remaining, userId, request.borrowReference());
+            jdbc.update("""
+                    INSERT INTO "WalletTransactions"
+                        ("UserId", "DepositHoldId", "Type", "AvailableDelta", "HeldDelta", "Source", "OperationKey")
+                    SELECT "UserId", "Id", 'DEDUCT', 0, ?, 'BORROW', ? FROM "DepositHolds"
+                    WHERE "UserId" = ? AND "BorrowReference" = ?
+                    """, -deducted, key(), userId, request.borrowReference());
+        });
+
+        var response = submitRelease(releaseRequest(request));
+        if (remaining == 0) {
+            failure(response, 409, "DEPOSIT_HOLD_ALREADY_CLOSED");
+        } else {
+            releaseSuccess(response, remaining);
+        }
+        assertThat(balances(userId)).containsExactly(40 + remaining, 50L);
+        assertThat(countRows("WalletTransactions", userId)).isEqualTo(remaining == 0 ? 3 : 4);
+        assertThat(jdbc.queryForMap("""
+                SELECT "RemainingAmount", "ClosedAt" FROM "DepositHolds" WHERE "BorrowReference" = ?
+                """, otherHold.borrowReference())).containsEntry("RemainingAmount", 50L).containsEntry("ClosedAt", null);
+    }
+
+    @Test
+    void releaseRejectsMissingWalletAndMissingOrForeignDeposit() throws Exception {
+        int owner = wallet(100L);
+        int otherUser = wallet(100L);
+        var hold = request(owner, "60");
+        success(submit(hold), "60");
+
+        failure(submitRelease(new ReleaseDepositRequest(wallet(null), hold.borrowReference(), key())),
+                404, "WALLET_NOT_FOUND");
+        failure(submitRelease(new ReleaseDepositRequest(Integer.MAX_VALUE, hold.borrowReference(), key())),
+                404, "WALLET_NOT_FOUND");
+        failure(submitRelease(new ReleaseDepositRequest(owner, key(), key())), 404, "DEPOSIT_HOLD_NOT_FOUND");
+        failure(submitRelease(new ReleaseDepositRequest(otherUser, hold.borrowReference(), key())),
+                404, "DEPOSIT_HOLD_NOT_FOUND");
+        assertWallet(owner, 40, 60, 1);
+        assertWallet(otherUser, 100, 0, 0);
+    }
+
+    @Test
+    void releaseRejectsReusingKeysForOtherOperationsOwnersOrReferences() throws Exception {
+        int owner = wallet(100L);
+        int otherUser = wallet(100L);
+        var hold = request(owner, "60");
+        success(submit(hold), "60");
+        failure(submitRelease(new ReleaseDepositRequest(owner, hold.borrowReference(), hold.operationKey())),
+                409, "IDEMPOTENCY_CONFLICT");
+        var release = releaseRequest(hold);
+        releaseSuccess(submitRelease(release), 60);
+        failure(submitRelease(new ReleaseDepositRequest(otherUser, hold.borrowReference(), release.operationKey())),
+                409, "IDEMPOTENCY_CONFLICT");
+        failure(submitRelease(new ReleaseDepositRequest(owner, key(), release.operationKey())),
+                409, "IDEMPOTENCY_CONFLICT");
+        failure(submit(new HoldDepositRequest(owner, hold.borrowReference(), release.operationKey(), "60")),
+                409, "IDEMPOTENCY_CONFLICT");
+        assertThat(balances(owner)).containsExactly(100L, 0L);
+        assertThat(countRows("WalletTransactions", owner)).isEqualTo(2);
+        assertWallet(otherUser, 100, 0, 0);
+    }
+
+    @Test
+    void releaseRollsBackWalletAndClosureAndAllowsRetryWhenLedgerWriteFails() throws Exception {
+        int userId = wallet(100L);
+        var hold = request(userId, "60");
+        success(submit(hold), "60");
+        var release = releaseRequest(hold);
+        var originalWallet = jdbc.queryForMap("SELECT * FROM \"Wallets\" WHERE \"UserId\" = ?", userId);
+        var originalHold = jdbc.queryForMap("SELECT * FROM \"DepositHolds\" WHERE \"UserId\" = ?", userId);
+        doThrow(new DataAccessResourceFailureException("fixture")).doCallRealMethod().when(deposits)
+                .recordRelease(eq(userId), anyLong(), eq(60L), eq(release.operationKey()));
+
+        failure(submitRelease(release), 503, "SERVICE_UNAVAILABLE");
+        assertWallet(userId, 40, 60, 1);
+        assertThat(jdbc.queryForMap("SELECT * FROM \"Wallets\" WHERE \"UserId\" = ?", userId)).isEqualTo(originalWallet);
+        assertThat(jdbc.queryForMap("SELECT * FROM \"DepositHolds\" WHERE \"UserId\" = ?", userId)).isEqualTo(originalHold);
+        releaseSuccess(submitRelease(release), 60);
+        assertThat(balances(userId)).containsExactly(100L, 0L);
+        assertThat(countRows("WalletTransactions", userId)).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void concurrentReleasesMoveTheBalanceOnce(boolean sameKey) throws Exception {
+        int userId = wallet(100L);
+        var hold = request(userId, "60");
+        success(submit(hold), "60");
+        var first = releaseRequest(hold);
+        var second = sameKey ? first : releaseRequest(hold);
+        var entered = new CountDownLatch(1);
+        var proceed = new CountDownLatch(1);
+        doAnswer(call -> {
+            entered.countDown();
+            assertThat(proceed.await(10, TimeUnit.SECONDS)).isTrue();
+            return call.callRealMethod();
+        }).when(deposits).recordRelease(eq(userId), anyLong(), eq(60L), eq(first.operationKey()));
+        var pair = overlap(() -> submitRelease(first), () -> submitRelease(second), entered, proceed,
+                sameKey ? "%pg_advisory_xact_lock%" : "SELECT \"AvailableBalance\"%FOR UPDATE%");
+        var original = releaseSuccess(pair.first(), 60);
+        if (sameKey) {
+            assertThat(releaseSuccess(pair.second(), 60)).isEqualTo(original);
+        } else {
+            failure(pair.second(), 409, "DEPOSIT_HOLD_ALREADY_CLOSED");
+        }
+        assertThat(balances(userId)).containsExactly(100L, 0L);
+        assertThat(countRows("WalletTransactions", userId)).isEqualTo(2);
     }
 
     @Test
@@ -242,13 +377,37 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     }
 
     @Test
-    void trustAppliesOnlyToHoldPathAndKeepsHttpProtocolErrors() throws Exception {
+    void trustAppliesOnlyToImplementedDepositPathsAndKeepsHttpProtocolErrors() throws Exception {
         mvc.perform(get(PATH)).andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", "POST"));
         mvc.perform(post(PATH).contentType(MediaType.TEXT_PLAIN).content("test"))
                 .andExpect(status().isUnsupportedMediaType());
-        mvc.perform(post("/api/v1/internal/wallet/release")).andExpect(status().isUnauthorized());
+        mvc.perform(get(RELEASE_PATH)).andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().string("Allow", "POST"));
+        mvc.perform(post(RELEASE_PATH).contentType(MediaType.TEXT_PLAIN).content("test"))
+                .andExpect(status().isUnsupportedMediaType()).andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(post("/api/v1/internal/wallet/deduct")).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+            {"userId":0,"borrowReference":"ref","operationKey":"key"}""",
+            """
+            {"userId":1,"borrowReference":" ","operationKey":"key"}""",
+            """
+            {"userId":1,"borrowReference":"ref","operationKey":"key\\u0000"}""",
+            """
+            {"userId":1,"borrowReference":"ref","operationKey":" "}""",
+            """
+            {"userId":1,"borrowReference":"ref"}""",
+            """
+            {"userId":1,"borrowReference":"ref","operationKey":"key","amount":"1"}"""
+    })
+    void releaseRejectsInvalidJsonPayload(String json) throws Exception {
+        var response = mvc.perform(post(RELEASE_PATH).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
+        assertThat(read(response).path("messageCode").asText()).isEqualTo("VALIDATION_ERROR");
     }
 
     private RequestPair overlap(HoldDepositRequest first, HoldDepositRequest second, String blockingQuery) throws Exception {
@@ -259,17 +418,22 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
             assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
             return call.callRealMethod();
         }).when(deposits).recordHold(eq(first.userId()), anyLong(), eq(Long.parseLong(first.amount())), eq(first.operationKey()));
+        return overlap(() -> submit(first), () -> submit(second), entered, release, blockingQuery);
+    }
+
+    private RequestPair overlap(Callable<MvcResult> first, Callable<MvcResult> second, CountDownLatch entered,
+                                CountDownLatch proceed, String blockingQuery) throws Exception {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var firstResponse = executor.submit(() -> submit(first));
+            var firstResponse = executor.submit(first);
             try {
                 assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-                var secondResponse = executor.submit(() -> submit(second));
+                var secondResponse = executor.submit(second);
                 awaitDatabaseLock(blockingQuery);
                 assertThat(secondResponse.isDone()).isFalse();
-                release.countDown();
+                proceed.countDown();
                 return new RequestPair(firstResponse.get(10, TimeUnit.SECONDS), secondResponse.get(10, TimeUnit.SECONDS));
             } finally {
-                release.countDown();
+                proceed.countDown();
             }
         }
     }
@@ -287,20 +451,36 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     }
 
     private MvcResult submit(HoldDepositRequest request) throws Exception {
-        return mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+        return submit(PATH, request);
+    }
+
+    private MvcResult submitRelease(ReleaseDepositRequest request) throws Exception {
+        return submit(RELEASE_PATH, request);
+    }
+
+    private MvcResult submit(String path, Object request) throws Exception {
+        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn();
     }
 
     private JsonNode success(MvcResult response, String amount) throws Exception {
+        return success(response, SUCCESS, "-" + amount, amount);
+    }
+
+    private JsonNode releaseSuccess(MvcResult response, long amount) throws Exception {
+        return success(response, "WALLET_RELEASE_SUCCESS", Long.toString(amount), Long.toString(-amount));
+    }
+
+    private JsonNode success(MvcResult response, String code, String availableDelta, String heldDelta) throws Exception {
         assertThat(response.getResponse().getStatus()).isEqualTo(200);
         var body = read(response);
         assertThat(body.path("success").asBoolean()).isTrue();
-        assertThat(body.path("messageCode").asText()).isEqualTo(SUCCESS);
+        assertThat(body.path("messageCode").asText()).isEqualTo(code);
         var data = body.path("data");
         assertThat(data.path("transactionId").isIntegralNumber()).isTrue();
         assertThat(data.path("transactionId").asLong()).isPositive();
-        assertThat(data.path("availableDelta").stringValue()).isEqualTo("-" + amount);
-        assertThat(data.path("heldDelta").stringValue()).isEqualTo(amount);
+        assertThat(data.path("availableDelta").stringValue()).isEqualTo(availableDelta);
+        assertThat(data.path("heldDelta").stringValue()).isEqualTo(heldDelta);
         return data;
     }
 
@@ -346,6 +526,10 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
 
     private HoldDepositRequest request(int userId, String amount) {
         return new HoldDepositRequest(userId, key(), key(), amount);
+    }
+
+    private ReleaseDepositRequest releaseRequest(HoldDepositRequest hold) {
+        return new ReleaseDepositRequest(hold.userId(), hold.borrowReference(), key());
     }
 
     private String key() { return UUID.randomUUID().toString(); }

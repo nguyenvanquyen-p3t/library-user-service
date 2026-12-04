@@ -301,44 +301,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/wallet/release:
-    post:
-      operationId: releaseBorrowDeposit
-      summary: Hoàn số tiền cọc còn giữ của phiếu mượn
-      description: Hoàn toàn bộ phần còn giữ và đóng khoản cọc. Gửi lại cùng key và nội dung trả kết quả đã commit. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/user-wallet-deposits.md#deposit-release
-      security:
-        - ServiceJwt: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WalletReleaseRequest'
-      responses:
-        '200':
-          $ref: '#/components/responses/WalletDepositSuccess'
-        '400':
-          $ref: '#/components/responses/WalletDepositBadRequest'
-        '401':
-          $ref: '#/components/responses/InternalServiceAuthError'
-        '403':
-          $ref: '#/components/responses/InternalServiceForbiddenError'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '409':
-          description: IDEMPOTENCY_CONFLICT. Phản hồi khi khoản cọc đã đóng và nhận một thao tác mới còn chờ chốt.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WalletDepositNullDataConflict'
-        '415':
-          $ref: '#/components/responses/UnsupportedMediaType'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/internal/wallet/deduct:
     post:
       operationId: deductBorrowDeposit
@@ -557,23 +519,6 @@ components:
           description: Mã thành công còn chờ chốt.
         message:
           type: string
-    WalletReleaseRequest:
-      type: object
-      required: [userId, borrowReference, operationKey]
-      additionalProperties: false
-      properties:
-        userId:
-          type: integer
-          format: int32
-          minimum: 1
-        borrowReference:
-          type: string
-          pattern: '\S'
-          description: Mã ổn định của phiếu mượn do Borrow cấp.
-        operationKey:
-          type: string
-          pattern: '\S'
-          description: Mã thao tác Borrow giữ nguyên khi gửi lại.
     WalletDepositAmount:
       type: object
       required: [userId, borrowReference, operationKey, amount]

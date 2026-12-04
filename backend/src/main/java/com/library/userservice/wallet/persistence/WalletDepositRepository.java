@@ -62,6 +62,41 @@ public class WalletDepositRepository {
                 """, Long.class, userId, depositHoldId, -amount, amount, BORROW_SOURCE, operationKey);
     }
 
+    public Optional<HeldDeposit> lockHold(int userId, String borrowReference) {
+        return jdbc.query("""
+                SELECT "Id", "RemainingAmount" FROM "DepositHolds"
+                WHERE "UserId" = ? AND "BorrowReference" = ? FOR UPDATE
+                """, (row, index) -> new HeldDeposit(row.getLong("Id"), row.getLong("RemainingAmount")),
+                userId, borrowReference).stream().findFirst();
+    }
+
+    public void moveBalanceToAvailable(int userId, long amount) {
+        jdbc.update("""
+                UPDATE "Wallets"
+                SET "AvailableBalance" = "AvailableBalance" + ?, "HeldBalance" = "HeldBalance" - ?,
+                    "UpdatedAt" = statement_timestamp()
+                WHERE "UserId" = ?
+                """, amount, amount, userId);
+    }
+
+    public void closeHold(long depositHoldId) {
+        jdbc.update("""
+                UPDATE "DepositHolds" SET "RemainingAmount" = 0, "ClosedAt" = statement_timestamp()
+                WHERE "Id" = ?
+                """, depositHoldId);
+    }
+
+    public long recordRelease(int userId, long depositHoldId, long amount, String operationKey) {
+        return jdbc.queryForObject("""
+                INSERT INTO "WalletTransactions"
+                    ("UserId", "DepositHoldId", "Type", "AvailableDelta", "HeldDelta", "Source", "OperationKey", "CreatedAt")
+                VALUES (?, ?, 'RELEASE', ?, ?, ?, ?, statement_timestamp())
+                RETURNING "Id"
+                """, Long.class, userId, depositHoldId, amount, -amount, BORROW_SOURCE, operationKey);
+    }
+
+    public record HeldDeposit(long id, long remainingAmount) {}
+
     public record DepositOperation(long id, int userId, String type, long availableDelta, long heldDelta,
                                    String borrowReference) {}
 }
