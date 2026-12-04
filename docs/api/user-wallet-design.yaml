@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Library User Service - Thiết kế Wallet
   version: 0.1.0-design
-  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví và giữ cọc đã triển khai.
+  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví và các thao tác giữ, hoàn, khấu trừ cọc đã triển khai.
 security:
   - UserAccessToken: []
 paths:
@@ -301,40 +301,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/wallet/deduct:
-    post:
-      operationId: deductBorrowDeposit
-      summary: Khấu trừ từ tiền cọc đang giữ
-      description: Khấu trừ đúng amount và đóng khoản cọc nếu phần còn giữ về 0. Giữ nguyên số dư khi amount vượt cọc. Service JWT mô tả kiến trúc đích; giai đoạn chức năng mặc định tin tưởng service gọi.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/user-wallet-deposits.md#deposit-deduct
-      security:
-        - ServiceJwt: []
-      requestBody:
-        $ref: '#/components/requestBodies/WalletDepositAmountRequest'
-      responses:
-        '200':
-          $ref: '#/components/responses/WalletDepositSuccess'
-        '400':
-          $ref: '#/components/responses/WalletDepositBadRequest'
-        '401':
-          $ref: '#/components/responses/InternalServiceAuthError'
-        '403':
-          $ref: '#/components/responses/InternalServiceForbiddenError'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '409':
-          description: IDEMPOTENCY_CONFLICT hoặc yêu cầu vượt số tiền cọc đang giữ. Trường hợp vượt cọc có data.remainingAmount. Mã lỗi vượt cọc còn chờ chốt.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WalletDeductConflict'
-        '415':
-          $ref: '#/components/responses/UnsupportedMediaType'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     UserAccessToken:
@@ -369,25 +335,6 @@ components:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/InternalError'
     ServiceUnavailable:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/ServiceUnavailable'
-    WalletDepositSuccess:
-      description: ID giao dịch và các thay đổi số dư đã commit. Mã thành công còn chờ chốt theo thao tác.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/WalletDepositResult'
-    WalletDepositBadRequest:
-      description: INVALID_REQUEST hoặc VALIDATION_ERROR.
-      content:
-        application/json:
-          schema:
-            $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
-  requestBodies:
-    WalletDepositAmountRequest:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/WalletDepositAmount'
   schemas:
     WalletBalances:
       type: object
@@ -403,11 +350,6 @@ components:
       pattern: '^(0|[1-9][0-9]*)$'
       description: Số nguyên VND không âm, trong giới hạn BIGINT.
       example: '0'
-    WalletDelta:
-      type: string
-      pattern: '^(0|-?[1-9][0-9]*)$'
-      description: Thay đổi số dư theo đồng VND, trong giới hạn BIGINT.
-      example: '-50000'
     WalletTopUpAmount:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'
@@ -519,50 +461,6 @@ components:
           description: Mã thành công còn chờ chốt.
         message:
           type: string
-    WalletDepositAmount:
-      type: object
-      required: [userId, borrowReference, operationKey, amount]
-      additionalProperties: false
-      properties:
-        userId:
-          type: integer
-          format: int32
-          minimum: 1
-        borrowReference:
-          type: string
-          pattern: '\S'
-        operationKey:
-          type: string
-          pattern: '\S'
-        amount:
-          type: string
-          pattern: '^[1-9][0-9]{0,18}$'
-          description: Số nguyên VND dương, tối đa 9223372036854775807.
-          example: '50000'
-    WalletDepositResult:
-      type: object
-      required: [success, messageCode, message, data]
-      properties:
-        success:
-          type: boolean
-          enum: [true]
-        messageCode:
-          type: string
-          minLength: 1
-        message:
-          type: string
-        data:
-          type: object
-          required: [transactionId, availableDelta, heldDelta]
-          properties:
-            transactionId:
-              type: integer
-              format: int64
-              minimum: 1
-            availableDelta:
-              $ref: '#/components/schemas/WalletDelta'
-            heldDelta:
-              $ref: '#/components/schemas/WalletDelta'
     PendingErrorResponse:
       type: object
       required: [success, messageCode, message, data]
@@ -581,44 +479,3 @@ components:
           nullable: true
           enum: [null]
           description: Luôn null.
-    WalletDepositNullDataConflict:
-      type: object
-      required: [success, messageCode, message, data]
-      properties:
-        success:
-          type: boolean
-          enum: [false]
-        messageCode:
-          type: string
-          minLength: 1
-          description: INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT hoặc mã xung đột còn chờ chốt.
-        message:
-          type: string
-        data:
-          type: object
-          nullable: true
-          enum: [null]
-          description: Luôn null.
-    WalletDeductExceededConflict:
-      type: object
-      required: [success, messageCode, message, data]
-      properties:
-        success:
-          type: boolean
-          enum: [false]
-        messageCode:
-          type: string
-          minLength: 1
-          description: Mã lỗi vượt cọc đang giữ còn chờ chốt.
-        message:
-          type: string
-        data:
-          type: object
-          required: [remainingAmount]
-          properties:
-            remainingAmount:
-              $ref: '#/components/schemas/WalletBalance'
-    WalletDeductConflict:
-      oneOf:
-        - $ref: '#/components/schemas/WalletDepositNullDataConflict'
-        - $ref: '#/components/schemas/WalletDeductExceededConflict'

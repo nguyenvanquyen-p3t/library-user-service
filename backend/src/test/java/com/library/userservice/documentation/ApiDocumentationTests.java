@@ -83,13 +83,14 @@ class ApiDocumentationTests {
                                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
-                                "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit")
+                                "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
+                                "deductBorrowDeposit")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(23);
+        assertThat(count).isEqualTo(24);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -185,6 +186,28 @@ class ApiDocumentationTests {
                 .extracting(JsonNode::asText).containsExactlyInAnyOrder("WALLET_NOT_FOUND", "DEPOSIT_HOLD_NOT_FOUND");
         assertThat(schemas.at("/WalletReleaseConflictResponse/allOf/1/properties/messageCode/enum"))
                 .extracting(JsonNode::asText).containsExactlyInAnyOrder("IDEMPOTENCY_CONFLICT", "DEPOSIT_HOLD_ALREADY_CLOSED");
+    }
+
+    @Test
+    void publishesDeductRequestAndResponses() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var document = mapper.readTree(response.body());
+        var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1deduct/post");
+        assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit");
+        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
+        assertThat(request.path("required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("userId", "borrowReference", "operationKey", "amount");
+        var responses = operation.path("responses");
+        assertThat(responses.at("/200/content/application~1json/example/data/availableDelta").textValue()).isEqualTo("0");
+        assertThat(responses.at("/200/content/application~1json/example/data/heldDelta").textValue()).isEqualTo("-20000");
+        assertThat(responses.at("/409/content/application~1json/schema/oneOf").size()).isEqualTo(2);
+        var example = responses.at("/409/content/application~1json/examples/insufficientHeldAmount/value");
+        assertThat(example.path("messageCode").asText()).isEqualTo("INSUFFICIENT_HELD_AMOUNT");
+        assertThat(example.at("/data/remainingAmount").textValue()).isEqualTo("15000");
+        var exceeded = document.at("/components/schemas/WalletDeductInsufficientAmountResponse/properties/data");
+        assertThat(exceeded.path("required")).extracting(JsonNode::asText).containsExactly("remainingAmount");
     }
 
     @Test

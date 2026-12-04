@@ -1470,6 +1470,119 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/wallet/deduct:
+    post:
+      tags: [Nội bộ]
+      operationId: deductBorrowDeposit
+      summary: Khấu trừ từ tiền cọc đang giữ
+      description: >-
+        Khấu trừ đúng amount và đóng khoản cọc khi phần còn giữ về 0. Gửi lại cùng
+        key và nội dung trả kết quả đã commit. Giai đoạn chức năng mặc định tin
+        tưởng service gọi. Service JWT mô tả kiến trúc đích.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-wallet-deposits.md#deposit-deduct
+      security:
+      - ServiceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletHoldRequest'
+            example:
+              userId: 3
+              borrowReference: borrow-2026-0001
+              operationKey: 06e5b0ac-8930-4fef-bb33-7d39965a018c
+              amount: '20000'
+      responses:
+        '200':
+          description: WALLET_DEDUCT_SUCCESS, gồm cả khi gửi lại thao tác đã commit.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletDeductResponse'
+              example:
+                success: true
+                messageCode: WALLET_DEDUCT_SUCCESS
+                message: Khấu trừ tiền cọc thành công
+                data:
+                  transactionId: 19
+                  availableDelta: '0'
+                  heldDelta: '-20000'
+        '400':
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - allOf:
+                  - $ref: '#/components/schemas/Error400'
+                  - type: object
+                    properties:
+                      messageCode:
+                        type: string
+                        enum: [INVALID_REQUEST]
+                - $ref: '#/components/schemas/ValidationErrorResponse'
+        '404':
+          description: WALLET_NOT_FOUND khi thiếu ví hoặc DEPOSIT_HOLD_NOT_FOUND khi khoản giữ thiếu hay thuộc ví khác.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletReleaseNotFoundResponse'
+              examples:
+                walletNotFound:
+                  value:
+                    success: false
+                    messageCode: WALLET_NOT_FOUND
+                    message: Không tìm thấy ví
+                    data: null
+                depositHoldNotFound:
+                  value:
+                    success: false
+                    messageCode: DEPOSIT_HOLD_NOT_FOUND
+                    message: Không tìm thấy khoản giữ cọc
+                    data: null
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '409':
+          description: IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_CLOSED hoặc INSUFFICIENT_HELD_AMOUNT.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/WalletReleaseConflictResponse'
+                - $ref: '#/components/schemas/WalletDeductInsufficientAmountResponse'
+              examples:
+                idempotencyConflict:
+                  value:
+                    success: false
+                    messageCode: IDEMPOTENCY_CONFLICT
+                    message: Mã thao tác đã được dùng cho yêu cầu khác
+                    data: null
+                depositHoldAlreadyClosed:
+                  value:
+                    success: false
+                    messageCode: DEPOSIT_HOLD_ALREADY_CLOSED
+                    message: Khoản giữ cọc đã đóng
+                    data: null
+                insufficientHeldAmount:
+                  value:
+                    success: false
+                    messageCode: INSUFFICIENT_HELD_AMOUNT
+                    message: Số tiền cọc còn giữ không đủ để khấu trừ
+                    data:
+                      remainingAmount: '15000'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/users/me/wallet/transactions:
     get:
       tags:
@@ -2175,6 +2288,51 @@ components:
           messageCode:
             type: string
             enum: [IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_CLOSED]
+    WalletDeductResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          enum: [WALLET_DEDUCT_SUCCESS]
+        message:
+          type: string
+        data:
+          type: object
+          required: [transactionId, availableDelta, heldDelta]
+          properties:
+            transactionId:
+              type: integer
+              format: int64
+              minimum: 1
+            availableDelta:
+              type: string
+              enum: ['0']
+            heldDelta:
+              type: string
+              pattern: '^-[1-9][0-9]*$'
+              description: Số VND đã khấu trừ, biểu diễn bằng số nguyên âm trong phạm vi BIGINT.
+    WalletDeductInsufficientAmountResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        messageCode:
+          type: string
+          enum: [INSUFFICIENT_HELD_AMOUNT]
+        message:
+          type: string
+        data:
+          type: object
+          required: [remainingAmount]
+          properties:
+            remainingAmount:
+              $ref: '#/components/schemas/WalletBalance'
     WalletTransactionItem:
       type: object
       required: [id, type, availableDelta, heldDelta, createdAt]

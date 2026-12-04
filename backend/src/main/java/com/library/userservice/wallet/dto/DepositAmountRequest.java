@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-public record HoldDepositRequest(
+public record DepositAmountRequest(
         @NotNull(message = "REQUIRED") @Min(value = 1, message = "OUT_OF_RANGE") Integer userId,
         @NotNull(message = "REQUIRED") @NotBlank(message = "NOT_BLANK")
         @Pattern(regexp = "[^\\x00]*", message = "INVALID_FORMAT") String borrowReference,

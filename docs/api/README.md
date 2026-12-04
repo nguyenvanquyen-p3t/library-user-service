@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **30 API**. Hiện có **23 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc và hoàn cọc. Phần Wallet còn **7 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **30 API**. Hiện có **24 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc và khấu trừ cọc. Phần Wallet còn **6 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -44,12 +44,12 @@ Phạm vi gồm hai phần mở rộng V1 đã triển khai và 10 API mới. [O
 | [GET /api/v1/users/me/wallet/transactions](user-wallet-reads.md#wallet-transactions-get) | Xem lịch sử ví |
 | [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) | Giữ cọc cho Borrow |
 | [POST /api/v1/internal/wallet/release](user-wallet-deposits.md#deposit-release) | Hoàn cọc cho Borrow |
+| [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |
 
-### 7 API mới `DESIGN_ONLY`
+### 6 API mới `DESIGN_ONLY`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
-| [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |
 | [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
 | [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
 | [POST /api/v1/users/me/membership/purchases](user-membership-purchases.md#membership-purchase-create) | Tạo đơn mua/gia hạn VIP |

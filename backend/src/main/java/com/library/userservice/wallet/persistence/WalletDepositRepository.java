@@ -95,6 +95,29 @@ public class WalletDepositRepository {
                 """, Long.class, userId, depositHoldId, amount, -amount, BORROW_SOURCE, operationKey);
     }
 
+    public void deductHeldBalance(int userId, long amount) {
+        jdbc.update("""
+                UPDATE "Wallets"
+                SET "HeldBalance" = "HeldBalance" - ?, "UpdatedAt" = statement_timestamp()
+                WHERE "UserId" = ?
+                """, amount, userId);
+    }
+
+    public void updateRemainingAmount(long depositHoldId, long remainingAmount) {
+        jdbc.update("""
+                UPDATE "DepositHolds" SET "RemainingAmount" = ? WHERE "Id" = ?
+                """, remainingAmount, depositHoldId);
+    }
+
+    public long recordDeduction(int userId, long depositHoldId, long amount, String operationKey) {
+        return jdbc.queryForObject("""
+                INSERT INTO "WalletTransactions"
+                    ("UserId", "DepositHoldId", "Type", "AvailableDelta", "HeldDelta", "Source", "OperationKey", "CreatedAt")
+                VALUES (?, ?, 'DEDUCT', 0, ?, ?, ?, statement_timestamp())
+                RETURNING "Id"
+                """, Long.class, userId, depositHoldId, -amount, BORROW_SOURCE, operationKey);
+    }
+
     public record HeldDeposit(long id, long remainingAmount) {}
 
     public record DepositOperation(long id, int userId, String type, long availableDelta, long heldDelta,
