@@ -2,6 +2,8 @@
 
 Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngày 2026-10-19 và xác nhận bổ sung theo ngày ghi tại từng mục. Biên tập, liên kết lại ngày 2026-10-24; bổ sung Q13, schema JSON và HTTP/lỗi của Q09 ngày 2026-10-25, hợp đồng ba API phiên ngày 2026-10-26; chốt Q03/Q06/Q10, lỗi tích hợp Q09 và user access token Q14 ngày 2026-10-31. Ban đầu hoãn cấu hình JWT để nghiên cứu, sau đó chốt riêng Q14; Service JWT Q03/Q11a vẫn mở. Đây là nơi duy trì đầy đủ chính sách đã chốt, chưa phải hành vi đang chạy. Tra cứu HTTP tại [bản đồ API](../api/README.md), hiện trạng tại [mục lục docs](../README.md#trạng-thái-và-nguồn-sự-thật).
 
+Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
+
 ## Phạm vi
 
 <a id="user-wallet-expansion"></a>
@@ -61,6 +63,10 @@ User Service chỉ cộng tiền sau khi xác minh kết quả thành công từ
 User Service xác minh thanh toán và đối chiếu mục đích, mã đơn, số tiền và đơn vị VND. Sau khi khóa đơn và user trong một transaction, nếu VIP còn hiệu lực thì cộng thời hạn gói vào `VipExpiredAt` hiện tại. Với tài khoản `FREE` hoặc VIP đã hết hạn, tính từ thời điểm áp dụng giao dịch. Cùng transaction, đặt `MembershipTier = VIP`, lưu hạn mới và chuyển đơn sang `SUCCEEDED`. Mỗi đơn chỉ áp dụng một lần dù nhận lại xác nhận thanh toán. Luồng mua/gia hạn tách khỏi số dư ví cọc. [Hợp đồng VIP](../api/user-membership-purchases.md) · [Mô hình dữ liệu](../design/data-model.md#membership-purchase-storage) · [Chi tiết còn mở](open-decisions.md#membership-purchase-pending)
 
 **Triển khai migration V9 ngày 2026-11-30.** `MembershipPurchases` dùng UUID cho `purchaseId`, `TEXT` cho `PackageId` và `INTEGER` dương theo số ngày cố định cho `DurationDays`. Đơn `SUCCEEDED` có mã giao dịch và thời điểm áp dụng. Cặp `PaymentSource` và `PaymentTransactionId` là duy nhất trong bảng. [Schema V9](../design/data-model.md#membership-purchase-storage)
+
+<a id="internal-admin-wallet-read"></a>
+
+**GET ví Admin chốt ngày 2026-12-05.** `GET /api/v1/internal/users/{id}/wallet` mặc định tin tưởng service gọi trong giai đoạn chức năng, không yêu cầu User Bearer hoặc `X-Admin-Access-Token`. Chưa xác thực danh tính/quyền service; Service JWT tiếp tục hoãn. Thành công trả 200 `WALLET_GET_SUCCESS`, message `Lấy số dư ví thành công`, data chỉ gồm hai số dư VND dạng chuỗi bắt buộc không null. User thiếu trả 404 `USER_NOT_FOUND`; user có nhưng chưa có ví trả 404 `WALLET_NOT_FOUND`; cả hai có data null. Đọc được ví user BANNED theo quy tắc GET nội bộ. Implementation dùng READ_COMMITTED/readOnly, một truy vấn đọc số dư, không khóa hoặc ghi dữ liệu. [Hợp đồng](../api/internal-membership.md#internal-admin-wallet-get)
 
 <a id="internal-membership-decision"></a>
 

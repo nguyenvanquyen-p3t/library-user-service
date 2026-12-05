@@ -39,9 +39,9 @@ Ví dụ HTTP hiện hành đã được tổng hợp tại [16 API gốc](../ap
 
 **Introspection ngày 2026-11-15:** tái sử dụng transaction readOnly hiện hữu của UserSessionAuthenticator, READ_COMMITTED mặc định, không khóa user. Service điều phối không mở transaction bao ngoài; chỉ chuyển ACCESS_TOKEN_INVALID/SESSION_INACTIVE thành active false sau khi proxy xác thực kết thúc. Không ghi LastSeenAt hoặc cache kết quả; lỗi hạ tầng vẫn trả lỗi. Không thêm cam kết snapshot hoặc hủy request đã vượt kiểm tra trước commit thu hồi. [Implementation](../api/sessions.md#introspect).
 
-**Đã triển khai ngày 2026-11-10:** UC02 giữ khóa user `PESSIMISTIC_WRITE`, tạo session/refresh token, ký JWT và commit trước khi trả token. Ngày 2026-11-11 bổ sung UC03/UC04 ở isolation READ_COMMITTED: projection owner → khóa user → đọc lại token/phiên → kiểm tra thời gian và thay đổi dữ liệu. Các writer password/status/revoke sau này phải khóa cùng user để tuần tự hóa. Xem [implementation và kiểm thử](../features/user-security.md).
+**Đã triển khai ngày 2026-11-10:** UC02 giữ khóa user `PESSIMISTIC_WRITE`, tạo session/refresh token, ký JWT và commit trước khi trả token. Ngày 2026-11-11 bổ sung UC03/UC04 ở isolation READ_COMMITTED: projection owner → khóa user → đọc lại token/phiên → kiểm tra thời gian và thay đổi dữ liệu. Các writer password/status/revoke hiện có dùng cùng khóa user để tuần tự hóa. Xem [implementation và kiểm thử](../features/user-security.md).
 
-Theo xác nhận ngày 2026-10-22, chi tiết kỹ thuật được lưu ở docs, không bắt buộc lặp trong chuỗi Actor–hệ thống ở Word. Bảng dưới tổng hợp thay đổi phải nhất quán; ngày 2026-10-31 chốt khóa cùng bản ghi user cho lệnh trạng thái cùng user, chưa chọn toàn bộ thứ tự khóa hoặc isolation level.
+Theo xác nhận ngày 2026-10-22, chi tiết kỹ thuật được lưu ở docs, không bắt buộc lặp trong chuỗi Actor–hệ thống ở Word. Bảng dưới tổng hợp thay đổi phải nhất quán. Các lựa chọn isolation và thứ tự khóa hiện hành được ghi theo từng thao tác; PATCH trạng thái dùng READ_COMMITTED, khóa actor/đích theo ID tăng dần như mô tả phía trên.
 
 | Use case/thao tác | Các thay đổi phải cùng transaction |
 | --- | --- |
@@ -74,7 +74,7 @@ Chỉ báo thành công và trả token đăng nhập sau commit. Lỗi transact
 
 Login, refresh, đổi/reset/thiết lập mật khẩu, cập nhật trạng thái và thu hồi phiên phải được tuần tự hóa với thao tác thu hồi liên quan. Không để writer dùng kết quả kiểm tra user/phiên trước thu hồi để cấp token hoặc tạo dữ liệu trái với trạng thái sau transaction. Thu hồi và login mới có thứ tự trước/sau; UC12 không cấm login mới sau thao tác.
 
-Rotation chỉ thành công một lần cho một token; constraint không thay thế kiểm soát cạnh tranh. Tạo user/identity phải tuân thủ UNIQUE và rollback, không bỏ constraint để xử lý xung đột. Việc dùng OTP một lần, đếm lần nhập sai, vô hiệu mã cũ và giới hạn gửi cũng phải giữ đúng [Q05](../decisions/confirmed-decisions.md#otp-password-policy) khi có request đồng thời. UC03–UC04 đã chọn khóa user trước khi đọc lại token/phiên và isolation READ_COMMITTED; không nạp entity token trước khóa. Những writer khác phải giữ cùng quy ước; các chi tiết OTP chưa được lựa chọn bởi đợt này.
+Rotation chỉ thành công một lần cho một token; constraint không thay thế kiểm soát cạnh tranh. Tạo user/identity phải tuân thủ UNIQUE và rollback, không bỏ constraint để xử lý xung đột. Việc dùng OTP một lần, đếm lần nhập sai, vô hiệu mã cũ và giới hạn gửi cũng phải giữ đúng [Q05](../decisions/confirmed-decisions.md#otp-password-policy) khi có request đồng thời. UC03–UC04 đã chọn khóa user trước khi đọc lại token/phiên và isolation READ_COMMITTED; không nạp entity token trước khóa. Các writer tài khoản giữ cùng quy ước. OTP đã dùng khóa advisory theo email/purpose trong UC01/UC05/UC09; reset và thiết lập mật khẩu lấy tiếp khóa user trước khi ghi thay đổi như bảng transaction phía trên.
 
 ## Quản trị
 

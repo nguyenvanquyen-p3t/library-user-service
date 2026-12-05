@@ -8,14 +8,14 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-**Trạng thái ngày 2026-11-10:** login UC02 và nền tảng bảo mật đã triển khai; các operation còn lại tiếp tục là thiết kế. Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
+Toàn bộ 20 API V1 và 5 API Wallet đã triển khai; trong 25 operation runtime, 23 dùng envelope và introspection dùng JSON riêng. Năm API Wallet còn lại ở trạng thái `DESIGN_ONLY`. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
 
 Các API dùng envelope luôn trả đủ bốn trường:
 
 | Trường | Kiểu và ý nghĩa |
 | --- | --- |
 | `success` | boolean, không null; kết quả thao tác |
-| `messageCode` | string, không null; mã để client xử lý; áp dụng danh mục lỗi/mã thành công đã chốt cho 19 API dùng envelope |
+| `messageCode` | string, không null; mã để client xử lý; áp dụng danh mục lỗi/mã thành công đã chốt cho từng operation dùng envelope |
 | `message` | string, không null; nội dung hiển thị |
 | `data` | Schema cụ thể của từng operation; thao tác không trả dữ liệu dùng null |
 
@@ -105,7 +105,7 @@ PATCH trả 200 khi thành công, kể cả gửi lại giá trị đang có. Bo
 
 ### UserProfile
 
-Dùng chung cho đăng ký Local, xem/cập nhật hồ sơ và `data.user` khi hoàn tất đăng ký Google.
+Dùng chung cho đăng ký Local, PATCH hồ sơ và `data.user` khi hoàn tất đăng ký Google. GET hồ sơ dùng `UserProfileWithWallet` với các trường bổ sung bên dưới.
 
 | Trường | Kiểu | Nhận null |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ Dùng chung cho đăng ký Local, xem/cập nhật hồ sơ và `data.user` khi 
 
 Áp dụng kiểu dữ liệu/validation đã chốt khi tương ứng. `phoneNumber` luôn xuất hiện, chưa có hoặc đã xóa thì trả null. `roles` và `linkedProviders` không có phần tử thì trả `[]`; hỗ trợ nhiều role, không thêm API quản lý role. Không tự thêm timestamp hoặc trường hồ sơ mới.
 
-[Schema `UserProfileWithWallet` dành cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) đã triển khai. [Schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) ở trạng thái `DESIGN_ONLY`.
+[Schema `UserProfileWithWallet` dành cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) và [schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) đã triển khai. [GET ví Admin](internal-membership.md#internal-admin-wallet-get) trả riêng hai số dư VND dạng chuỗi. [Hợp đồng cọc](user-wallet-deposits.md) duy trì request/response của ba API giữ, hoàn và khấu trừ cọc đã triển khai.
 
 ### TokenPair
 
@@ -143,7 +143,7 @@ Dùng chung khi đăng nhập, refresh và `data.token` khi hoàn tất đăng k
 | `UserStatusResult` | `id`: integer dương/int32; `status`: ACTIVE hoặc BANNED | Không trường nào | Cập nhật trạng thái nội bộ |
 | `GoogleRegistrationResult` | `user`: UserProfile; `token`: TokenPair | Không trường nào | Hoàn tất đăng ký Google; giữ `data.user` và `data.token` |
 
-Xin mã quên mật khẩu giữ response chung khi email không tồn tại; `OtpRequestResult` không khẳng định mã đã được cấp hoặc email đã gửi cho một tài khoản tồn tại. Bốn thao tác không trả dữ liệu của 16 API gốc (logout, reset mật khẩu, đổi mật khẩu, thiết lập mật khẩu lần đầu) dùng `data: null`.
+Xin mã quên mật khẩu giữ response chung khi email không tồn tại; `OtpRequestResult` không khẳng định mã đã được cấp hoặc email đã gửi cho một tài khoản tồn tại. Bốn thao tác không trả dữ liệu của 15 API gốc (logout, reset mật khẩu, đổi mật khẩu, thiết lập mật khẩu lần đầu) dùng `data: null`.
 
 <a id="google-responses"></a>
 

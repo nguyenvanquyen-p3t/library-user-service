@@ -2,15 +2,17 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-04)
+## Hiện trạng tổng quan (2026-12-05)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
 | **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**. | [Bản đồ API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
 | **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, các API giữ, hoàn, khấu trừ cọc và hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **6 API `DESIGN_ONLY`**. Tổng hiện trạng là **24/30 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
-| **Lịch sử triển khai & kiểm thử** | Lưu tập trung theo mốc ngày (2026-10-19 → 2026-12-04) | [Changelog](changelog.md) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, GET ví Admin, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **5 API `DESIGN_ONLY`**. Tổng hiện trạng là **25/30 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
+
+Ngày 2026-12-05 đã triển khai GET ví Admin theo hợp đồng được xác nhận và chạy toàn bộ 288 test trên database kiểm thử PostgreSQL tạm, không lỗi hoặc bỏ qua. [Kết quả kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất) · [Changelog](changelog.md)
 
 ## Cấu trúc thư mục `docs/`
 
@@ -31,15 +33,15 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | Bắt đầu dự án hoặc phiên làm việc mới | [README dự án](../README.md), [Bàn giao](guides/handoff.md) | [AGENTS.md](../AGENTS.md) cho coding agent |
 | Hiểu nghiệp vụ và thiết kế hệ thống | [12 use case](design/use-cases.md), [Kiến trúc](design/architecture.md) | [Transaction & yêu cầu](design/requirements.md), [Quyết định đã xác nhận](decisions/confirmed-decisions.md) |
 | Tra cứu phạm vi mở rộng Wallet | [Phạm vi Wallet](design/user-wallet-scope.md) | [Migration V7](design/data-model.md#user-wallet-schema), [Migration V8](design/data-model.md#wallet-topup-storage), [Migration V9](design/data-model.md#membership-purchase-storage), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
-| Triển khai hoặc tích hợp API | [Bản đồ API](api/README.md) | [Schema JSON](api/json-schema.md), [HTTP/lỗi](api/http-errors.md), [16 API hiện hành](api/current-contract.md), [4 API phiên/introspection](api/sessions.md), [Tích hợp nội bộ](api/internal-integration.md) |
-| Tra cứu schema và nguồn lịch sử | [Mô hình dữ liệu](design/data-model.md) | [16 API nguồn Excel](api/source-catalog.md), [Nền tảng backend](design/foundation.md) |
+| Triển khai hoặc tích hợp API | [Bản đồ API](api/README.md) | [Schema JSON](api/json-schema.md), [HTTP/lỗi](api/http-errors.md), [15 API hiện hành](api/current-contract.md), [4 API phiên/introspection](api/sessions.md), [Tích hợp nội bộ](api/internal-integration.md) |
+| Tra cứu schema và nguồn lịch sử | [Mô hình dữ liệu](design/data-model.md) | [15 API nguồn Excel](api/source-catalog.md), [Nền tảng backend](design/foundation.md) |
 | Chạy và phát triển cục bộ | [Môi trường cục bộ](guides/local-development.md) | [Phát triển & kiểm thử](guides/development.md) |
 | Tra cứu implementation từng chức năng | [Bảo mật & UC02–UC04](features/user-security.md), [Đăng ký Local UC01](features/user-registration.md), [Google UC08](features/user-google-auth.md) | [Quên mật khẩu UC05](features/user-password-reset.md), [Hồ sơ UC06](features/user-profile.md), [Đổi mật khẩu UC07](features/user-password.md), [Đặt mật khẩu lần đầu UC09](features/user-password-setup.md), [Quản lý phiên UC10–UC12](features/user-sessions.md) |
 | Làm rõ yêu cầu và bảo trì docs | [Quyết định còn mở](decisions/open-decisions.md) | [Quy ước tài liệu](guides/documentation.md), [Changelog](changelog.md) |
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví và các API giữ, hoàn, khấu trừ cọc, cùng nền tảng backend và migration V1–V9 trong repo.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin và các API giữ, hoàn, khấu trừ cọc, cùng nền tảng backend và migration V1–V9 trong repo.
 - **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.

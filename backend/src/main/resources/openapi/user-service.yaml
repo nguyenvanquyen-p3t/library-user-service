@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 22 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, lịch sử giao dịch ví và giữ cọc. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 21 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 25 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, lịch sử ví, ba API cọc và GET ví Admin. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 24 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -912,6 +912,121 @@ paths:
           $ref: '#/components/responses/GetInternalUserError403'
         '404':
           $ref: '#/components/responses/GetInternalUserError404'
+        '405':
+          description: METHOD_NOT_ALLOWED. Xem docs/api/http-errors.md.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Allow:
+              schema:
+                type: string
+              description: Các method MVC hỗ trợ cho path, gồm GET và HEAD.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error405'
+              examples:
+                METHOD_NOT_ALLOWED:
+                  value:
+                    success: false
+                    messageCode: METHOD_NOT_ALLOWED
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '500':
+          description: INTERNAL_ERROR. Xem docs/api/http-errors.md.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    success: false
+                    messageCode: INTERNAL_ERROR
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '503':
+          description: SERVICE_UNAVAILABLE. Xem docs/api/http-errors.md.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+              examples:
+                SERVICE_UNAVAILABLE:
+                  value:
+                    success: false
+                    messageCode: SERVICE_UNAVAILABLE
+                    message: Nội dung lỗi minh họa
+                    data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+        description: User ID, integer dương/int32.
+  /api/v1/internal/users/{id}/wallet:
+    get:
+      tags:
+      - Nội bộ
+      operationId: getAdminUserWallet
+      summary: Xem số dư ví của người dùng cho Admin
+      description: |-
+        IMPLEMENTED ngày 2026-12-05. Giai đoạn chức năng mặc định tin tưởng service gọi,
+        bỏ qua Authorization và X-Admin-Access-Token; chưa xác thực danh tính/quyền service.
+        READ_COMMITTED/readOnly, đọc hai số dư trong một truy vấn, không khóa hoặc ghi dữ liệu.
+        Trả cả ví của user BANNED. User không tồn tại trả 404 USER_NOT_FOUND;
+        user tồn tại nhưng chưa có ví trả 404 WALLET_NOT_FOUND. Số dư trả bằng chuỗi VND.
+        Mọi response runtime có Cache-Control no-store.
+        Service JWT (scheme ServiceJwt) và lỗi 401/403 là hợp đồng đích; cấu hình và quyền service còn chờ chốt.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/internal-membership.md#internal-admin-wallet-get
+      security:
+      - ServiceJwt: []
+      responses:
+        '200':
+          description: WALLET_GET_SUCCESS. Hai số dư VND không âm của user được yêu cầu.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAdminUserWalletResponse'
+              example:
+                success: true
+                messageCode: WALLET_GET_SUCCESS
+                message: Lấy số dư ví thành công
+                data:
+                  availableBalance: '65000'
+                  heldBalance: '50000'
+        '400':
+          $ref: '#/components/responses/GetInternalUserError400'
+        '401':
+          $ref: '#/components/responses/GetInternalUserError401'
+        '403':
+          $ref: '#/components/responses/GetInternalUserError403'
+        '404':
+          $ref: '#/components/responses/GetAdminUserWalletError404'
         '405':
           description: METHOD_NOT_ALLOWED. Xem docs/api/http-errors.md.
           headers:
@@ -3707,6 +3822,36 @@ components:
           enum:
           - null
           description: Luôn null.
+    InternalUserWalletBalances:
+      type: object
+      required: [availableBalance, heldBalance]
+      properties:
+        availableBalance:
+          $ref: '#/components/schemas/WalletBalance'
+        heldBalance:
+          $ref: '#/components/schemas/WalletBalance'
+    GetAdminUserWalletResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        messageCode:
+          type: string
+          enum: [WALLET_GET_SUCCESS]
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/InternalUserWalletBalances'
+    GetAdminUserWalletNotFoundResponse:
+      allOf:
+      - $ref: '#/components/schemas/WalletDepositError'
+      - type: object
+        properties:
+          messageCode:
+            type: string
+            enum: [USER_NOT_FOUND, WALLET_NOT_FOUND]
     GetInternalUserResponse:
       type: object
       required:
@@ -4406,6 +4551,30 @@ components:
                 success: false
                 messageCode: ACCESS_DENIED
                 message: Nội dung lỗi minh họa
+                data: null
+    GetAdminUserWalletError404:
+      description: USER_NOT_FOUND nếu user thiếu; WALLET_NOT_FOUND nếu user chưa có ví. Data luôn null.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            enum: [no-store]
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GetAdminUserWalletNotFoundResponse'
+          examples:
+            USER_NOT_FOUND:
+              value:
+                success: false
+                messageCode: USER_NOT_FOUND
+                message: Không tìm thấy người dùng
+                data: null
+            WALLET_NOT_FOUND:
+              value:
+                success: false
+                messageCode: WALLET_NOT_FOUND
+                message: Không tìm thấy ví
                 data: null
     GetInternalUserError404:
       description: USER_NOT_FOUND. Xem docs/api/http-errors.md.

@@ -6,15 +6,15 @@
 
 1. [Quyết định đã xác nhận](../decisions/confirmed-decisions.md): yêu cầu đã chốt, không hỏi lại hoặc thay bằng đề xuất cũ.
 2. [Yêu cầu và transaction](../design/requirements.md), [12 use case](../design/use-cases.md): hành vi, Actor, ngoại lệ và kết quả.
-3. [Bản đồ API](../api/README.md), rồi operation tương ứng trong [16 API hiện hành](../api/current-contract.md), [API phiên/introspection](../api/sessions.md) hoặc [thiết kế Wallet](../api/README.md#user-wallet-design).
+3. [Bản đồ API](../api/README.md), rồi operation tương ứng trong [15 API hiện hành](../api/current-contract.md), [API phiên/introspection](../api/sessions.md) hoặc [thiết kế Wallet](../api/README.md#user-wallet-design).
 4. [Schema V1–V9](../design/data-model.md), [Kiến trúc](../design/architecture.md), [Phạm vi Wallet](../design/user-wallet-scope.md).
 5. [Quyết định còn mở](../decisions/open-decisions.md): xác định câu hỏi ảnh hưởng trực tiếp đến phần sắp làm; không tự chốt.
 6. [Chạy cục bộ](local-development.md), [Quy trình phát triển](development.md), [AGENTS.md](../../AGENTS.md).
 
-## Hiện trạng cần biết (2026-12-04)
+## Hiện trạng cần biết (2026-12-05)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** gồm nền tảng backend, bảo mật người dùng (`Argon2id`, JWT RS256/PEM theo Q14), toàn bộ `UC01`–`UC12`, tra cứu user nội bộ, cập nhật trạng thái nội bộ (`X-Admin-Access-Token`) và introspection RFC 7662. Xem chi tiết từng nhóm trong `docs/features/` và `docs/api/`.
-- **Mở rộng Wallet.** Flyway V7–V9 đã áp dụng vào DB dự án ngày 2026-11-30 (**12 bảng nghiệp vụ**). GET hồ sơ và GET user nội bộ đã trả hạng hội viên, hạn VIP. GET hồ sơ còn trả số dư ví. GET lịch sử ví và các API giữ, hoàn, khấu trừ cọc đã triển khai, còn 6 API ở trạng thái `DESIGN_ONLY`. [Schema V7–V9](../design/data-model.md#user-wallet-schema) · [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+- **Mở rộng Wallet.** Flyway V7–V9 đã áp dụng vào DB dự án ngày 2026-11-30 (**12 bảng nghiệp vụ**). GET hồ sơ và GET user nội bộ đã trả hạng hội viên, hạn VIP. GET hồ sơ còn trả số dư ví. GET lịch sử ví, GET ví Admin và các API giữ, hoàn, khấu trừ cọc đã triển khai, còn 5 API ở trạng thái `DESIGN_ONLY`. [Schema V7–V9](../design/data-model.md#user-wallet-schema) · [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 - **Hoãn xác thực service (quyết định 2026-11-10):** các service mặc định tin tưởng nhau trong giai đoạn code chức năng; chưa yêu cầu Service JWT ở 3 API nội bộ/introspection. Service JWT (`Q03`/`Q11a`) bổ sung sau khi hoàn tất chức năng. User JWT, phiên, ownership và actor `ADMIN` vẫn bắt buộc.
 - **Lưu ý môi trường & migration:**
   - Lệnh backend chạy từ `backend/` vì `.env` được tìm theo thư mục làm việc; cổng mặc định là `5001`.

@@ -66,6 +66,30 @@ class ApiDocumentationTests {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Test void documentsAdminWalletReadAndBothNotFoundErrors() throws Exception {
+        var document = mapper.readTree(get("/v3/api-docs").body());
+        var operation = document.at("/paths/~1api~1v1~1internal~1users~1{id}~1wallet/get");
+        assertThat(operation.path("operationId").asText()).isEqualTo("getAdminUserWallet");
+        assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
+        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("security").get(0).has("AdminAccessToken")).isFalse();
+        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "Service JWT");
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(operation.at("/responses/200/content/application~1json/schema/$ref").asText())
+                .isEqualTo("#/components/schemas/GetAdminUserWalletResponse");
+        var schemas = document.path("components").path("schemas");
+        assertThat(schemas.at("/GetAdminUserWalletResponse/properties/messageCode/enum/0").asText()).isEqualTo("WALLET_GET_SUCCESS");
+        assertThat(schemas.at("/InternalUserWalletBalances/required").toString()).isEqualTo("[\"availableBalance\",\"heldBalance\"]");
+        assertThat(schemas.at("/InternalUserWalletBalances/properties").size()).isEqualTo(2);
+        assertThat(schemas.at("/WalletBalance/type").asText()).isEqualTo("string");
+        assertThat(schemas.at("/GetAdminUserWalletNotFoundResponse/allOf/1/properties/messageCode/enum").toString())
+                .isEqualTo("[\"USER_NOT_FOUND\",\"WALLET_NOT_FOUND\"]");
+        for (var response : operation.path("responses")) {
+            var resolved = response.has("$ref") ? document.at(response.path("$ref").asText().substring(1)) : response;
+            assertThat(resolved.at("/headers/Cache-Control/schema/enum/0").asText()).isEqualTo("no-store");
+        }
+    }
+
     @Test
     void publishesAllImplementedOperationsAndTheirSecurity() throws Exception {
         var result = get("/v3/api-docs");
@@ -84,13 +108,13 @@ class ApiDocumentationTests {
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
                                 "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
-                                "deductBorrowDeposit")
+                                "deductBorrowDeposit", "getAdminUserWallet")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(24);
+        assertThat(count).isEqualTo(25);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -194,7 +218,7 @@ class ApiDocumentationTests {
         assertThat(response.statusCode()).isEqualTo(200);
         var document = mapper.readTree(response.body());
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1deduct/post");
-        assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit");
+        assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit", "getAdminUserWallet");
         assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)

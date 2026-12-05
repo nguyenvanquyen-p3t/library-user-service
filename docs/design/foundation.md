@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, DTO cho hợp đồng 20 API, envelope, validation và xử lý exception dùng chung của toàn bộ **20/20 API V1** đã triển khai. Xem tổng quan hiện trạng tại [docs/README.md](../README.md) và lịch sử từng đợt tại [changelog.md](../changelog.md). Gateway và phần API Wallet (V7) thuộc giai đoạn tiếp theo.
+Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Năm API Wallet còn lại, Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Package và trách nhiệm
 
@@ -16,15 +16,21 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `common.api` | `ApiResponse<T>`, `SuccessCode`, `ErrorCode`, `FieldViolation`, `ValidationErrorData` |
 | `common.validation` | Chuẩn hóa, constraint dữ liệu đầu vào, xác nhận mật khẩu và PATCH |
 | `common.exception` | `ApplicationException`, `ApiExceptionHandler`, `IntrospectionErrorFormatter` |
-| `user.persistence` | `User`, `Role`, `UserRole`, khóa ghép `UserRoleId`, repository và `UserStatus` |
+| `user.persistence` | `User` gồm hai cột hội viên, `Role`, `UserRole`, khóa ghép `UserRoleId`, repository, `UserStatus` và `ProfileWalletRepository` đọc hồ sơ/ví |
 | `auth.persistence` | `UserIdentity`, `VerificationCode`, `RefreshToken`, repository và `VerificationPurpose` |
 | `session.persistence` | `UserSession`, repository và `ClientType` |
-| `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06 và đổi mật khẩu UC07; user Bearer, writer khóa user và kiểm tra lại phiên |
+| `auth.service`, `auth.web` | UC01–UC05 và UC08; OTP/SMTP, Local/Google, cấp phiên/token, rotation và logout |
+| `security` | Argon2id, user JWT RS256, Bearer, xác thực user/phiên và actor Admin |
+| `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và thiết lập mật khẩu UC09; tính hạng hội viên hiệu lực |
+| `internal.service`, `internal.web` | GET user nội bộ, GET ví Admin, PATCH trạng thái, introspection và audit trạng thái sau commit |
+| `wallet.persistence`, `wallet.service`, `wallet.web`, `wallet.dto` | Repository JDBC, service/controller và DTO cho lịch sử ví, giữ, hoàn và khấu trừ cọc |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |
 
 Không tạo tầng service/controller rỗng. Đã thêm `auth.service`/`auth.web` cho login/refresh/logout và package `security`; repository có truy vấn khóa user, projection owner token, đọc role, thu hồi token còn hiệu lực theo phiên và insert phiên phục vụ UC02. Rotation và logout đã triển khai ngày 2026-11-11; API quản lý phiên UC10–UC12 đã triển khai; cleanup chưa triển khai. Các writer tiếp theo phải tuân thủ [transaction và cạnh tranh](requirements.md#ranh-giới-transaction), khóa user như login trước khi thao tác phiên/token.
 
 ## Ánh xạ dữ liệu
+
+Wallet dùng repository JDBC trong transaction do Spring quản lý, chưa có entity cho năm bảng Wallet/thanh toán. `WalletTransactionService` kiểm tra ví, đếm và đọc trang trong snapshot `REPEATABLE_READ` chỉ đọc. `WalletDepositService` dùng `READ_COMMITTED`, khóa advisory theo nguồn `BORROW` và `operationKey`, tra lịch sử rồi khóa ví/khoản giữ để cập nhật số dư và giao dịch trong cùng transaction. [Đọc ví](../api/user-wallet-reads.md) · [Cọc nội bộ](../api/user-wallet-deposits.md)
 
 `session.service.UserSessionService` và `session.web.UserSessionController` triển khai UC10–UC12. UC10 dùng count và truy vấn native LIMIT/OFFSET bigint trong snapshot REPEATABLE_READ; repository phân trang nền tảng vẫn giữ nguyên. UC12 có hai bulk query chọn phiên khác còn hiệu lực, thu hồi token trước phiên; caller khóa user, không save lại entity sau bulk update. Chi tiết tại [quản lý phiên](../features/user-sessions.md).
 
@@ -40,9 +46,9 @@ Caller truyền `now` vào truy vấn phiên còn hiệu lực, dùng `PageReque
 
 Request chuẩn hóa username/email bằng `strip()` và lowercase với `Locale.ROOT`, fullName bằng `strip()`, trước khi kiểm tra độ dài. Password, OTP, token và Google subject được giữ nguyên. Phân loại whitespace Unicode của Java có thể khác POSIX PostgreSQL theo locale; constraint database vẫn giữ nguyên và không bị thay bằng validation ứng dụng.
 
-Constraint `@Input` và các constraint liên quan thực hiện [quy tắc JSON](../api/json-schema.md); kiểm tra hiệu lực token/OTP, UNIQUE và quyền thuộc bước nghiệp vụ sau này. Mã lỗi constraint là mã ổn định, được chuyển sang thông báo tiếng Việt trong `data.errors`. Độ dài mật khẩu mới không áp lên password login/currentPassword.
+Constraint `@Input` và các constraint liên quan thực hiện [quy tắc JSON](../api/json-schema.md); các service/security hiện có xử lý hiệu lực token/OTP, UNIQUE và quyền nghiệp vụ. Mã lỗi constraint là mã ổn định, được chuyển sang thông báo tiếng Việt trong `data.errors`. Độ dài mật khẩu mới không áp lên password login/currentPassword.
 
-`ProfilePatchRequest` giữ cờ presence riêng: thiếu trường để giữ nguyên, `phoneNumber: null` để xóa; cờ không xuất hiện trong JSON. Dùng `hasFullName()`/`hasPhoneNumber()` khi áp dụng PATCH. `SessionQuery()` chứa mặc định page 0/size 20; controller tương lai phải áp mặc định query khi binding và vẫn từ chối query sai kiểu/giới hạn.
+`ProfilePatchRequest` giữ cờ presence riêng: thiếu trường để giữ nguyên, `phoneNumber: null` để xóa; cờ không xuất hiện trong JSON. Dùng `hasFullName()`/`hasPhoneNumber()` khi áp dụng PATCH. `SessionQuery()` chứa mặc định page 0/size 20; controller danh sách phiên và lịch sử ví áp các mặc định này khi binding, đồng thời từ chối query sai kiểu/giới hạn.
 
 `JsonConfiguration` tùy biến mapper do Spring Boot quản lý: từ chối trường lạ, số/boolean bị ép thành string, số thập phân thành integer và số thành enum. Không tạo mapper thay thế độc lập cho HTTP. DTO chứa thông tin xác thực che dữ liệu trong `toString()`; không log DTO/exception gốc có dữ liệu đầu vào.
 
@@ -72,6 +78,6 @@ Kiểm thử dữ liệu tải context thực và Flyway. **Database `UserDB_tes
 
 `PersistenceFoundationTests` chỉ bật khi system property `spring.datasource.url` chỉ rõ database có tên `UserDB_test`; dữ liệu fixture nằm trong transaction rollback. Việc Flyway tạo schema và identity sequence tăng không được rollback cùng fixture. `contextLoads` hiện hữu vẫn cần chỉ định database test khi chạy toàn bộ test.
 
-Các test kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Đây không phải kiểm thử API nghiệp vụ hoặc bằng chứng JWT/Gateway đã hoạt động.
+Nhóm test nền tảng kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity lõi, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Các nhóm test nghiệp vụ riêng kiểm tra 20 API V1, hai phần mở rộng GET, lịch sử ví, GET ví Admin và ba API cọc; xem [hướng dẫn kiểm thử](../guides/development.md#kiểm-thử-hiện-có). Gateway và Service JWT chưa có implementation hoặc kiểm thử tích hợp tương ứng.
 
 Kết quả kiểm tra thực tế được ghi trong [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có); không dùng kết quả SQL lịch sử thay cho test nền tảng hiện tại.
