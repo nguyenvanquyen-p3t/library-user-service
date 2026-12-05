@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Library User Service - Thiết kế Wallet
   version: 0.1.0-design
-  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví và các thao tác giữ, hoàn, khấu trừ cọc đã triển khai.
+  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví, GET ví Admin và các thao tác giữ, hoàn, khấu trừ cọc đã triển khai.
 security:
   - UserAccessToken: []
 paths:
@@ -206,43 +206,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/users/{id}/wallet:
-    get:
-      operationId: getAdminUserWallet
-      summary: Xem số dư ví của người dùng cho Admin
-      description: Service JWT mô tả kiến trúc đích. Xác thực trong giai đoạn chức năng và phản hồi khi chưa có ví còn chờ chốt.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/internal-membership.md#internal-admin-wallet-get
-      security:
-        - ServiceJwt: []
-      parameters:
-        - $ref: '#/components/parameters/InternalMembershipUserId'
-      responses:
-        '200':
-          description: Hai số dư khi user có ví. Mã thành công còn chờ chốt.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/InternalMembershipAdminSuccess'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/WalletBalances'
-        '400':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError400'
-        '401':
-          $ref: '#/components/responses/InternalServiceAuthError'
-        '403':
-          $ref: '#/components/responses/InternalServiceForbiddenError'
-        '404':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/internal/users/{id}/membership:
     patch:
       operationId: updateAdminUserMembership
@@ -323,10 +286,6 @@ components:
   responses:
     UserAuthenticationError:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetMyProfileError401'
-    InternalServiceAuthError:
-      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError401'
-    InternalServiceForbiddenError:
-      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
     MethodNotAllowed:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/MethodNotAllowed'
     UnsupportedMediaType:
@@ -336,20 +295,6 @@ components:
     ServiceUnavailable:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/ServiceUnavailable'
   schemas:
-    WalletBalances:
-      type: object
-      description: Hai số dư khả dụng và đang giữ theo VND.
-      required: [availableBalance, heldBalance]
-      properties:
-        availableBalance:
-          $ref: '#/components/schemas/WalletBalance'
-        heldBalance:
-          $ref: '#/components/schemas/WalletBalance'
-    WalletBalance:
-      type: string
-      pattern: '^(0|[1-9][0-9]*)$'
-      description: Số nguyên VND không âm, trong giới hạn BIGINT.
-      example: '0'
     WalletTopUpAmount:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'

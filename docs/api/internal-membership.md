@@ -1,6 +1,6 @@
 # Tích hợp hội viên nội bộ
 
-User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. E-Reading đối chiếu `AccessLevel`. Admin tra cứu hội viên. Hai API riêng để Admin xem ví và điều chỉnh hạng thủ công ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
+User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. E-Reading đối chiếu `AccessLevel`. Admin tra cứu hội viên. GET ví Admin đã triển khai; PATCH điều chỉnh hạng thủ công còn ở trạng thái `DESIGN_ONLY`. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
 <a id="internal-membership-get"></a>
 
@@ -29,7 +29,33 @@ User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ.
 
 ## GET /api/v1/internal/users/{id}/wallet
 
-API dành cho Admin Service. Với user có ví, response thiết kế HTTP 200 trả `data.availableBalance` và `data.heldBalance` dưới dạng chuỗi số nguyên VND không âm. Điều kiện xác thực trong giai đoạn chức năng và phản hồi khi user chưa có ví chờ chốt. Kết quả ví dùng hợp đồng này, còn GET hội viên chung cung cấp hạng và hạn VIP.
+**`IMPLEMENTED` ngày 2026-12-05.** Giai đoạn chức năng mặc định tin tưởng service gọi, không yêu cầu User Bearer hoặc `X-Admin-Access-Token`; bỏ qua các header token, query/cookie không thay `id` trên path. Service JWT và quyền service sẽ bổ sung sau; chưa xác minh danh tính Admin Service.
+
+Không có request body. `id` là integer dương/int32 theo GET user nội bộ. Thành công HTTP 200 dùng `WALLET_GET_SUCCESS`, message `Lấy số dư ví thành công`. `data` chỉ có hai trường bắt buộc không null `availableBalance` và `heldBalance`, là chuỗi số nguyên VND không âm; số dư bằng không trả `"0"`. Đọc được cả ví của user `BANNED`.
+
+| Trường hợp | HTTP / messageCode |
+| --- | --- |
+| User có ví | 200 `WALLET_GET_SUCCESS` |
+| User không tồn tại | 404 `USER_NOT_FOUND`, data null |
+| User tồn tại nhưng chưa có ví | 404 `WALLET_NOT_FOUND`, data null |
+| ID không dương | 400 `VALIDATION_ERROR`, mã con `OUT_OF_RANGE` |
+| ID sai kiểu hoặc vượt int32 | 400 `VALIDATION_ERROR`, mã con `TYPE_MISMATCH` |
+| Method không hỗ trợ | 405 `METHOD_NOT_ALLOWED` theo MVC |
+| Phụ thuộc tạm lỗi / lỗi ngoài dự kiến | 503 `SERVICE_UNAVAILABLE` / 500 `INTERNAL_ERROR` |
+
+```json
+{
+  "success": true,
+  "messageCode": "WALLET_GET_SUCCESS",
+  "message": "Lấy số dư ví thành công",
+  "data": {
+    "availableBalance": "65000",
+    "heldBalance": "50000"
+  }
+}
+```
+
+`InternalUserWalletController`/`InternalUserWalletService` dùng `ProfileWalletRepository.findByUserId`: một truy vấn LEFT JOIN phân biệt user thiếu với ví thiếu và đọc đồng thời hai số dư. Transaction `READ_COMMITTED` chỉ đọc, không khóa dòng, không sửa user/ví/phiên/token hoặc LastSeenAt. Mọi response runtime có `Cache-Control: no-store`. Các path lân cận giữ bảo vệ hiện có. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-admin-wallet-read) · [Kiểm thử](../guides/development.md#kiểm-thử-hiện-có)
 
 <a id="internal-admin-membership-patch"></a>
 

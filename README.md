@@ -6,11 +6,11 @@ Trong thiết kế, Admin Service điều phối khóa/mở khóa qua API nội 
 
 Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mục lục docs](docs/README.md) và [bàn giao phát triển](docs/guides/handoff.md). Toàn bộ nghiệp vụ đã có trong Markdown; không cần file Word hoặc lịch sử chat.
 
-## Trạng thái dự án (2026-12-04)
+## Trạng thái dự án (2026-12-05)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** đăng ký Local (`UC01`), đăng nhập/refresh/logout (`UC02`–`UC04`), quên/đặt lại mật khẩu (`UC05`), hồ sơ (`UC06`), đổi mật khẩu (`UC07`), Google auth (`UC08`), thiết lập mật khẩu lần đầu (`UC09`), quản lý phiên (`UC10`–`UC12`), cùng 3 API nội bộ (tra cứu user, cập nhật trạng thái với actor `ADMIN`, và introspection RFC 7662). Xem [bản đồ 20 API](docs/api/README.md).
 - **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án (xác nhận ngày 2026-11-30): [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
-- **Wallet.** Đã triển khai GET lịch sử ví và các API giữ, hoàn, khấu trừ cọc. GET hồ sơ trả hạng hội viên, hạn VIP và số dư ví. GET user nội bộ trả hạng hội viên và hạn VIP. Tổng cộng **24/30 API đã triển khai**, còn **6 API Wallet `DESIGN_ONLY`**. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Quyết định còn mở](docs/decisions/open-decisions.md#user-wallet-pending)
+- **Wallet.** Đã triển khai GET lịch sử ví, GET ví Admin và các API giữ, hoàn, khấu trừ cọc. GET hồ sơ trả hạng hội viên, hạn VIP và số dư ví. GET user nội bộ trả hạng hội viên và hạn VIP. Tổng cộng **25/30 API đã triển khai**, còn **5 API Wallet `DESIGN_ONLY`**. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Quyết định còn mở](docs/decisions/open-decisions.md#user-wallet-pending)
 - **Phần chưa triển khai / chờ giai đoạn sau:**
   - **Xác thực service (Service JWT):** theo [quyết định ngày 2026-11-10](docs/decisions/confirmed-decisions.md#deferred-service-auth), các service mặc định tin tưởng nhau trong giai đoạn code chức năng và bổ sung Service JWT sau. Xác thực user JWT, phiên, ownership và `X-Admin-Access-Token` vẫn bắt buộc.
   - **Gateway và tác vụ dọn dẹp phiên/token định kỳ.**
@@ -103,7 +103,7 @@ Xem danh sách đầy đủ các nhóm test không dùng database và quy trình
 | Kiến trúc & phạm vi tích hợp | [Kiến trúc](docs/design/architecture.md) |
 | Phạm vi mở rộng Wallet | [Wallet Scope](docs/design/user-wallet-scope.md) |
 | Bản đồ 30 API (20 V1 + Wallet) | [Tra cứu API](docs/api/README.md) · [OpenAPI Wallet](docs/api/user-wallet-design.yaml) |
-| Thiết kế hiện hành của 16 API gốc | [API hiện hành](docs/api/current-contract.md) |
+| Thiết kế hiện hành của 15 API gốc | [API hiện hành](docs/api/current-contract.md) |
 | 4 API phiên và introspection | [Quản lý phiên](docs/api/sessions.md) |
 | Schema V1–V9 và ràng buộc migration | [Mô hình dữ liệu](docs/design/data-model.md) |
 | Quyết định đã xác nhận / còn mở | [Đã xác nhận](docs/decisions/confirmed-decisions.md) · [Còn mở](docs/decisions/open-decisions.md) |
