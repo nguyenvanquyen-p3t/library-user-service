@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Library User Service - Thiết kế Wallet
   version: 0.1.0-design
-  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví, GET ví Admin và các thao tác giữ, hoàn, khấu trừ cọc đã triển khai.
+  description: Hợp đồng cho các API Wallet còn ở trạng thái thiết kế. Xem user-service.yaml để tra cứu API lịch sử giao dịch ví, GET ví Admin, PATCH hội viên và các thao tác giữ, hoàn, khấu trừ cọc đã triển khai.
 security:
   - UserAccessToken: []
 paths:
@@ -206,83 +206,12 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /api/v1/internal/users/{id}/membership:
-    patch:
-      operationId: updateAdminUserMembership
-      summary: Nâng hoặc hạ hạng hội viên thủ công
-      description: Kiến trúc đích dùng Service JWT cùng token của actor Admin. X-Admin-Access-Token đã bắt buộc ở giai đoạn chức năng. Audit ghi sau commit.
-      x-implementation-status: DESIGN_ONLY
-      x-design-source: docs/api/internal-membership.md#internal-admin-membership-patch
-      security:
-        - ServiceJwt: []
-          AdminAccessToken: []
-      parameters:
-        - $ref: '#/components/parameters/InternalMembershipUserId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminMembershipUpdateRequest'
-      responses:
-        '200':
-          description: Hạng và hạn VIP sau cập nhật. Mã thành công còn chờ chốt.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/InternalMembershipAdminSuccess'
-                  - type: object
-                    properties:
-                      data:
-                        allOf:
-                          - $ref: '#/components/schemas/MembershipOverview'
-                          - type: object
-                            required: [id]
-                            properties:
-                              id:
-                                type: integer
-                                format: int32
-                                minimum: 1
-        '400':
-          description: INVALID_REQUEST hoặc VALIDATION_ERROR.
-          content:
-            application/json:
-              schema:
-                $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/schemas/Error400'
-        '401':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/UpdateUserStatusError401'
-        '403':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError403'
-        '404':
-          $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetInternalUserError404'
-        '405':
-          $ref: '#/components/responses/MethodNotAllowed'
-        '415':
-          $ref: '#/components/responses/UnsupportedMediaType'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     UserAccessToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
-    ServiceJwt:
-      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/securitySchemes/ServiceJwt'
-    AdminAccessToken:
-      $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/securitySchemes/AdminAccessToken'
-  parameters:
-    InternalMembershipUserId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: integer
-        format: int32
-        minimum: 1
   responses:
     UserAuthenticationError:
       $ref: '../../backend/src/main/resources/openapi/user-service.yaml#/components/responses/GetMyProfileError401'
@@ -350,62 +279,6 @@ components:
               type: string
               enum: [PENDING, SUCCEEDED]
               description: Đang chờ xác nhận hoặc đã áp dụng hạn VIP. Các trạng thái thất bại và hết hạn còn chờ chốt.
-    MembershipOverview:
-      type: object
-      required: [membershipTier, vipExpiredAt]
-      properties:
-        membershipTier:
-          type: string
-          enum: [FREE, VIP]
-          description: Hạng hiệu lực tại thời điểm đọc.
-        vipExpiredAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: Hạn VIP đã lưu theo UTC, kể cả ngày đã qua. Null nếu chưa có hạn VIP.
-    AdminMembershipUpdateRequest:
-      type: object
-      required: [membershipTier, reason]
-      additionalProperties: false
-      properties:
-        membershipTier:
-          type: string
-          enum: [FREE, VIP]
-        reason:
-          type: string
-          pattern: '\S'
-        vipExpiredAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: Hạn tương lai theo UTC khi nâng lên VIP. Cách xử lý khi hạ hạng còn chờ chốt.
-      oneOf:
-        - properties:
-            membershipTier:
-              type: string
-              enum: [FREE]
-        - required: [vipExpiredAt]
-          properties:
-            membershipTier:
-              type: string
-              enum: [VIP]
-            vipExpiredAt:
-              type: string
-              format: date-time
-              nullable: false
-    InternalMembershipAdminSuccess:
-      type: object
-      required: [success, messageCode, message, data]
-      properties:
-        success:
-          type: boolean
-          enum: [true]
-        messageCode:
-          type: string
-          minLength: 1
-          description: Mã thành công còn chờ chốt.
-        message:
-          type: string
     PendingErrorResponse:
       type: object
       required: [success, messageCode, message, data]

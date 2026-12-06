@@ -172,6 +172,8 @@ Giữ ngoại lệ nghiệp vụ: LOGOUT_SUCCESS là kết quả chung kể cả
 
 <a id="session-success-codes"></a>
 
+**PATCH hội viên Admin chốt ngày 2026-12-05:** HTTP 200 `USER_MEMBERSHIP_UPDATE_SUCCESS`, message `Cập nhật hạng hội viên thành công`. User thiếu dùng 404 USER_NOT_FOUND, đích thiếu READER dùng 403 ACCESS_DENIED; validation reason/hạn có data.errors theo [hợp đồng hội viên](internal-membership.md#internal-admin-membership-patch). Lỗi actor/hạ tầng dùng bộ hiện có.
+
 ## Mã thành công API phiên đã chốt ngày 2026-10-26
 
 | Operation | HTTP | messageCode | data |

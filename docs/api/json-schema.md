@@ -8,7 +8,7 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-Toàn bộ 20 API V1 và 5 API Wallet đã triển khai; trong 25 operation runtime, 23 dùng envelope và introspection dùng JSON riêng. Năm API Wallet còn lại ở trạng thái `DESIGN_ONLY`. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
+Toàn bộ 20 API V1 và 4 API Wallet đã triển khai; trong 26 operation runtime, 25 dùng envelope và introspection dùng JSON riêng. Bốn API Wallet còn lại ở trạng thái `DESIGN_ONLY`. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
 
 Các API dùng envelope luôn trả đủ bốn trường:
 

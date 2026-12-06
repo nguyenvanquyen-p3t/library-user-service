@@ -102,6 +102,18 @@ Thiết kế hai API riêng cho Admin. `GET /api/v1/internal/users/{id}/wallet` 
 
 Quyết định 2026-10-19 thay giới hạn 6 bảng/16 API trước đây: thêm UserSessions, 3 API quản lý phiên và introspection RFC 7662 dành cho Gateway. Tổng thiết kế 7 bảng/20 API. Giữ refresh token trong JSON cho Web/Android. **Chỉ thêm migration và docs, chưa code API.** Gateway dùng **Service JWT**. V6 **chỉ áp dụng khi RefreshTokens rỗng**, không tự thu hồi/xóa dữ liệu cũ. Không thêm Redis, JWT blacklist hoặc API quản lý role. [Danh mục nguồn](../api/source-catalog.md) giữ nguyên 16 API ban đầu.
 
+<a id="internal-admin-membership-update"></a>
+
+## PATCH hội viên Admin — chốt ngày 2026-12-05
+
+Chủ dự án chốt hành vi và yêu cầu triển khai `PATCH /api/v1/internal/users/{id}/membership`, giữ V1–V9 và quyết định hoãn Service JWT. [Hợp đồng và implementation](../api/internal-membership.md#internal-admin-membership-patch)
+
+- User đích phải có `READER`; cho phép nhiều role, `BANNED`, Admin tự chỉnh và chỉnh Admin khác có READER. Actor vẫn phải ACTIVE, phiên hợp lệ, ADMIN hiện tại qua X-Admin-Access-Token nguyên giá trị.
+- VIP đặt đúng hạn tương lai được gửi, cho phép rút ngắn. FREE giữ hạn đã lưu; request chỉ bỏ hạn hoặc null, hạn khác null bị từ chối. Chuẩn hóa UTC/cắt xuống microsecond, kiểm tra hạn tương lai sau khóa. Reason bắt buộc, strip 1–500 ký tự, không có ký tự điều khiển/xuống dòng.
+- HTTP 200 `USER_MEMBERSHIP_UPDATE_SUCCESS`, data có id/membershipTier/vipExpiredAt. User thiếu dùng USER_NOT_FOUND, thiếu READER dùng ACCESS_DENIED; lỗi theo trường dùng VALIDATION_ERROR và bộ mã hiện có. Cùng giá trị không cập nhật user/UpdatedAt, vẫn audit.
+- READ_COMMITTED, khóa actor/đích tăng dần rồi kiểm tra lại actor/phiên/quyền và hạn. Cập nhật riêng hai cột hội viên trong cùng transaction, thành công sau commit. Không thu hồi phiên/token hoặc đổi ví/cọc.
+- Audit sau commit ghi hạng/hạn trước–sau, reason đã chuẩn hóa/escape, actor, target, UTC và request ID server tạo, service chưa xác thực. Rollback không audit; lỗi log không đảo kết quả commit. Timeout cần GET đối soát trước khi gửi lệnh mới, không thêm idempotency key/bảng audit.
+
 <a id="deferred-service-auth"></a>
 
 ## Thứ tự triển khai xác thực service — đã chốt ngày 2026-11-10

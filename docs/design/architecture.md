@@ -1,6 +1,6 @@
 # Kiến trúc và phạm vi
 
-Tài liệu này mô tả kiến trúc mục tiêu và ranh giới trách nhiệm giữa User Service với Gateway, Admin, Borrow, E-Reading, Google và dịch vụ email. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin và ba API giữ, hoàn, khấu trừ cọc đã triển khai. Hai phần mở rộng GET hồ sơ và GET user nội bộ cũng đã triển khai; còn 5 API Wallet `DESIGN_ONLY`. Flyway V1–V9 có trong repo và đã áp dụng theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md#user-wallet-design) · [Mô hình dữ liệu](data-model.md) · [Changelog](../changelog.md)
+Tài liệu này mô tả kiến trúc mục tiêu và ranh giới trách nhiệm giữa User Service với Gateway, Admin, Borrow, E-Reading, Google và dịch vụ email. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API giữ, hoàn, khấu trừ cọc đã triển khai. Hai phần mở rộng GET hồ sơ và GET user nội bộ cũng đã triển khai; còn 4 API Wallet `DESIGN_ONLY`. Flyway V1–V9 có trong repo và đã áp dụng theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md#user-wallet-design) · [Mô hình dữ liệu](data-model.md) · [Changelog](../changelog.md)
 
 ## Ranh giới trách nhiệm
 
@@ -55,11 +55,11 @@ Các hợp đồng V1 đã chốt gồm [xác thực service và actor Admin](..
 
 `backend/pom.xml` khai báo Java 25 và Spring Boot 4.1.1, cùng Web MVC, Security, Validation, Data JPA, Flyway và PostgreSQL driver. Đây là phiên bản repo đang dùng, không phải tuyên bố về phiên bản mới nhất của các công nghệ.
 
-`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví Admin và ba POST giữ, hoàn, khấu trừ cọc với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
+`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba POST giữ, hoàn, khấu trừ cọc với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
 
 JWT và user/phiên được xác minh bởi [nền tảng bảo mật](../features/user-security.md); role đọc hiện tại từ database, không chứa trong JWT. Chưa có health endpoint hoặc Actuator.
 
-[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, GET user nội bộ, GET ví Admin và ba API cọc có chain mặc định tin tưởng service; PATCH trạng thái có chain actor Admin riêng. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
+[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, GET user nội bộ, GET ví Admin và ba API cọc có chain mặc định tin tưởng service; PATCH trạng thái/hội viên có chain actor Admin riêng. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
 
 ## Những ranh giới cần giữ khi triển khai
 

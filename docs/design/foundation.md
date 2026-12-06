@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Năm API Wallet còn lại, Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
+Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Bốn API Wallet còn lại, Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Package và trách nhiệm
 
@@ -22,13 +22,15 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `auth.service`, `auth.web` | UC01–UC05 và UC08; OTP/SMTP, Local/Google, cấp phiên/token, rotation và logout |
 | `security` | Argon2id, user JWT RS256, Bearer, xác thực user/phiên và actor Admin |
 | `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và thiết lập mật khẩu UC09; tính hạng hội viên hiệu lực |
-| `internal.service`, `internal.web` | GET user nội bộ, GET ví Admin, PATCH trạng thái, introspection và audit trạng thái sau commit |
+| `internal.service`, `internal.web` | GET user nội bộ, GET ví Admin, PATCH trạng thái/hội viên, introspection và audit sau commit |
 | `wallet.persistence`, `wallet.service`, `wallet.web`, `wallet.dto` | Repository JDBC, service/controller và DTO cho lịch sử ví, giữ, hoàn và khấu trừ cọc |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |
 
 Không tạo tầng service/controller rỗng. Đã thêm `auth.service`/`auth.web` cho login/refresh/logout và package `security`; repository có truy vấn khóa user, projection owner token, đọc role, thu hồi token còn hiệu lực theo phiên và insert phiên phục vụ UC02. Rotation và logout đã triển khai ngày 2026-11-11; API quản lý phiên UC10–UC12 đã triển khai; cleanup chưa triển khai. Các writer tiếp theo phải tuân thủ [transaction và cạnh tranh](requirements.md#ranh-giới-transaction), khóa user như login trước khi thao tác phiên/token.
 
 ## Ánh xạ dữ liệu
+
+`InternalUserMembershipController`/`InternalUserMembershipService` dùng actor Admin hiện có và khóa actor/đích tăng dần. `UserMembershipRepository` cập nhật hai cột hội viên bằng JDBC/RETURNING trong cùng transaction JPA; giữ hai thuộc tính entity chỉ đọc và không save lại entity sau SQL. `UserMembershipAudit` ghi sau commit. `RequestValidationException` chuyển lỗi theo trường, gồm hạn VIP được kiểm tra sau khóa, qua handler chung. [PATCH hội viên](../api/internal-membership.md#internal-admin-membership-patch).
 
 Wallet dùng repository JDBC trong transaction do Spring quản lý, chưa có entity cho năm bảng Wallet/thanh toán. `WalletTransactionService` kiểm tra ví, đếm và đọc trang trong snapshot `REPEATABLE_READ` chỉ đọc. `WalletDepositService` dùng `READ_COMMITTED`, khóa advisory theo nguồn `BORROW` và `operationKey`, tra lịch sử rồi khóa ví/khoản giữ để cập nhật số dư và giao dịch trong cùng transaction. [Đọc ví](../api/user-wallet-reads.md) · [Cọc nội bộ](../api/user-wallet-deposits.md)
 
