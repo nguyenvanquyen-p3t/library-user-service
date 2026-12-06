@@ -34,7 +34,9 @@ Danh sách `public-keys` hỗ trợ giữ public key cũ trong lúc thay khóa c
 
 ## HTTP và transaction
 
-Runtime có sáu filter chain: GET tài liệu công khai; các path auth công khai; introspection; GET user nội bộ, GET ví Admin cùng ba API cọc mặc định tin tưởng service; PATCH trạng thái với actor Admin; và các request còn lại yêu cầu user Bearer. Chain trạng thái yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization khi hoãn Service JWT. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
+Ngày 2026-12-05, [PATCH hội viên Admin](../api/internal-membership.md#internal-admin-membership-patch) dùng chung chain actor Admin của PATCH trạng thái, khớp thêm đúng path membership. Bỏ qua Authorization khi hoãn Service JWT nhưng vẫn xác thực lại actor sau khóa; chỉnh hạng không thu hồi phiên/token.
+
+Runtime có sáu filter chain: GET tài liệu công khai; các path auth công khai; introspection; GET user nội bộ, GET ví Admin cùng ba API cọc mặc định tin tưởng service; PATCH trạng thái/hội viên với actor Admin; và các request còn lại yêu cầu user Bearer. Chain trạng thái yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization khi hoãn Service JWT. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
 
 Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUCCESS` và `TokenPair` hiện hành, `Cache-Control: no-store`. Không seed user hoặc cấp mật khẩu mặc định; cần có tài khoản ACTIVE mang hash Argon2id đúng định dạng trước khi đăng nhập. Các fixture trong test không phải tài khoản ứng dụng.
 

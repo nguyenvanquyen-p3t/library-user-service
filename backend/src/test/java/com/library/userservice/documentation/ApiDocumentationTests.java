@@ -66,6 +66,32 @@ class ApiDocumentationTests {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Test void documentsAdminMembershipUpdateAndConditionalExpiry() throws Exception {
+        var document = mapper.readTree(get("/v3/api-docs").body());
+        var operation = document.at("/paths/~1api~1v1~1internal~1users~1{id}~1membership/patch");
+        assertThat(operation.path("operationId").asText()).isEqualTo("updateAdminUserMembership");
+        assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
+        var security = operation.path("security").get(0);
+        assertThat(security.has("ServiceJwt")).isTrue(); assertThat(security.has("AdminAccessToken")).isTrue();
+        assertThat(operation.has("x-required-service-permission")).isFalse();
+        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "READER", "sau khóa");
+        var schemas = document.path("components").path("schemas");
+        var request = schemas.path("MembershipUpdateRequest");
+        assertThat(request.path("additionalProperties").asBoolean()).isFalse();
+        assertThat(request.path("required").toString()).isEqualTo("[\"membershipTier\",\"reason\"]");
+        assertThat(request.at("/oneOf/0/properties/vipExpiredAt/enum/0").isNull()).isTrue();
+        assertThat(request.at("/oneOf/1/required/0").asText()).isEqualTo("vipExpiredAt");
+        assertThat(request.at("/oneOf/1/properties/vipExpiredAt/nullable").asBoolean()).isFalse();
+        assertThat(schemas.at("/MembershipUpdateResult/required").toString()).isEqualTo("[\"id\",\"membershipTier\",\"vipExpiredAt\"]");
+        assertThat(schemas.at("/MembershipUpdateResult/properties/vipExpiredAt/nullable").asBoolean()).isTrue();
+        assertThat(schemas.at("/UpdateUserMembershipResponse/properties/messageCode/enum/0").asText())
+                .isEqualTo("USER_MEMBERSHIP_UPDATE_SUCCESS");
+        for (var response : operation.path("responses")) {
+            var resolved = response.has("$ref") ? document.at(response.path("$ref").asText().substring(1)) : response;
+            assertThat(resolved.at("/headers/Cache-Control/schema/enum/0").asText()).isEqualTo("no-store");
+        }
+    }
+
     @Test void documentsAdminWalletReadAndBothNotFoundErrors() throws Exception {
         var document = mapper.readTree(get("/v3/api-docs").body());
         var operation = document.at("/paths/~1api~1v1~1internal~1users~1{id}~1wallet/get");
@@ -108,13 +134,13 @@ class ApiDocumentationTests {
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
                                 "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
-                                "deductBorrowDeposit", "getAdminUserWallet")
+                                "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(25);
+        assertThat(count).isEqualTo(26);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -218,7 +244,7 @@ class ApiDocumentationTests {
         assertThat(response.statusCode()).isEqualTo(200);
         var document = mapper.readTree(response.body());
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1deduct/post");
-        assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit", "getAdminUserWallet");
+        assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership");
         assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)

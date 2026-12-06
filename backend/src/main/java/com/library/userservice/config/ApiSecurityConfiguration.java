@@ -6,6 +6,7 @@ import com.library.userservice.security.IntrospectionProtocolFilter;
 import com.library.userservice.internal.web.IntrospectionController;
 import com.library.userservice.internal.web.InternalUserController;
 import com.library.userservice.internal.web.InternalUserStatusController;
+import com.library.userservice.internal.web.InternalUserMembershipController;
 import com.library.userservice.internal.web.InternalUserWalletController;
 import com.library.userservice.auth.web.GoogleAuthController;
 import com.library.userservice.auth.web.PasswordResetController;
@@ -68,7 +69,7 @@ public class ApiSecurityConfiguration {
     @Order(5)
     SecurityFilterChain internalUserStatusSecurityFilterChain(HttpSecurity http, AdminActorAuthenticator actors,
             SecurityErrorWriter errors) throws Exception {
-        return stateless(http).securityMatcher(InternalUserStatusController.PATH)
+        return stateless(http).securityMatcher(InternalUserStatusController.PATH, InternalUserMembershipController.PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions

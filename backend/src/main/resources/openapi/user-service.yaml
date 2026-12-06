@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 25 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, lịch sử ví, ba API cọc và GET ví Admin. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 24 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 26 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, lịch sử ví, ba API cọc, GET ví Admin và PATCH hội viên. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 25 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -1081,6 +1081,344 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error503'
+              examples:
+                SERVICE_UNAVAILABLE:
+                  value:
+                    success: false
+                    messageCode: SERVICE_UNAVAILABLE
+                    message: Nội dung lỗi minh họa
+                    data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+        description: User ID, integer dương/int32.
+  /api/v1/internal/users/{id}/membership:
+    patch:
+      tags:
+      - Nội bộ
+      operationId: updateAdminUserMembership
+      summary: Admin điều chỉnh hạng hội viên
+      description: IMPLEMENTED ngày 2026-12-05. Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua Authorization;
+        vẫn bắt buộc X-Admin-Access-Token chứa JWT nguyên giá trị và actor ACTIVE, phiên hợp lệ, ADMIN hiện tại. Service
+        JWT tiếp tục hoãn; quyền service mới PENDING DECISION. User đích phải có READER, kể cả nhiều role hoặc BANNED;
+        cho phép tự chỉnh và chỉnh ADMIN có READER. READ_COMMITTED, khóa actor/đích theo ID tăng dần, kiểm tra lại
+        actor và hạn VIP sau khóa. VIP đặt chính xác hạn tương lai (cho phép rút ngắn), chuẩn hóa UTC/microsecond.
+        FREE giữ hạn đã lưu, request chỉ được bỏ hạn hoặc gửi null. Cùng hạng/hạn không ghi lại user nhưng vẫn audit
+        sau commit. Không thay đổi role, status, phiên/token hoặc ví/cọc. Chỉ thành công sau commit; audit sau commit
+        có reason, request ID server tạo và service chưa xác thực. Timeout cần GET lại để đối soát trước khi gửi lệnh
+        mới.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/internal-membership.md#internal-admin-membership-patch
+      security:
+      - ServiceJwt: []
+        AdminAccessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MembershipUpdateRequest'
+            examples:
+              VIP:
+                value:
+                  membershipTier: VIP
+                  vipExpiredAt: '2090-12-31T00:00:00Z'
+                  reason: Điều chỉnh theo yêu cầu hỗ trợ
+              FREE:
+                value:
+                  membershipTier: FREE
+                  reason: Hạ hạng theo yêu cầu hỗ trợ
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: Hạng và hạn đã lưu sau commit, gồm cả trường hợp không đổi dữ liệu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateUserMembershipResponse'
+              examples:
+                VIP:
+                  value:
+                    success: true
+                    messageCode: USER_MEMBERSHIP_UPDATE_SUCCESS
+                    message: Cập nhật hạng hội viên thành công
+                    data:
+                      id: 3
+                      membershipTier: VIP
+                      vipExpiredAt: '2090-12-31T00:00:00Z'
+                FREE:
+                  value:
+                    success: true
+                    messageCode: USER_MEMBERSHIP_UPDATE_SUCCESS
+                    message: Cập nhật hạng hội viên thành công
+                    data:
+                      id: 3
+                      membershipTier: FREE
+                      vipExpiredAt: null
+        '400':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: INVALID_REQUEST hoặc VALIDATION_ERROR; hạn VIP được kiểm tra tương lai sau khóa, reason strip
+            1–500 ký tự, không chứa ký tự điều khiển.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - allOf:
+                  - $ref: '#/components/schemas/Error400'
+                  - type: object
+                    required:
+                    - messageCode
+                    properties:
+                      messageCode:
+                        type: string
+                        enum:
+                        - INVALID_REQUEST
+                - $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                INVALID_REQUEST:
+                  value:
+                    success: false
+                    messageCode: INVALID_REQUEST
+                    message: Nội dung lỗi minh họa
+                    data: null
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    messageCode: VALIDATION_ERROR
+                    message: Nội dung lỗi minh họa
+                    data:
+                      errors:
+                      - field: vipExpiredAt
+                        code: OUT_OF_RANGE
+                        message: Hạn VIP phải còn trong tương lai
+        '401':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            WWW-Authenticate:
+              schema:
+                type: string
+                enum:
+                - Bearer
+          description: AUTHENTICATION_REQUIRED; SERVICE_TOKEN_INVALID; ADMIN_ACTOR_INVALID. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error401'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - AUTHENTICATION_REQUIRED
+                      - SERVICE_TOKEN_INVALID
+                      - ADMIN_ACTOR_INVALID
+              examples:
+                AUTHENTICATION_REQUIRED:
+                  value:
+                    success: false
+                    messageCode: AUTHENTICATION_REQUIRED
+                    message: Nội dung lỗi minh họa
+                    data: null
+                SERVICE_TOKEN_INVALID:
+                  value:
+                    success: false
+                    messageCode: SERVICE_TOKEN_INVALID
+                    message: Nội dung lỗi minh họa
+                    data: null
+                ADMIN_ACTOR_INVALID:
+                  value:
+                    success: false
+                    messageCode: ADMIN_ACTOR_INVALID
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '403':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: 'ACCESS_DENIED: actor không ACTIVE/thiếu ADMIN hoặc user đích thiếu READER. Quyền service bổ
+            sung sau.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error403'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - ACCESS_DENIED
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    messageCode: ACCESS_DENIED
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '404':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: USER_NOT_FOUND. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error404'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - USER_NOT_FOUND
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    success: false
+                    messageCode: USER_NOT_FOUND
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '405':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Allow:
+              schema:
+                type: string
+              description: Các method MVC hỗ trợ cho path; có PATCH.
+          description: METHOD_NOT_ALLOWED. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error405'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - METHOD_NOT_ALLOWED
+              examples:
+                METHOD_NOT_ALLOWED:
+                  value:
+                    success: false
+                    messageCode: METHOD_NOT_ALLOWED
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '415':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: UNSUPPORTED_MEDIA_TYPE. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error415'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - UNSUPPORTED_MEDIA_TYPE
+              examples:
+                UNSUPPORTED_MEDIA_TYPE:
+                  value:
+                    success: false
+                    messageCode: UNSUPPORTED_MEDIA_TYPE
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '500':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: INTERNAL_ERROR. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error500'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - INTERNAL_ERROR
+              examples:
+                INTERNAL_ERROR:
+                  value:
+                    success: false
+                    messageCode: INTERNAL_ERROR
+                    message: Nội dung lỗi minh họa
+                    data: null
+        '503':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          description: SERVICE_UNAVAILABLE. Xem docs/api/http-errors.md.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error503'
+                - type: object
+                  required:
+                  - messageCode
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - SERVICE_UNAVAILABLE
               examples:
                 SERVICE_UNAVAILABLE:
                   value:
@@ -2180,6 +2518,91 @@ components:
         khi hoãn Service JWT; dùng đồng thời ServiceJwt (AND) ở bước bảo mật service sau. Xác minh token/phiên, user
         ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role do client tự khai.
   schemas:
+    MembershipUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - membershipTier
+      - reason
+      properties:
+        membershipTier:
+          type: string
+          enum:
+          - FREE
+          - VIP
+        reason:
+          type: string
+          description: Không chứa ký tự điều khiển/xuống dòng. Sau strip dài 1–500 ký tự; audit dùng reason đã chuẩn
+            hóa.
+        vipExpiredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Ngày giờ ISO 8601 có offset, tối đa 9 chữ số thập phân; chuẩn hóa UTC và cắt xuống microsecond
+            trước kiểm tra/lưu. VIP yêu cầu hạn tương lai sau khóa; FREE chỉ bỏ trường hoặc null và giữ hạn đã lưu.
+      oneOf:
+      - properties:
+          membershipTier:
+            type: string
+            enum:
+            - FREE
+          vipExpiredAt:
+            type: string
+            nullable: true
+            enum:
+            - null
+      - required:
+        - vipExpiredAt
+        properties:
+          membershipTier:
+            type: string
+            enum:
+            - VIP
+          vipExpiredAt:
+            type: string
+            format: date-time
+            nullable: false
+    MembershipUpdateResult:
+      type: object
+      required:
+      - id
+      - membershipTier
+      - vipExpiredAt
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+        membershipTier:
+          type: string
+          enum:
+          - FREE
+          - VIP
+        vipExpiredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Hạn đã lưu theo UTC; giữ nguyên kể cả sau hạ FREE.
+    UpdateUserMembershipResponse:
+      type: object
+      required:
+      - success
+      - messageCode
+      - message
+      - data
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        messageCode:
+          type: string
+          enum:
+          - USER_MEMBERSHIP_UPDATE_SUCCESS
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MembershipUpdateResult'
     UserProfile:
       type: object
       required:

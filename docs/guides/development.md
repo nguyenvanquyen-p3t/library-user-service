@@ -18,6 +18,8 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+- **2026-12-05 — PATCH hội viên Admin.** Toàn bộ **312 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Bổ sung 6 service test, 7 HTTP test, 10 integration test và 1 test OpenAPI: kiểm tra actor/READER, hạ FREE giữ hạn, đặt lại hạn VIP, validation sau khóa, rollback cả COMMIT, audit sau commit, giữ ví/cọc/phiên/token và cạnh tranh membership/status. Lượt đạt dùng Java 25/Maven Wrapper, cache Maven cục bộ `backend/target/uc05-maven-cache`, pool tối đa 5 kết nối/context, bỏ import `.env` và thư mục JVM tạm `backend/target/internal-membership-jvm-tmp`. OpenAPI runtime có 26 operation `IMPLEMENTED`, còn 4 API thanh toán `DESIGN_ONLY`. [Hợp đồng PATCH hội viên](../api/internal-membership.md#internal-admin-membership-patch)
+
 - **2026-12-05 — GET ví Admin.** Toàn bộ **288 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Bổ sung 3 service test, 6 HTTP test, 4 integration test và 1 test OpenAPI: kiểm tra không cần xác thực service/actor, hai lỗi 404, số dư chuỗi đến giới hạn BIGINT, user BANNED, transaction READ_COMMITTED/readOnly và không ghi dữ liệu. Cập nhật các kỳ vọng số lượng operation trong test hồi quy. Lượt đạt dùng pool tối đa 5 kết nối mỗi context và `-DargLine=-Djava.io.tmpdir=<thư mục backend/target/admin-wallet-jvm-tmp>` để JVM kiểm thử dùng thư mục tạm trong workspace. OpenAPI runtime có 25 operation `IMPLEMENTED`, đặc tả Wallet còn 5 operation `DESIGN_ONLY`. Đã kiểm tra liên kết/anchor, JSON, tham chiếu YAML và diff. [Hợp đồng GET ví Admin](../api/internal-membership.md#internal-admin-wallet-get)
 - **2026-12-04 — POST khấu trừ cọc cho Borrow.** Toàn bộ **274 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Nhóm cọc có 39 ca tích hợp qua MockMvc, gồm khấu trừ một phần hoặc toàn bộ, lỗi vượt cọc, gửi lại, rollback và cạnh tranh giữa khấu trừ với hoàn cọc. OpenAPI runtime có 24 operation `IMPLEMENTED`, đặc tả Wallet còn 6 operation `DESIGN_ONLY`. [Hợp đồng khấu trừ cọc](../api/user-wallet-deposits.md#deposit-deduct)
 - **2026-12-04 — POST hoàn cọc cho Borrow.** Toàn bộ **266 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Nhóm cọc có 32 ca tích hợp qua MockMvc, gồm hoàn toàn bộ hoặc phần còn lại, khoản đã đóng, lỗi nghiệp vụ, gửi lại, rollback và cạnh tranh theo key hoặc ví. OpenAPI runtime có 23 operation `IMPLEMENTED`, đặc tả Wallet còn 7 operation `DESIGN_ONLY`. [Hợp đồng hoàn cọc](../api/user-wallet-deposits.md#deposit-release)
@@ -43,7 +45,7 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 - **Kiểm tra nhóm unit/HTTP không dùng database** (không đọc `.env`, dùng repository/service giả lập và khóa RSA tạm):
 
 ```powershell
-.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests" test
+.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests,InternalUserMembershipServiceTests,InternalUserMembershipHttpTests" test
 ```
 
 - **Chạy toàn bộ suite (gồm integration tests trên PostgreSQL thật):** database `UserDB_test` và credentials phải được chuẩn bị trước; **V6 yêu cầu `RefreshTokens` rỗng, không dùng database dự án**:
@@ -60,7 +62,7 @@ Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#defe
 
 GET lịch sử ví và ba API giữ/hoàn/khấu trừ cọc đã có kiểm thử tích hợp trên PostgreSQL thật, gồm snapshot danh sách, ownership, khóa ví, idempotency, rollback và cạnh tranh. Hai phần mở rộng GET đã kiểm tra hạng VIP hiệu lực tại biên hết hạn. Các kết quả đã chạy nằm ở [mục kiểm thử hiện có](#kiểm-thử-hiện-có).
 
-Khi triển khai năm API Wallet còn lại (tạo/tra cứu yêu cầu nạp, tạo/tra cứu đơn VIP và Admin chỉnh hạng), cần bổ sung kiểm thử theo hợp đồng được chốt, gồm:
+Khi triển khai bốn API Wallet còn lại (tạo/tra cứu yêu cầu nạp và tạo/tra cứu đơn VIP), cần bổ sung kiểm thử theo hợp đồng được chốt, gồm:
 - Khóa dòng `Wallets` khi nhiều giao dịch ví đồng thời trên cùng user.
 - Idempotency của xác nhận thanh toán, bảo đảm mỗi yêu cầu nạp hoặc đơn VIP chỉ áp dụng một lần.
 - Bảo toàn bất biến `HeldBalance = SUM(DepositHolds.RemainingAmount)` và từ chối `UPDATE`/`DELETE` trên `WalletTransactions`.

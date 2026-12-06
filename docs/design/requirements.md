@@ -31,6 +31,8 @@ Ví dụ HTTP hiện hành đã được tổng hợp tại [16 API gốc](../ap
 
 ## Ranh giới transaction
 
+**PATCH hội viên Admin ngày 2026-12-05:** READ_COMMITTED, khóa actor/đích tăng dần như PATCH trạng thái, kiểm tra lại JWT/actor/phiên/ADMIN rồi READER và hạn VIP sau khóa. Cập nhật riêng hai cột hội viên, giữ hạn khi hạ FREE và không ghi lại cùng giá trị. Không đổi phiên/token/ví/cọc; audit sau commit, kể cả không đổi dữ liệu. [Hợp đồng đầy đủ](../api/internal-membership.md#internal-admin-membership-patch).
+
 **Google UC08 ngày 2026-11-22.** Xác minh ID token ngoài transaction. Hai luồng dùng `READ_COMMITTED` và khóa advisory theo Google `sub`. Đăng nhập hoặc liên kết với user hiện có lấy thêm khóa bản ghi user và kiểm tra lại hiệu lực trước khi ghi. Hoàn tất đăng ký kiểm tra lại hạn `registrationToken` sau khi có khóa. Cấp phiên và token cùng transaction với các thay đổi liên quan. [Triển khai UC08](../features/user-google-auth.md#transaction)
 
 **PATCH trạng thái ngày 2026-11-17:** READ_COMMITTED, khóa actor/đích theo ID tăng dần rồi kiểm tra lại thời hạn JWT, user/phiên/ADMIN hiện tại; actor trùng đích chỉ khóa một lần. Khóa đổi status và thu hồi mọi phiên/token còn hiệu lực cùng now/transaction, giữ lịch sử đã kết thúc; cùng trạng thái không ghi lại, mở khóa không phục hồi. Audit log sau commit không nguyên tử với database. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
