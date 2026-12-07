@@ -6,11 +6,11 @@ Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã ph�
 
 <a id="status"></a>
 
-## Nạp tiền demo đã chốt, chưa triển khai
+## Nạp tiền demo đã triển khai ngày 2026-12-07
 
-Ngày 2026-12-06 chốt 201 WALLET_TOP_UP_CREATE_SUCCESS khi tạo mới, 200 cùng mã khi gửi lại cùng user/key/amount, 200 WALLET_TOP_UP_GET_SUCCESS khi tra cứu. Không có ví dùng 403 ACCESS_DENIED; yêu cầu thiếu/khác chủ dùng 404 WALLET_TOP_UP_NOT_FOUND; key đã dùng với amount khác dùng 409 IDEMPOTENCY_CONFLICT. Validation, user/phiên và hạ tầng giữ bộ lỗi hiện có. Đây là hợp đồng DESIGN_ONLY, chưa thêm enum/runtime. [Chi tiết nạp](user-wallet-topups.md).
+Ngày 2026-12-06 chốt 201 WALLET_TOP_UP_CREATE_SUCCESS khi tạo mới, 200 cùng mã khi gửi lại cùng user/key/amount, 200 WALLET_TOP_UP_GET_SUCCESS khi tra cứu. Không có ví dùng 403 ACCESS_DENIED; yêu cầu thiếu/khác chủ dùng 404 WALLET_TOP_UP_NOT_FOUND; key đã dùng với amount khác dùng 409 IDEMPOTENCY_CONFLICT. Validation, user/phiên và hạ tầng giữ bộ lỗi hiện có. Đã có enum/runtime và kiểm thử cho ba API nạp. [Chi tiết nạp](user-wallet-topups.md).
 
-IPN VNPAY dùng JSON riêng RspCode/Message của cổng, không áp envelope hoặc bộ lỗi introspection. Mapping chi tiết adapter vẫn cần hoàn thiện trước code. [Hợp đồng IPN](user-wallet-topups.md#wallet-topup-ipn).
+IPN VNPAY dùng JSON riêng RspCode/Message, không áp envelope hoặc bộ lỗi introspection. [P04 chốt ngày 2026-12-07](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) quy định GET IPN đã được ứng dụng xử lý trả HTTP 200: `00` xử lý kết quả hợp lệ sau commit, `02` trùng xác nhận thành công khớp ledger, `01` thiếu yêu cầu, `04` sai tiền, `97` thiếu/sai chữ ký, `99` dữ liệu/hạ tầng/bằng chứng hoặc xung đột chưa xử lý được. `00` không đồng nghĩa thanh toán thành công; không trả `02` chỉ vì yêu cầu đã kết thúc. [Bảng đầy đủ và retry](user-wallet-topups.md#wallet-topup-ipn-responses). Đã triển khai runtime và kiểm thử tự động; chưa thử giao dịch sandbox thật.
 
 ## Quy tắc HTTP status
 

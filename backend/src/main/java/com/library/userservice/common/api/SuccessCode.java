@@ -27,7 +27,9 @@ public enum SuccessCode {
     WALLET_HOLD_SUCCESS(200, "Giữ tiền cọc thành công"),
     WALLET_RELEASE_SUCCESS(200, "Hoàn tiền cọc thành công"),
     WALLET_DEDUCT_SUCCESS(200, "Khấu trừ tiền cọc thành công"),
-    WALLET_GET_SUCCESS(200, "Lấy số dư ví thành công");
+    WALLET_GET_SUCCESS(200, "Lấy số dư ví thành công"),
+    WALLET_TOP_UP_CREATE_SUCCESS(201, "Tạo yêu cầu nạp tiền thành công"),
+    WALLET_TOP_UP_GET_SUCCESS(200, "Lấy trạng thái nạp tiền thành công");
 
     private final int status;
     private final String message;

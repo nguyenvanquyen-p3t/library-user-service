@@ -17,6 +17,9 @@ import com.library.userservice.security.UserAccessTokenService;
 import com.library.userservice.security.UserBearerAuthenticationFilter;
 import com.library.userservice.security.UserSessionAuthenticator;
 import com.library.userservice.wallet.web.WalletDepositController;
+import com.library.userservice.wallet.web.VnpayIpnController;
+import com.library.userservice.wallet.web.WalletTopUpController;
+import com.library.userservice.security.VnpayIpnProtocolFilter;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +35,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 public class ApiSecurityConfiguration {
+    @Bean
+    @Order(1)
+    SecurityFilterChain vnpayIpnSecurityFilterChain(HttpSecurity http, JsonMapper mapper) throws Exception {
+        return stateless(http).securityMatcher(VnpayIpnController.PATH)
+                .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .addFilterBefore(new VnpayIpnProtocolFilter(mapper), AnonymousAuthenticationFilter.class).build();
+    }
+
     @Bean
     @Order(2)
     SecurityFilterChain publicTokenSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -83,6 +95,11 @@ public class ApiSecurityConfiguration {
     SecurityFilterChain userApiSecurityFilterChain(HttpSecurity http, UserAccessTokenService tokens,
             UserSessionAuthenticator sessions, SecurityErrorWriter errors) throws Exception {
         return stateless(http)
+                .headers(headers -> headers.addHeaderWriter((request, response) -> {
+                    String path = request.getServletPath();
+                    if (path.equals(WalletTopUpController.PATH) || path.startsWith(WalletTopUpController.PATH + "/"))
+                        response.setHeader("Cache-Control", "no-store");
+                }))
                 .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions

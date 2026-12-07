@@ -1,6 +1,6 @@
 # Kiến trúc và phạm vi
 
-Tài liệu này mô tả kiến trúc mục tiêu và ranh giới trách nhiệm giữa User Service với Gateway, Admin, Borrow, E-Reading, Google và dịch vụ email. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API giữ, hoàn, khấu trừ cọc đã triển khai. Hai phần mở rộng GET hồ sơ và GET user nội bộ cũng đã triển khai; còn 5 API Wallet `DESIGN_ONLY` trong tổng 31 API theo thiết kế, gồm IPN nạp mới chốt ngày 2026-12-06. Flyway V1–V9 có trong repo và đã áp dụng theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md#user-wallet-design) · [Mô hình dữ liệu](data-model.md) · [Changelog](../changelog.md)
+Tài liệu này mô tả kiến trúc mục tiêu và ranh giới trách nhiệm giữa User Service với Gateway, Admin, Borrow, E-Reading, Google và dịch vụ email. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API giữ, hoàn, khấu trừ cọc đã triển khai. Hai phần mở rộng GET hồ sơ và GET user nội bộ cũng đã triển khai; ba API nạp VNPAY Sandbox và tác vụ hết hạn đã triển khai; còn 2 API VIP `DESIGN_ONLY` trong tổng 31 API theo thiết kế. Flyway V1–V9 có trong repo và đã áp dụng theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md#user-wallet-design) · [Mô hình dữ liệu](data-model.md) · [Changelog](../changelog.md)
 
 ## Ranh giới trách nhiệm
 
@@ -29,7 +29,7 @@ Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài kho�
 | **Borrow Service** | Dùng trạng thái user và hạng hội viên để áp dụng quy định mượn, tính cọc và phí. Gọi User Service để giữ, hoàn hoặc khấu trừ cọc theo trạng thái phiếu. [Hợp đồng cọc](../api/user-wallet-deposits.md) |
 | **E-Reading** | Dùng trạng thái user và hạng hội viên từ GET user nội bộ. Đối chiếu `AccessLevel` để quyết định quyền đọc toàn bộ hoặc đọc thử. [Tra cứu hội viên](../api/internal-membership.md#internal-membership-get) |
 
-Nạp tiền đã chốt [VNPAY Sandbox với thẻ test NCB và IPN riêng](../api/user-wallet-topups.md) ngày 2026-12-06; chưa triển khai adapter hoặc ba API nạp. V10 đã có SQL chuẩn bị schema, chưa áp dụng DB dự án. Giao thức thanh toán VIP, cấu hình môi trường, chi tiết kỹ thuật còn lại, báo cáo Admin và quyền Service JWT mới tiếp tục theo [quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending).
+Nạp tiền đã chốt [VNPAY Sandbox với thẻ test NCB và IPN riêng](../api/user-wallet-topups.md) ngày 2026-12-06; [P01–P06 cho adapter/IPN](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) chốt ngày 2026-12-07 gồm chữ ký/tham chiếu, bằng chứng thời điểm, mapping, đối soát thủ công và giới hạn log, cấu hình cùng tác vụ hết hạn. Adapter, ba API nạp và tác vụ hết hạn đã triển khai, kiểm thử tự động bằng cấu hình giả lập; chưa thử giao dịch sandbox thật. V10 đã có SQL chuẩn bị schema, chưa áp dụng DB dự án. Giao thức thanh toán VIP, cấu hình môi trường thực tế, báo cáo Admin và quyền Service JWT mới tiếp tục theo [quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending).
 
 ## Luồng tích hợp mục tiêu
 
@@ -55,7 +55,7 @@ Các hợp đồng V1 đã chốt gồm [xác thực service và actor Admin](..
 
 `backend/pom.xml` khai báo Java 25 và Spring Boot 4.1.1, cùng Web MVC, Security, Validation, Data JPA, Flyway và PostgreSQL driver. Đây là phiên bản repo đang dùng, không phải tuyên bố về phiên bản mới nhất của các công nghệ.
 
-`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba POST giữ, hoàn, khấu trừ cọc với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
+`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba POST giữ, hoàn, khấu trừ cọc cùng ba API nạp VNPAY Sandbox với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
 
 JWT và user/phiên được xác minh bởi [nền tảng bảo mật](../features/user-security.md); role đọc hiện tại từ database, không chứa trong JWT. Chưa có health endpoint hoặc Actuator.
 

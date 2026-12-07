@@ -4,6 +4,36 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="wallet-topup-implementation"></a>
+
+## Triển khai backend nạp tiền VNPAY Sandbox — ngày 2026-12-07
+
+Sau khi chốt P01–P06, chủ dự án yêu cầu lập kế hoạch rồi triển khai toàn bộ ba API nạp, adapter tạo URL/xác minh IPN, tác vụ hết hạn, kiểm thử hợp đồng/rollback/idempotency/cạnh tranh và đồng bộ OpenAPI/docs. Chỉ dùng cấu hình giả lập/PostgreSQL kiểm thử biệt lập; không áp dụng migration vào DB dự án hoặc thử giao dịch sandbox thật.
+
+- Bổ sung đã xác nhận khi lập kế hoạch: yêu cầu đã `EXPIRED` nhận IPN thất bại/hủy hợp lệ thì giữ `EXPIRED`, không cộng tiền và trả `RspCode=00`. Bằng chứng mâu thuẫn/lỗi xử lý vẫn dùng `99`.
+- Ba API, adapter và tác vụ hết hạn đã triển khai theo D01–D12/P01–P06; tạo mới/gửi lại trả 201/200 sau commit, GET chỉ đọc. Gửi lại dùng yêu cầu đã lưu trước khi xét cấu hình/hạn mức hiện tại.
+- IPN chỉ mở đúng path, chặn method khác GET trước nghiệp vụ. Điều phối ngoài transaction xác nhận sau commit, lỗi ghi/COMMIT rollback và trả `99`. Giữ thứ tự khóa nguồn/mã giao dịch → yêu cầu → ví và bất biến số dư/ledger.
+- Toàn bộ **368 test đạt**, 0 lỗi/0 bỏ qua trên PostgreSQL 18.4 tạm biệt lập với Flyway V1–V10, RSA/merchant/secret/URL giả. Runtime **29/31 IMPLEMENTED**, còn hai API VIP `DESIGN_ONLY`. V1–V10 và 12 bảng giữ nguyên, V10 chưa áp dụng DB dự án.
+
+[Implementation và giới hạn](../api/user-wallet-topups.md#implementation-và-kiểm-thử) · [Kết quả kiểm thử](../guides/development.md#kết-quả-kiểm-thử-mới-nhất). Các xác nhận cùng ngày bên dưới giữ hiện trạng tại thời điểm chốt trước khi yêu cầu code.
+
+<a id="wallet-topup-adapter-decision"></a>
+
+## Adapter/IPN VNPAY Sandbox — chốt P01–P06 ngày 2026-12-07
+
+Chủ dự án đồng ý toàn bộ đề xuất P01–P06 sau khi rà soát adapter/IPN, gồm giới hạn đối soát thủ công và lưu bằng chứng của bản demo. Giữ D01–D12 và schema V10 hiện có. Lần này ghi nhận quyết định và đồng bộ tài liệu; chưa triển khai code, áp dụng migration hoặc thử giao dịch sandbox. [Hợp đồng chi tiết](../api/user-wallet-topups.md#wallet-topup-adapter)
+
+| ID | Quyết định đã xác nhận |
+| --- | --- |
+| P01 | PAY 2.1.0/HMAC-SHA512; `vnp_TxnRef` là `WT` + UUID bỏ dấu gạch nối, `vnp_OrderInfo` là `Nap vi <UUID bỏ dấu gạch nối>`. Dùng `pay`, `VND`, `other`, `vn`, `VNBANK` để người dùng chọn NCB tại cổng. Số tiền nhân 100 bằng số nguyên có kiểm tra, Return URL cố định theo môi trường. Từ chối tham số lặp/encoding hỏng; ký toàn bộ `vnp_*` trừ `vnp_SecureHash`/`vnp_SecureHashType`, sắp tên tăng dần và form URL-encode đúng một lần. Luôn xác minh HMAC-SHA512 trước nghiệp vụ, không chọn thuật toán theo query. IPN không bắt buộc có `vnp_CurrCode`; ràng buộc VND từ yêu cầu đã lưu. Mã giao dịch giữ dạng chuỗi, phải hợp lệ và khác `"0"` khi ghi có. |
+| P02 | Dùng `vnp_PayDate` trong dữ liệu đã xác minh chữ ký làm bằng chứng thời điểm thanh toán; bắt buộc khi kết quả thành công. Parse nghiêm ngặt `yyyyMMddHHmmss` theo GMT+7 rồi chuyển UTC. `CreatedAt` chính xác tới giây, `ExpiresAt = CreatedAt + 15 phút`. Chỉ tự động ghi có khi `CreatedAt <= paidAt < ExpiresAt` và `paidAt` không sau thời điểm backend nhận IPN; không dùng dung sai JWT. Đến muộn vẫn áp dụng nếu thanh toán trong hạn; thiếu/sai ngày hoặc ngoài hạn chuyển đối soát. |
+| P03 | Mapping đầy đủ tại [bảng kết quả](../api/user-wallet-topups.md#wallet-topup-result-mapping): chỉ `00/00` được xét ghi có, `24/02` hủy, `11/02` hết hạn và nhóm lỗi đã nêu với status `02` thất bại. Chưa hoàn tất cho phép retry; nghi ngờ, đảo/hoàn tiền, mã lạ hoặc mâu thuẫn chuyển đối soát. Thất bại/hủy chỉ chuyển yêu cầu còn `PENDING`; thành công hợp lệ có thể chuyển từ `FAILED`/`CANCELLED`/`EXPIRED` sang `SUCCEEDED`. Không hạ `SUCCEEDED` hoặc tự trừ lại ví. |
+| P04 | GET IPN đã được ứng dụng xử lý trả HTTP 200/JSON riêng `RspCode`/`Message`, theo [bảng phản hồi](../api/user-wallet-topups.md#wallet-topup-ipn-responses). `00` xác nhận xử lý kết quả hợp lệ sau commit, không đồng nghĩa thanh toán thành công. Chỉ dùng `02` cho xác nhận thành công gửi lại khớp yêu cầu/nguồn/mã giao dịch/amount/ledger. Dùng `01` thiếu yêu cầu, `04` sai tiền, `97` thiếu/sai chữ ký, `99` cho dữ liệu thiếu/lặp, merchant sai, DB/commit lỗi, tràn số dư hoặc bằng chứng/xung đột cần đối soát. Không trả đã xử lý để che lỗi. |
+| P05 | Giữ V10, chưa thêm bảng/cột lưu IPN hoặc `paidAt`. Ngoại lệ không cộng tiền, trả mã theo P04 và ghi cảnh báo có mã yêu cầu, nguồn/mã giao dịch, amount, hai mã kết quả, `paidAt`, thời điểm nhận và lý do; không ghi chữ ký/secret/URL thanh toán đầy đủ. Người vận hành tra merchant sandbox và DB, hoàn tiền thủ công qua cổng khi cần; không tự sửa ledger/cộng tiền để bỏ kiểm tra. Chủ dự án chấp nhận log không phải kho bằng chứng bền vững, demo cần người theo dõi. Nếu cần đối soát bền vững phải thiết kế migration mới trước phần đó. |
+| P06 | Tên cấu hình đã chốt: `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL`; backend chỉ dùng URL thanh toán sandbox. Thiếu cấu hình vẫn khởi động, tạo yêu cầu mới trả 503 trước ghi DB, GET vẫn đọc được. IP lấy từ kết nối; cấu hình proxy tin cậy khi dựng demo qua proxy/tunnel. Tác vụ hết hạn mỗi 60 giây, tối đa 100 yêu cầu/lượt, transaction ngắn với `FOR UPDATE SKIP LOCKED`. Merchant/HTTPS IPN/Return URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động. |
+
+Ba API nạp vẫn `DESIGN_ONLY`; runtime **26/31 IMPLEMENTED**, 12 bảng nghiệp vụ, V10 chưa áp dụng DB dự án. Cấu hình/URL thực tế tiếp tục ở [phần môi trường còn mở](open-decisions.md#wallet-topup-pending). Chọn VNPAY cho nạp không chốt thanh toán VIP.
+
 <a id="wallet-topup-v10-decision"></a>
 
 ## Migration V10 cho nạp tiền — chốt và yêu cầu tạo ngày 2026-12-06

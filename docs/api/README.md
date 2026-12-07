@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **31 API**. Hiện có **26 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc, khấu trừ cọc, GET ví Admin và PATCH hội viên. Phần Wallet còn **5 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **31 API**. Hiện có **29 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc, khấu trừ cọc, GET ví Admin, PATCH hội viên và ba API nạp VNPAY Sandbox. Phần Wallet còn **2 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -47,14 +47,14 @@ Phạm vi gồm hai phần mở rộng V1 đã triển khai và 11 API mới, ba
 | [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |
 | [GET /api/v1/internal/users/{id}/wallet](internal-membership.md#internal-admin-wallet-get) | Admin xem số dư ví |
 | [PATCH /api/v1/internal/users/{id}/membership](internal-membership.md#internal-admin-membership-patch) | Admin nâng/hạ hạng hội viên |
-
-### 5 API mới `DESIGN_ONLY`
-
-| Method và đường dẫn | Luồng |
-| --- | --- |
 | [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
 | [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
 | [GET /api/v1/payments/vnpay/top-ups/ipn](user-wallet-topups.md#wallet-topup-ipn) | Nhận kết quả VNPAY Sandbox, bắt buộc xác minh chữ ký |
+
+### 2 API mới `DESIGN_ONLY`
+
+| Method và đường dẫn | Luồng |
+| --- | --- |
 | [POST /api/v1/users/me/membership/purchases](user-membership-purchases.md#membership-purchase-create) | Tạo đơn mua/gia hạn VIP |
 | [GET /api/v1/users/me/membership/purchases/{purchaseId}](user-membership-purchases.md#membership-purchase-get) | Tra cứu đơn VIP |
 

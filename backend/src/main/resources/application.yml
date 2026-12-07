@@ -47,6 +47,14 @@ springdoc:
     persist-authorization: false
 
 app:
+  wallet:
+    top-up:
+      merchant-code: ${VNPAY_TMN_CODE:}
+      hash-secret: ${VNPAY_HASH_SECRET:}
+      return-url: ${VNPAY_RETURN_URL:}
+      min-amount: ${WALLET_TOP_UP_MIN_AMOUNT:5000}
+      max-amount: ${WALLET_TOP_UP_MAX_AMOUNT:5000000}
+      expiration-enabled: true
   google:
     allowed-client-ids: "${GOOGLE_ALLOWED_CLIENT_IDS:}"
     allowed-presenter-client-ids: "${GOOGLE_ALLOWED_PRESENTER_CLIENT_IDS:}"

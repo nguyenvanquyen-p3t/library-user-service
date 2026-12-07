@@ -14,7 +14,7 @@ Hạng hội viên phục vụ quyền lợi đọc và mượn sách. Role `REA
 
 ## Ví tiền cọc và gói VIP
 
-- **Demo nạp tiền chốt ngày 2026-12-06:** [VNPAY Sandbox với thẻ test NCB](../api/user-wallet-topups.md), chưa dùng tiền thật hoặc bắt buộc QR. Thêm IPN nhận kết quả và duyệt phạm vi V10; ba API nạp chưa triển khai; [V10](data-model.md#wallet-topup-v10-design) đã có SQL, chưa áp dụng DB dự án.
+- **Demo nạp tiền chốt ngày 2026-12-06:** [VNPAY Sandbox với thẻ test NCB](../api/user-wallet-topups.md), chưa dùng tiền thật hoặc bắt buộc QR. Thêm IPN nhận kết quả và duyệt phạm vi V10; ba API nạp và tác vụ hết hạn đã triển khai ngày 2026-12-07, chưa thử giao dịch sandbox thật; [V10](data-model.md#wallet-topup-v10-design) đã có SQL, chưa áp dụng DB dự án.
 - **Nạp tiền (`TOPUP`).** [Migration V8](data-model.md#wallet-topup-storage) tạo bảng `WalletTopUps` để User Service lưu yêu cầu nạp. Theo thiết kế API, khi thanh toán được xác nhận, service cộng tiền vào `Wallets.AvailableBalance` và ghi giao dịch vào `WalletTransactions`. Độc giả có thể tra cứu yêu cầu của mình, xem hai số dư và lịch sử giao dịch ví. [Hợp đồng nạp tiền](../api/user-wallet-topups.md) · [Chi tiết nạp tiền còn mở](../decisions/open-decisions.md#wallet-topup-pending)
 - **Mua hoặc gia hạn VIP.** [Migration V9](data-model.md#membership-purchase-storage) tạo bảng `MembershipPurchases`. Theo thiết kế API, User Service cập nhật `MembershipTier` cùng `VipExpiredAt` sau khi xác minh thanh toán. Admin quản lý cấu hình `MembershipPackages`, gồm giá, thời hạn, số sách và số ngày được mượn, tỷ lệ giảm cọc và giới hạn đọc thử theo hạng. [Hợp đồng VIP](../api/user-membership-purchases.md)
 

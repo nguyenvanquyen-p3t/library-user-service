@@ -134,13 +134,14 @@ class ApiDocumentationTests {
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
                                 "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
-                                "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership")
+                                "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership",
+                                "createMyWalletTopUp", "getMyWalletTopUp", "receiveVnpayWalletTopUpIpn")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(26);
+        assertThat(count).isEqualTo(29);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -186,6 +187,28 @@ class ApiDocumentationTests {
         var yaml = get("/v3/api-docs.yaml");
         assertThat(yaml.statusCode()).isEqualTo(200);
         assertThat(yaml.body()).contains("introspectUserAccessToken");
+    }
+
+    @Test
+    void publishesTopUpIdempotencyEvidenceAndSeparateIpnProtocol() throws Exception {
+        var document = mapper.readTree(get("/v3/api-docs").body());
+        var create = document.at("/paths/~1api~1v1~1users~1me~1wallet~1top-ups/post");
+        assertThat(create.path("operationId").asText()).isEqualTo("createMyWalletTopUp");
+        assertThat(create.at("/parameters/0/name").asText()).isEqualTo("Idempotency-Key");
+        assertThat(create.at("/parameters/0/required").asBoolean()).isTrue();
+        assertThat(create.path("responses").has("201")).isTrue(); assertThat(create.path("responses").has("200")).isTrue();
+        assertThat(create.at("/security/0/UserAccessToken").isArray()).isTrue();
+        var read = document.at("/paths/~1api~1v1~1users~1me~1wallet~1top-ups~1{topUpId}/get");
+        assertThat(read.path("operationId").asText()).isEqualTo("getMyWalletTopUp");
+        var ipn = document.at("/paths/~1api~1v1~1payments~1vnpay~1top-ups~1ipn/get");
+        assertThat(ipn.path("operationId").asText()).isEqualTo("receiveVnpayWalletTopUpIpn");
+        assertThat(ipn.path("security").isEmpty()).isTrue();
+        assertThat(ipn.path("description").asText()).contains("HMAC-SHA512", "paidAt", "sau commit");
+        assertThat(ipn.at("/responses/405/headers/Allow/schema/enum/0").asText()).isEqualTo("GET");
+        var response = document.at("/components/schemas/VnpayTopUpIpnResponse");
+        assertThat(response.path("required")).extracting(JsonNode::asText).containsExactlyInAnyOrder("RspCode", "Message");
+        assertThat(response.at("/properties/RspCode/enum")).extracting(JsonNode::asText).containsExactlyInAnyOrder("00", "01", "02", "04", "97", "99");
+        assertThat(response.path("properties").has("success")).isFalse();
     }
 
     @Test

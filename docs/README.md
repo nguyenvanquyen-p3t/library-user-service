@@ -2,7 +2,7 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-06)
+## Hiện trạng tổng quan (2026-12-07)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
@@ -10,12 +10,16 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Migration V10** | Đã có SQL chuẩn bị nạp tiền sandbox; khóa và yêu cầu WalletTopUps rỗng. Chưa áp dụng vào DB dự án; không thêm bảng hoặc API. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **5 API `DESIGN_ONLY`** (ba API nạp, gồm IPN mới, và hai API VIP). Tổng hiện trạng là **26/31 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. Ba API nạp VNPAY Sandbox và tác vụ hết hạn đã triển khai. Còn **2 API `DESIGN_ONLY`** (tạo/tra cứu đơn VIP). Tổng hiện trạng là **29/31 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
 
-Ngày 2026-12-06 đã chốt [nạp tiền demo VNPAY Sandbox/thẻ test NCB](decisions/confirmed-decisions.md#wallet-topup-sandbox-decision), sau đó chủ dự án duyệt cấu trúc và yêu cầu tạo [V10](design/data-model.md#wallet-topup-v10-design). SQL đã có trong repo; chưa áp dụng DB dự án hoặc triển khai API/thử thanh toán.
+Ngày 2026-12-06 đã chốt [nạp tiền demo VNPAY Sandbox/thẻ test NCB](decisions/confirmed-decisions.md#wallet-topup-sandbox-decision), sau đó chủ dự án duyệt cấu trúc và yêu cầu tạo [V10](design/data-model.md#wallet-topup-v10-design). SQL đã có trong repo; chưa áp dụng DB dự án trong đợt tạo migration; ba API nạp được triển khai tiếp ngày 2026-12-07, chưa thử thanh toán sandbox thật.
+
+Ngày 2026-12-07 chốt [P01–P06 cho adapter/IPN](decisions/confirmed-decisions.md#wallet-topup-adapter-decision): tham chiếu/chữ ký, bằng chứng thời điểm, mapping kết quả và phản hồi, đối soát thủ công với giới hạn lưu bằng chứng, cấu hình và tác vụ hết hạn. Sau bước chốt, ba API nạp, adapter và tác vụ hết hạn đã triển khai theo yêu cầu tiếp theo; runtime có 29/31 API. Kiểm thử tự động dùng PostgreSQL biệt lập/cấu hình giả lập, chưa thử giao dịch sandbox thật. Còn chuẩn bị môi trường trước thử sandbox.
 
 Ngày 2026-12-06 đã kiểm thử migration V10 và toàn bộ **315 test** trên PostgreSQL 18.4 tạm biệt lập, 0 lỗi/0 bỏ qua; không áp dụng migration vào database dự án. [Kết quả kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất) · [Changelog](changelog.md)
+
+Ngày 2026-12-07 toàn bộ **368 test** đạt, 0 lỗi/0 bỏ qua với ba API nạp và tác vụ hết hạn trên PostgreSQL 18.4 tạm biệt lập, cấu hình VNPAY/RSA giả. Chưa thử giao dịch sandbox thật; V10 vẫn chưa áp dụng DB dự án. [Quyết định triển khai](decisions/confirmed-decisions.md#wallet-topup-implementation).
 
 ## Cấu trúc thư mục `docs/`
 
@@ -44,7 +48,7 @@ Ngày 2026-12-06 đã kiểm thử migration V10 và toàn bộ **315 test** tr�
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, cùng nền tảng backend và migration V1–V10 trong repo. V1–V9 đã áp dụng theo xác nhận; V10 chưa áp dụng vào database dự án.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, ba API nạp VNPAY Sandbox cùng tác vụ hết hạn, nền tảng backend và migration V1–V10 trong repo. V1–V9 đã áp dụng theo xác nhận; V10 chưa áp dụng vào database dự án.
 - **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.
