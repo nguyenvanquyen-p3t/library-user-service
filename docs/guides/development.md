@@ -18,6 +18,8 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+- **2026-12-06 — Migration V10 chuẩn bị nạp tiền sandbox.** Nhóm `WalletTopUpMigrationTests` đạt 3 ca; toàn bộ suite đạt **315 test**, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V10. Kiểm tra nâng từ V9 có dữ liệu user/ví/cọc/ledger/phiên/token/đơn VIP nhưng không có yêu cầu nạp; xác minh ba cột NOT NULL/không default, UNIQUE theo user/key, CHECK hạn/URL/status, index PENDING, credit/FK/ledger append-only và ghi có sau hạn. Hai ca từ chối V10 với yêu cầu PENDING/SUCCEEDED xác nhận rollback giữ dữ liệu, schema và Flyway history ở V9. Dùng Java 25/Maven Wrapper offline, cache `backend/target/uc05-maven-cache`, bỏ import `.env`, pool tối đa 5 kết nối/context và JVM tmp `backend/target/v10-jvm-tmp`. V1–V9 không sửa; không áp dụng vào DB dự án hoặc triển khai API nạp. [Schema V10](../design/data-model.md#wallet-topup-v10-design)
+
 - **2026-12-05 — PATCH hội viên Admin.** Toàn bộ **312 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Bổ sung 6 service test, 7 HTTP test, 10 integration test và 1 test OpenAPI: kiểm tra actor/READER, hạ FREE giữ hạn, đặt lại hạn VIP, validation sau khóa, rollback cả COMMIT, audit sau commit, giữ ví/cọc/phiên/token và cạnh tranh membership/status. Lượt đạt dùng Java 25/Maven Wrapper, cache Maven cục bộ `backend/target/uc05-maven-cache`, pool tối đa 5 kết nối/context, bỏ import `.env` và thư mục JVM tạm `backend/target/internal-membership-jvm-tmp`. OpenAPI runtime có 26 operation `IMPLEMENTED`, còn 4 API thanh toán `DESIGN_ONLY`. [Hợp đồng PATCH hội viên](../api/internal-membership.md#internal-admin-membership-patch)
 
 - **2026-12-05 — GET ví Admin.** Toàn bộ **288 test** đạt, 0 lỗi, 0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập với Flyway V1–V9. Bổ sung 3 service test, 6 HTTP test, 4 integration test và 1 test OpenAPI: kiểm tra không cần xác thực service/actor, hai lỗi 404, số dư chuỗi đến giới hạn BIGINT, user BANNED, transaction READ_COMMITTED/readOnly và không ghi dữ liệu. Cập nhật các kỳ vọng số lượng operation trong test hồi quy. Lượt đạt dùng pool tối đa 5 kết nối mỗi context và `-DargLine=-Djava.io.tmpdir=<thư mục backend/target/admin-wallet-jvm-tmp>` để JVM kiểm thử dùng thư mục tạm trong workspace. OpenAPI runtime có 25 operation `IMPLEMENTED`, đặc tả Wallet còn 5 operation `DESIGN_ONLY`. Đã kiểm tra liên kết/anchor, JSON, tham chiếu YAML và diff. [Hợp đồng GET ví Admin](../api/internal-membership.md#internal-admin-wallet-get)
@@ -62,11 +64,39 @@ Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#defe
 
 GET lịch sử ví và ba API giữ/hoàn/khấu trừ cọc đã có kiểm thử tích hợp trên PostgreSQL thật, gồm snapshot danh sách, ownership, khóa ví, idempotency, rollback và cạnh tranh. Hai phần mở rộng GET đã kiểm tra hạng VIP hiệu lực tại biên hết hạn. Các kết quả đã chạy nằm ở [mục kiểm thử hiện có](#kiểm-thử-hiện-có).
 
-Khi triển khai bốn API Wallet còn lại (tạo/tra cứu yêu cầu nạp và tạo/tra cứu đơn VIP), cần bổ sung kiểm thử theo hợp đồng được chốt, gồm:
+Khi triển khai năm API Wallet còn lại (tạo/tra cứu yêu cầu nạp, IPN VNPAY và tạo/tra cứu đơn VIP), cần bổ sung kiểm thử theo hợp đồng được chốt, gồm:
 - Khóa dòng `Wallets` khi nhiều giao dịch ví đồng thời trên cùng user.
 - Idempotency của xác nhận thanh toán, bảo đảm mỗi yêu cầu nạp hoặc đơn VIP chỉ áp dụng một lần.
 - Bảo toàn bất biến `HeldBalance = SUM(DepositHolds.RemainingAmount)` và từ chối `UPDATE`/`DELETE` trên `WalletTransactions`.
 - Kiểm tra quyền lợi VIP theo `MembershipTier = VIP` và `VipExpiredAt > now`.
+
+<a id="wallet-topup-plan"></a>
+
+## Kế hoạch nạp tiền demo đã duyệt ngày 2026-12-06
+
+**API/adapter/tác vụ hết hạn chưa triển khai.** V10 sau đó đã có SQL và kiểm thử migration riêng; xem kết quả mới nhất phía trên. [D01–D12 đã chốt](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision) · [Hợp đồng](../api/user-wallet-topups.md) · [V10](../design/data-model.md#wallet-topup-v10-design). Luồng dùng VNPAY Sandbox/thẻ test NCB, không dùng tiền thật. Giữ kết quả 312 test ngày 2026-12-05 như bằng chứng lịch sử.
+
+| Bước | Công việc sau khi được yêu cầu code | Điều kiện hoàn thành |
+| --- | --- | --- |
+| 1 | Hoàn thiện thiết kế adapter IPN; V10 đã chốt guard bảng rỗng, không backfill; cấp cấu hình sandbox qua kênh phù hợp | Xử lý rõ các mục còn lại tại open-decisions, không suy ra từ ví dụ |
+| 2 | V10 đã có SQL, không áp dụng DB dự án trong đợt tạo migration | Chỉ nâng khi WalletTopUps rỗng; giữ dữ liệu nghiệp vụ khác, dừng/rollback khi có yêu cầu cũ; không sửa V1–V9 |
+| 3 | Repository JDBC, service, DTO/controller cho POST/GET | Bearer/ownership, kiểm tra lại phiên sau khóa user, UNIQUE user/key, chỉ trả sau commit |
+| 4 | Adapter URL/IPN, chain đúng path, transaction ghi có và tác vụ hết hạn | Chữ ký/tham chiếu/amount/thời điểm đúng; một lần ghi có, rollback toàn bộ; không giữ khóa DB khi chờ mạng |
+| 5 | Test tự động rồi giao dịch sandbox khi có môi trường | Báo cáo riêng kết quả tự động và kiểm tra xuyên suốt với cổng |
+| 6 | Chuyển ba operation đã triển khai sang OpenAPI runtime, cập nhật docs/changelog | Số lượng dự kiến 29 runtime/2 DESIGN_ONLY trong tổng 31 nếu cả ba API nạp hoàn tất; không ghi IMPLEMENTED trước đó |
+
+| Nhóm kiểm thử dự kiến | Ca cần kiểm chứng |
+| --- | --- |
+| Hợp đồng/xác thực | Amount sai kiểu/định dạng/hạn mức; key UUID thiếu/sai/lặp; trường lạ; token/phiên mất hiệu lực; ví thiếu; yêu cầu khác chủ |
+| Gửi lại POST | Cùng key/amount, khác amount, hai user cùng key; POST đồng thời; mất response sau commit; gửi lại khi thành công/hết hạn, không đổi URL/hạn |
+| Adapter | Canonicalization/chữ ký sai, merchant sai, query lặp/thiếu; mục đích/mã yêu cầu sai; amount nhân 100 chính xác; múi giờ GMT+7/UTC; Return không tự ghi có |
+| Ghi có/cạnh tranh | IPN trùng hoặc đồng thời; mã giao dịch dùng cho hai yêu cầu; mã khác cho yêu cầu thành công; nạp đồng thời HOLD/RELEASE; số dư gần BIGINT; HeldBalance và tổng cọc giữ nguyên |
+| Rollback | Lỗi ghi ví, ledger, yêu cầu hoặc COMMIT không cập nhật một phần và không xác nhận thành công |
+| Vòng đời | Thất bại/hủy/hết hạn; tác vụ hết hạn cạnh tranh IPN; thành công trong hạn nhưng IPN đến muộn; bằng chứng ngoài hạn/mâu thuẫn; user BANNED sau lúc bắt đầu |
+| Hồi quy/migration | V10 trên DB mới/nâng từ V9 có dữ liệu; giữ ledger append-only/FK; chạy toàn bộ suite trên UserDB_test, khóa RSA/SMTP/JWKS giả lập như hiện có |
+| Sandbox xuyên suốt | NCB test thành công và lỗi/hủy; HTTPS IPN tới được backend; GET/ledger/số dư khớp, Return trước IPN không báo đã cộng |
+
+Dùng Java 25/Maven Wrapper từ backend/. Test dữ liệu chỉ trên UserDB_test riêng có credentials đã chuẩn bị; không dùng DB dự án hoặc dọn token để vượt V6. Không chạy suite/migration chỉ vì cập nhật docs. Tác vụ hết hạn yêu cầu nạp tách khỏi cleanup token/phiên vẫn chưa triển khai. [Điều kiện môi trường demo](local-development.md#wallet-topup-sandbox-setup)
 
 ## Khi sửa tài liệu
 

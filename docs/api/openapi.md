@@ -8,7 +8,7 @@ Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagge
 
 [OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **4 API `DESIGN_ONLY`**. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) mô tả GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. [OpenAPI thiết kế Wallet](user-wallet-design.yaml) có **5 API `DESIGN_ONLY`**, gồm IPN nạp mới chốt ngày 2026-12-06. Ba API nạp theo [hợp đồng demo VNPAY Sandbox](user-wallet-topups.md); runtime vẫn 26 operation, chưa thêm code/migration. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
 25 operation dùng envelope. Introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 

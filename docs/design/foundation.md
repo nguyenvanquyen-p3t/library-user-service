@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Bốn API Wallet còn lại, Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
+Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Năm API Wallet còn lại (gồm IPN nạp mới chốt ngày 2026-12-06), Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Package và trách nhiệm
 

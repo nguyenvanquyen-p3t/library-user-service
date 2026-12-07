@@ -4,6 +4,46 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="wallet-topup-v10-decision"></a>
+
+## Migration V10 cho nạp tiền — chốt và yêu cầu tạo ngày 2026-12-06
+
+Sau bước chốt D01–D12/cập nhật docs, chủ dự án chấp nhận cấu trúc V10 cụ thể và yêu cầu tạo migration:
+
+- Mở rộng riêng WalletTopUps với IdempotencyKey UUID NOT NULL, ExpiresAt TIMESTAMPTZ NOT NULL và PaymentUrl TEXT NOT NULL, không đặt default; URL không trắng.
+- UNIQUE theo UserId/IdempotencyKey; CHECK ExpiresAt > CreatedAt; backend sẽ đặt hạn 15 phút, không đưa TTL hoặc hạn mức cấu hình vào CHECK SQL.
+- Mở rộng status nhận PENDING/SUCCEEDED/FAILED/CANCELLED/EXPIRED. Giữ CK_WalletTopUps_Credit, UNIQUE/FK thanh toán và các constraint V8 khác; PaymentTransactionId chỉ tham chiếu ledger đã ghi có.
+- Index IDX_WalletTopUps_Pending_ExpiresAt trên ExpiresAt/Id, chỉ cho status PENDING. Không thêm bảng, trigger, endpoint hoặc scheduler trong đợt tạo migration.
+- V10 khóa WalletTopUps ACCESS EXCLUSIVE, kiểm tra bảng hoàn toàn rỗng trước DDL. Có bất kỳ yêu cầu nào, kể cả SUCCEEDED, phải dừng/rollback; không tự xóa, thu hồi, sinh key/URL hoặc backfill giả. Các bảng khác vẫn được phép có dữ liệu; không yêu cầu RefreshTokens rỗng lại khi V6 đã áp dụng.
+- Không đặt CreditedAt <= ExpiresAt vì backend có thể ghi có sau hạn từ IPN đến muộn, nếu thanh toán thực tế hợp lệ trong hạn. PaymentUrl giữ trong DB khi kết thúc, API sau này trả payment null theo hợp đồng.
+
+[V10 đã có trong repo](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql); chạy transaction của Flyway, không chạy từng statement thủ công. Không sửa V1–V9. Việc yêu cầu tạo migration không phải xác nhận đã áp dụng V10 vào database dự án; lần này chỉ kiểm thử trên PostgreSQL biệt lập. [Schema V10](../design/data-model.md#wallet-topup-v10-design) · [Kết quả kiểm thử](../guides/development.md#kết-quả-kiểm-thử-mới-nhất)
+
+<a id="wallet-topup-sandbox-decision"></a>
+
+## Nạp tiền demo VNPAY Sandbox — chốt ngày 2026-12-06
+
+Chủ dự án chấp nhận đề xuất D01–D12, làm rõ demo dùng **thẻ test NCB trên VNPAY Sandbox**, không quét QR hoặc trả tiền thật trong đợt này, và yêu cầu cập nhật docs. Đây là xác nhận thiết kế/kế hoạch; **chưa yêu cầu triển khai code, tạo/chạy V10 hoặc giao dịch sandbox trong lần cập nhật này**. Giữ nguyên các xác nhận lịch sử bên dưới. [Hợp đồng nạp tiền](../api/user-wallet-topups.md) · [Thiết kế V10](../design/data-model.md#wallet-topup-v10-design) · [Kế hoạch](../guides/development.md#wallet-topup-plan)
+
+| ID | Quyết định được chấp nhận |
+| --- | --- |
+| D01 | Một merchant VNPAY Sandbox cho đợt đầu, dùng trang thanh toán của cổng với thẻ test NCB. Production để bước cấu hình/nghiệm thu sau; không dùng tiền thật. |
+| D02 | Hạn mức sandbox mặc định 5.000–5.000.000 VND/lần, cấu hình theo môi trường. Giữ amount dạng chuỗi số nguyên VND, lưu BIGINT. |
+| D03 | POST bắt buộc `Idempotency-Key` UUID, phạm vi theo user. Cùng key/amount trả cùng yêu cầu và trạng thái hiện tại, không gia hạn; khác amount dùng 409 IDEMPOTENCY_CONFLICT. Lần nạp mới dùng key mới. |
+| D04 | Hạn cố định 15 phút. Thêm FAILED, CANCELLED, EXPIRED bên cạnh PENDING/SUCCEEDED; tác vụ riêng chuyển PENDING quá hạn sang EXPIRED. Không suy ra hủy chỉ từ việc đóng trình duyệt. |
+| D05 | Thêm GET `/api/v1/payments/vnpay/top-ups/ipn`. Chỉ IPN đã xác minh là nguồn tự động ghi có; Return URL phục vụ quay lại client và GET trạng thái. Xác minh thanh toán vẫn bắt buộc dù Service JWT đang hoãn. |
+| D06 | POST data có topUpId/amount/status/payment. Payment có provider/paymentUrl/expiresAt khi còn chờ và còn hạn; đã kết thúc trả null. GET thêm creditedAt luôn xuất hiện, UTC hoặc null. |
+| D07 | Không có ví trả 403 ACCESS_DENIED, không tự tạo ví. GET yêu cầu thiếu hoặc khác chủ đều dùng 404 WALLET_TOP_UP_NOT_FOUND. Tạo mới dùng 201 WALLET_TOP_UP_CREATE_SUCCESS, gửi lại cùng nội dung dùng 200 cùng mã; GET dùng 200 WALLET_TOP_UP_GET_SUCCESS. |
+| D08 | Thành công hợp lệ đến muộn vẫn áp dụng một lần khi bằng chứng xác nhận thanh toán trong hạn, kể cả đã ghi thất bại/hủy/hết hạn. SUCCEEDED không bị thông báo thất bại đến sau ghi đè. Ngoài hạn hoặc bằng chứng mâu thuẫn cần đối soát. |
+| D09 | Trùng đúng giao dịch dùng lại kết quả; mã khác cho yêu cầu đã thành công, mã đã dùng nơi khác hoặc sai thông tin không được cộng thêm. Cảnh báo theo tham chiếu, đối soát và hoàn tiền thủ công qua cổng; chưa thêm API hoàn tiền. |
+| D10 | IPN thành công hợp lệ vẫn ghi có ví của user đã BANNED hoặc phiên hết hiệu lực sau khi bắt đầu thanh toán. Không mở khóa hay phục hồi phiên/token; hai API người dùng vẫn yêu cầu user/phiên hợp lệ. |
+| D11 | Sandbox dùng retry IPN của cổng và đối soát thủ công khi chưa rõ kết quả. Chưa có QUERYDR tự động; GET chỉ đọc DB, không gọi cổng mỗi lần polling. |
+| D12 | Cho phép thiết kế migration V10 cho key tạo yêu cầu, hạn, thông tin thanh toán cần trả lại và trạng thái mới. Không sửa V1–V9; kiểm tra dữ liệu hiện hữu trước khi chốt SQL/backfill. |
+
+Định danh được chấp nhận: `PaymentSource = VNPAY:SANDBOX:<merchant-code>`, `OperationKey` là mã giao dịch VNPAY xác nhận. Tạo yêu cầu dùng khóa user/kiểm tra lại phiên. Ghi có dùng READ_COMMITTED, khóa thao tác theo nguồn/mã giao dịch → yêu cầu → ví, ghi số dư/lịch sử TOPUP/kết quả cùng transaction; chỉ trả thành công sau commit. HeldBalance giữ nguyên; lỗi phải rollback toàn bộ.
+
+Phạm vi thiết kế tăng từ **30 lên 31 API**, gồm hai API nạp đã có và một IPN mới. Runtime vẫn **26 IMPLEMENTED**; **5 API DESIGN_ONLY** gồm ba API nạp và hai API VIP. V1–V9/12 bảng nghiệp vụ và kết quả kiểm thử lịch sử giữ nguyên. Merchant/secret/URL thực tế chưa được cấp; chi tiết adapter và SQL/backfill cần hoàn thiện, không tự coi đã chốt mọi trường hợp từ ví dụ. Chọn cổng cho nạp không tự chốt cổng/callback của VIP. [Phần còn mở](open-decisions.md#wallet-topup-pending)
+
 ## Phạm vi
 
 <a id="user-wallet-expansion"></a>
