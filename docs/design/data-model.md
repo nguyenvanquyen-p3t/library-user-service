@@ -102,7 +102,7 @@ Khi triển khai dọn token, áp dụng [công thức retention và transaction
 
 - V7 bổ sung mặc định `FREE` và `NULL` trên `Users`, rồi tạo ví số dư `0` cho user hiện hữu có role `READER`. Trigger `TR_UserRoles_CreateReaderWallet` tạo ví khi gán `READER`, kể cả lúc đăng ký Local UC01 hoặc Google UC08. Gán lại role giữ số dư đang có.
 - FK từ ví tới user cho phép xóa cascade ví chưa có khoản giữ hay lịch sử. FK từ khoản giữ và lịch sử tới ví chặn xóa khi đã có bản ghi tham chiếu.
-- Các API `HOLD`, `RELEASE` và `DEDUCT` đã triển khai: mỗi thao tác mới khóa dòng `Wallets` và ghi số dư, `UpdatedAt`, khoản giữ liên quan và lịch sử trong cùng transaction. Service duy trì `HeldBalance` bằng tổng `RemainingAmount` của khoản giữ còn mở. `HOLD` chuyển khả dụng sang đang giữ, `RELEASE` chuyển theo chiều ngược lại, `DEDUCT` giảm tiền đang giữ trong giới hạn `RemainingAmount`. Borrow giữ nguyên mã thao tác khi gửi lại. `TOPUP` tăng số dư khả dụng theo thiết kế nạp tiền chưa triển khai; dùng mã giao dịch thanh toán đã xác nhận để nhận diện lần nạp. [Hợp đồng cọc đã triển khai](../api/user-wallet-deposits.md) · [Thiết kế nạp tiền](../api/user-wallet-topups.md)
+- Các API `HOLD`, `RELEASE` và `DEDUCT` đã triển khai: mỗi thao tác mới khóa dòng `Wallets` và ghi số dư, `UpdatedAt`, khoản giữ liên quan và lịch sử trong cùng transaction. Service duy trì `HeldBalance` bằng tổng `RemainingAmount` của khoản giữ còn mở. `HOLD` chuyển khả dụng sang đang giữ, `RELEASE` chuyển theo chiều ngược lại, `DEDUCT` giảm tiền đang giữ trong giới hạn `RemainingAmount`. Borrow giữ nguyên mã thao tác khi gửi lại. `TOPUP` tăng số dư khả dụng theo luồng nạp tiền đã triển khai ngày 2026-12-07; dùng mã giao dịch thanh toán đã xác nhận để nhận diện lần nạp. [Hợp đồng cọc đã triển khai](../api/user-wallet-deposits.md) · [Thiết kế nạp tiền](../api/user-wallet-topups.md)
 
 **Kiểm tra ngày 2026-11-29.** Flyway áp dụng đủ V1–V7 trên PostgreSQL 18.4 tạm. Lượt Maven cuối đạt 215 test trên `UserDB_test`. Kiểm tra SQL riêng nâng từ V6 có user, phiên và refresh token kiểm chứng backfill đúng role, tạo ví khi gán `READER`, giữ token hiện có và từ chối thao tác trùng, sai chủ ví hoặc sửa lịch sử giao dịch. V7 chưa được áp dụng vào database dự án trong đợt này.
 
@@ -145,7 +145,7 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 
 ## Migration V10 chuẩn bị nạp tiền sandbox
 
-**Có trong repo ngày 2026-12-06; chưa áp dụng vào database dự án.** [V10__extend_wallet_top_ups_for_sandbox.sql](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql) chỉ ALTER WalletTopUps và thêm index, giữ tổng 12 bảng nghiệp vụ. V1–V9 không sửa. Ba API nạp vẫn DESIGN_ONLY. [Quyết định tạo V10](../decisions/confirmed-decisions.md#wallet-topup-v10-decision)
+**Có trong repo ngày 2026-12-06; chưa áp dụng vào database dự án.** [V10__extend_wallet_top_ups_for_sandbox.sql](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql) chỉ ALTER WalletTopUps và thêm index, giữ tổng 12 bảng nghiệp vụ. V1–V9 không sửa. Ba API nạp đã triển khai ngày 2026-12-07; V10 chỉ được áp dụng trên PostgreSQL kiểm thử biệt lập trong đợt triển khai, chưa áp dụng DB dự án. [Quyết định tạo V10](../decisions/confirmed-decisions.md#wallet-topup-v10-decision)
 
 | Thay đổi V10 | Ràng buộc/hành vi |
 | --- | --- |

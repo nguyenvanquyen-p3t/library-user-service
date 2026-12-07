@@ -6,6 +6,8 @@ import com.library.userservice.common.api.FieldViolation;
 import com.library.userservice.common.api.ValidationErrorData;
 import com.library.userservice.common.validation.ValidationCode;
 import com.library.userservice.internal.web.IntrospectionController;
+import com.library.userservice.wallet.web.VnpayIpnController;
+import com.library.userservice.wallet.dto.VnpayIpnResponse;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
@@ -46,6 +48,9 @@ public class ApiExceptionHandler {
         if (exception instanceof org.springframework.security.access.AccessDeniedException) throw exception;
         // 405/415 có thể xảy ra trước khi Spring chọn controller nên selector basePackages không đủ.
         if (!isProjectHandler(request)) throw exception;
+        if (VnpayIpnController.PATH.equals(request.getServletPath()))
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).header("Cache-Control", "no-store")
+                    .body(new VnpayIpnResponse("99", "Payment processing unavailable"));
         var response = IntrospectionController.PATH.equals(request.getServletPath())
                 ? handleIntrospection(exception) : handle(exception);
         if (response.getStatusCode().is5xxServerError())

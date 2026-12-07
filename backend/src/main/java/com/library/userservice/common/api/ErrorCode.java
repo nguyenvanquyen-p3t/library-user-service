@@ -25,6 +25,7 @@ public enum ErrorCode {
     OTP_RATE_LIMITED(429, "Vượt giới hạn gửi mã"),
     USER_NOT_FOUND(404, "Không tìm thấy người dùng"),
     WALLET_NOT_FOUND(404, "Không tìm thấy ví"),
+    WALLET_TOP_UP_NOT_FOUND(404, "Không tìm thấy yêu cầu nạp tiền"),
     DEPOSIT_HOLD_NOT_FOUND(404, "Không tìm thấy khoản giữ cọc"),
     SESSION_NOT_FOUND(404, "Không tìm thấy phiên"),
     INSUFFICIENT_WALLET_BALANCE(409, "Số dư khả dụng không đủ để giữ tiền cọc"),

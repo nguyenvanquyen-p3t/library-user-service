@@ -90,17 +90,21 @@ Flyway tự áp dụng migration trong repo (hiện V1–V10) theo phiên bản 
 
 <a id="wallet-topup-sandbox-setup"></a>
 
-## Chuẩn bị demo nạp tiền — DESIGN_ONLY
+## Nạp tiền VNPAY Sandbox — backend đã triển khai
 
-Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). V10 đã có SQL và yêu cầu WalletTopUps rỗng; chưa áp dụng DB dự án. Chưa có adapter, endpoint nạp/IPN hoặc tác vụ hết hạn; hướng dẫn này là điều kiện chuẩn bị, chưa phải tính năng có thể chạy.
+Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). V10 đã có SQL và yêu cầu WalletTopUps rỗng; chưa áp dụng DB dự án. Adapter, ba API nạp/IPN và tác vụ hết hạn đã triển khai ngày 2026-12-07; kiểm thử tự động dùng PostgreSQL biệt lập và cấu hình giả lập. Chưa chạy giao dịch sandbox thật hoặc áp dụng V10 vào DB dự án.
+
+Ngày 2026-12-07 chốt [P01–P06](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision), gồm tên `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL`. Đã có binding và placeholder trong `.env.example`; `VNPAY_HASH_SECRET` là chuỗi secret do cổng cấp, không dùng định dạng Base64 của khóa OTP/Google. Backend chỉ dùng URL thanh toán sandbox; thiết kế cho phép khởi động khi thiếu cấu hình, tạo yêu cầu mới trả 503 trước ghi DB, GET trạng thái vẫn đọc được. Tác vụ hết hạn đã chốt mỗi 60 giây/tối đa 100 yêu cầu/lượt với `FOR UPDATE SKIP LOCKED`, đã có scheduler; test tắt bằng `app.wallet.top-up.expiration-enabled=false` và gọi service trực tiếp.
 
 - Đăng ký merchant tại [VNPAY Sandbox](https://sandbox.vnpayment.vn/devreg), cấp mã merchant và secret qua cấu hình môi trường khi triển khai; không ghi secret vào Git/docs hoặc gửi trong chat.
 - Chuẩn bị URL HTTPS để cổng gọi đúng GET `/api/v1/payments/vnpay/top-ups/ipn`; localhost đơn thuần không phải địa chỉ cổng truy cập được. Có thể dùng môi trường demo có HTTPS hoặc tunnel được chủ dự án chọn, không tự công khai backend trong lượt docs.
-- Cấu hình Return URL của client; người dùng quay lại rồi GET trạng thái, không tự cộng tiền từ dữ liệu chuyển hướng. Không nhận URL tùy ý từ body tạo nạp.
-- Chạy với database demo/test riêng. Sandbox ghi số dư vào DB đã cấu hình; không dùng DB production cho tiền demo. Hạn mức mặc định 5.000–5.000.000 VND, hạn 15 phút; biến cấu hình backend còn phải hoàn thiện khi triển khai; SQL V10 đã có guard bảng rỗng, không tự xóa/backfill yêu cầu cũ.
+- Cấu hình Return URL của client; người dùng quay lại rồi GET trạng thái, không tự cộng tiền từ dữ liệu chuyển hướng. Không nhận URL tùy ý từ body tạo nạp. IP khách hàng lấy từ kết nối; khi dùng proxy/tunnel, chuẩn bị cấu hình proxy tin cậy trước demo.
+- Chạy với database demo/test riêng. Sandbox ghi số dư vào DB đã cấu hình; không dùng DB production cho tiền demo. Hạn mức mặc định 5.000–5.000.000 VND, hạn 15 phút; hạn mức qua `WALLET_TOP_UP_MIN_AMOUNT`/`WALLET_TOP_UP_MAX_AMOUNT`. SQL V10 đã có guard bảng rỗng, không tự xóa/backfill yêu cầu cũ.
 - Sau khi có code/môi trường, thử thẻ NCB công khai và OTP thử theo [luồng demo](../api/user-wallet-topups.md#phạm-vi-và-luồng-demo); không dùng thẻ/tiền thật. Kiểm tra IPN, ledger, số dư và GET sau giao dịch.
 
 Chưa cấp merchant/secret/URL thực tế trong đợt cập nhật docs. Không tạo/thay `.env` hoặc khóa dự án cho bước chuẩn bị này.
+
+Chuẩn bị người theo dõi và đối soát thủ công qua merchant sandbox/DB theo [P05](../api/user-wallet-topups.md#wallet-topup-reconciliation). Giữ V10, chưa lưu lịch sử IPN/`paidAt` trong DB; log không phải kho bằng chứng bền vững. Merchant/URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động với cấu hình giả lập.
 
 ## Chạy test
 

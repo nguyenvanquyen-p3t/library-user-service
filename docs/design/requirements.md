@@ -31,7 +31,7 @@ Ví dụ HTTP hiện hành đã được tổng hợp tại [16 API gốc](../ap
 
 ## Ranh giới transaction
 
-**Thiết kế nạp tiền demo chốt ngày 2026-12-06, chưa triển khai:** tạo yêu cầu khóa cùng user, kiểm tra lại user/phiên và tuần tự hóa theo key của user; không ghi số dư. IPN sau xác minh dùng READ_COMMITTED, khóa nguồn/mã giao dịch → yêu cầu → ví, cập nhật số dư/ledger/yêu cầu trong cùng transaction; không giữ khóa khi chờ cổng. Tác vụ hết hạn dùng khóa yêu cầu để tuần tự với IPN; GET chỉ đọc. [Hợp đồng và kết quả đến muộn](../api/user-wallet-topups.md#wallet-topup-ipn).
+**Nạp tiền demo chốt D01–D12/P01–P06, triển khai ngày 2026-12-07:** tạo yêu cầu khóa cùng user, kiểm tra lại user/phiên và tuần tự hóa theo key của user; không ghi số dư. IPN sau xác minh dùng READ_COMMITTED, khóa nguồn/mã giao dịch → yêu cầu → ví, cập nhật số dư/ledger/yêu cầu trong cùng transaction; không giữ khóa khi chờ cổng. Tác vụ hết hạn dùng khóa yêu cầu để tuần tự với IPN; GET chỉ đọc. [Hợp đồng và kết quả đến muộn](../api/user-wallet-topups.md#wallet-topup-ipn).
 
 **PATCH hội viên Admin ngày 2026-12-05:** READ_COMMITTED, khóa actor/đích tăng dần như PATCH trạng thái, kiểm tra lại JWT/actor/phiên/ADMIN rồi READER và hạn VIP sau khóa. Cập nhật riêng hai cột hội viên, giữ hạn khi hạ FREE và không ghi lại cùng giá trị. Không đổi phiên/token/ví/cọc; audit sau commit, kể cả không đổi dữ liệu. [Hợp đồng đầy đủ](../api/internal-membership.md#internal-admin-membership-patch).
 
