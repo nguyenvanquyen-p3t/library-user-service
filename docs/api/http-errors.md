@@ -6,6 +6,12 @@ Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã ph�
 
 <a id="status"></a>
 
+## Nạp tiền demo đã chốt, chưa triển khai
+
+Ngày 2026-12-06 chốt 201 WALLET_TOP_UP_CREATE_SUCCESS khi tạo mới, 200 cùng mã khi gửi lại cùng user/key/amount, 200 WALLET_TOP_UP_GET_SUCCESS khi tra cứu. Không có ví dùng 403 ACCESS_DENIED; yêu cầu thiếu/khác chủ dùng 404 WALLET_TOP_UP_NOT_FOUND; key đã dùng với amount khác dùng 409 IDEMPOTENCY_CONFLICT. Validation, user/phiên và hạ tầng giữ bộ lỗi hiện có. Đây là hợp đồng DESIGN_ONLY, chưa thêm enum/runtime. [Chi tiết nạp](user-wallet-topups.md).
+
+IPN VNPAY dùng JSON riêng RspCode/Message của cổng, không áp envelope hoặc bộ lỗi introspection. Mapping chi tiết adapter vẫn cần hoàn thiện trước code. [Hợp đồng IPN](user-wallet-topups.md#wallet-topup-ipn).
+
 ## Quy tắc HTTP status
 
 | Status | Áp dụng |

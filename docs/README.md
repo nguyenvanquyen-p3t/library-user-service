@@ -2,17 +2,20 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-05)
+## Hiện trạng tổng quan (2026-12-06)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
 | **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**. | [Bản đồ API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
 | **Database & Migration** | Flyway **V1–V9 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo xác nhận ngày 2026-11-30 (V7 schema lõi Wallet, V8 `WalletTopUps`, V9 `MembershipPurchases`; không sửa V1–V9). | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
+| **Migration V10** | Đã có SQL chuẩn bị nạp tiền sandbox; khóa và yêu cầu WalletTopUps rỗng. Chưa áp dụng vào DB dự án; không thêm bảng hoặc API. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **4 API `DESIGN_ONLY`**. Tổng hiện trạng là **26/30 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | Đã triển khai GET lịch sử ví, GET ví Admin, PATCH hội viên, các API giữ, hoàn, khấu trừ cọc cùng hai phần mở rộng GET hồ sơ, GET user nội bộ. Còn **5 API `DESIGN_ONLY`** (ba API nạp, gồm IPN mới, và hai API VIP). Tổng hiện trạng là **26/31 API `IMPLEMENTED`**. | [Bản đồ API Wallet](api/README.md#user-wallet-design), [Phạm vi Wallet](design/user-wallet-scope.md), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
 
-Ngày 2026-12-05 đã triển khai PATCH hội viên Admin theo hợp đồng được xác nhận và chạy toàn bộ 312 test trên database kiểm thử PostgreSQL tạm, không lỗi hoặc bỏ qua. [Kết quả kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất) · [Changelog](changelog.md)
+Ngày 2026-12-06 đã chốt [nạp tiền demo VNPAY Sandbox/thẻ test NCB](decisions/confirmed-decisions.md#wallet-topup-sandbox-decision), sau đó chủ dự án duyệt cấu trúc và yêu cầu tạo [V10](design/data-model.md#wallet-topup-v10-design). SQL đã có trong repo; chưa áp dụng DB dự án hoặc triển khai API/thử thanh toán.
+
+Ngày 2026-12-06 đã kiểm thử migration V10 và toàn bộ **315 test** trên PostgreSQL 18.4 tạm biệt lập, 0 lỗi/0 bỏ qua; không áp dụng migration vào database dự án. [Kết quả kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất) · [Changelog](changelog.md)
 
 ## Cấu trúc thư mục `docs/`
 
@@ -41,7 +44,7 @@ Ngày 2026-12-05 đã triển khai PATCH hội viên Admin theo hợp đồng đ
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, cùng nền tảng backend và migration V1–V9 trong repo.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, cùng nền tảng backend và migration V1–V10 trong repo. V1–V9 đã áp dụng theo xác nhận; V10 chưa áp dụng vào database dự án.
 - **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.

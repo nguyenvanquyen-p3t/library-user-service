@@ -119,7 +119,7 @@ Khi triển khai dọn token, áp dụng [công thức retention và transaction
 | `PaymentSource`, `PaymentTransactionId` | `PaymentSource` là chuỗi có ít nhất một ký tự khác khoảng trắng. Cặp nguồn và mã giao dịch là duy nhất và tham chiếu tới `(Source, OperationKey)` trong `WalletTransactions`. |
 | `CreatedAt`, `CreditedAt` | `TIMESTAMPTZ`. `CreatedAt` mặc định theo database. `PENDING` có mã giao dịch và `CreditedAt` đều rỗng. `SUCCEEDED` có đủ hai trường, với `CreditedAt >= CreatedAt`. |
 
-Khi triển khai nạp tiền, khóa yêu cầu nạp và dòng ví, ghi số dư và giao dịch `TOPUP` rồi đặt yêu cầu thành `SUCCEEDED` trong cùng transaction. FK xác nhận giao dịch đã tồn tại. Service đối chiếu đúng chủ ví, loại `TOPUP` và số tiền trước commit. Tên nguồn cụ thể và trạng thái thất bại/hết hạn thuộc [quyết định còn mở](../decisions/open-decisions.md#wallet-topup-pending).
+Khi triển khai nạp tiền, khóa yêu cầu nạp và dòng ví, ghi số dư và giao dịch `TOPUP` rồi đặt yêu cầu thành `SUCCEEDED` trong cùng transaction. FK xác nhận giao dịch đã tồn tại. Service đối chiếu đúng chủ ví, loại `TOPUP` và số tiền trước commit. Nguồn VNPAY Sandbox và trạng thái mới đã [chốt ngày 2026-12-06](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision), cần [V10](#wallet-topup-v10-design); V8 hiện hữu vẫn chỉ hỗ trợ hai trạng thái như bảng trên.
 
 Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên database mới và SQL nâng từ V7 có dữ liệu. [Kết quả kiểm thử](../guides/development.md#kết-quả-kiểm-thử-mới-nhất)
 
@@ -140,3 +140,23 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 Khi triển khai API mua/gia hạn, User Service khóa đơn rồi khóa user. Đọc lại hạn VIP, cập nhật `Users.MembershipTier` và `Users.VipExpiredAt`, ghi tham chiếu thanh toán và đặt đơn `SUCCEEDED` trong cùng transaction. User Service đối chiếu đúng mục đích thanh toán trước khi áp dụng. [Luồng VIP đã chốt](../decisions/confirmed-decisions.md#membership-purchase-flow) · [Chi tiết VIP còn mở](../decisions/open-decisions.md#membership-purchase-pending)
 
 Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên database mới và SQL nâng từ V8 có dữ liệu đã commit. [Kết quả kiểm thử](../guides/development.md#kết-quả-kiểm-thử-mới-nhất)
+
+<a id="wallet-topup-v10-design"></a>
+
+## Migration V10 chuẩn bị nạp tiền sandbox
+
+**Có trong repo ngày 2026-12-06; chưa áp dụng vào database dự án.** [V10__extend_wallet_top_ups_for_sandbox.sql](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql) chỉ ALTER WalletTopUps và thêm index, giữ tổng 12 bảng nghiệp vụ. V1–V9 không sửa. Ba API nạp vẫn DESIGN_ONLY. [Quyết định tạo V10](../decisions/confirmed-decisions.md#wallet-topup-v10-decision)
+
+| Thay đổi V10 | Ràng buộc/hành vi |
+| --- | --- |
+| IdempotencyKey UUID | NOT NULL, không default. UQ_WalletTopUps_UserId_IdempotencyKey bảo đảm cùng user/key chỉ có một yêu cầu; hai user có thể dùng cùng UUID. |
+| ExpiresAt TIMESTAMPTZ | NOT NULL, không default. CK_WalletTopUps_ExpiresAt yêu cầu sau CreatedAt; TTL 15 phút do backend cấp, không tự gia hạn hoặc tính từ thời điểm nhận IPN. |
+| PaymentUrl TEXT | NOT NULL, không default. CK_WalletTopUps_PaymentUrl từ chối chuỗi rỗng/trắng. Backend cấp URL và kiểm soát log; DB không xác minh chữ ký/host thanh toán. Giữ URL sau khi yêu cầu kết thúc, response tương ứng vẫn payment null. |
+| CK_WalletTopUps_Status | Thay CHECK hai trạng thái của V8 bằng PENDING/SUCCEEDED/FAILED/CANCELLED/EXPIRED. Mô tả V8 ở trên vẫn phản ánh schema tại V8. |
+| IDX_WalletTopUps_Pending_ExpiresAt | Index (ExpiresAt, Id) với điều kiện Status = PENDING, hỗ trợ tác vụ hết hạn sau này. Không có scheduler hoặc default TTL trong migration. |
+
+**Điều kiện nâng cấp đã chốt:** trong transaction Flyway, lấy ACCESS EXCLUSIVE trên WalletTopUps, từ chối nếu có bất kỳ bản ghi nào trước khi ALTER. Không tự xóa yêu cầu hoặc backfill key/URL/hạn giả. Các bảng user/ví/cọc/ledger/phiên/token/đơn VIP khác có thể chứa dữ liệu. Không giả định bảng dự án rỗng và không áp dụng V10 vào DB dự án trong đợt này. Nếu bị chặn, dừng và thống nhất phương án chuyển đổi với chủ dự án, không xóa dữ liệu để vượt guard.
+
+CK_WalletTopUps_Credit giữ nguyên: chỉ SUCCEEDED có PaymentTransactionId và CreditedAt, CreditedAt >= CreatedAt. Giữ CHECK amount/nguồn, FK chủ ví và UNIQUE/FK (PaymentSource, PaymentTransactionId) tới ledger. Không dùng cột PaymentTransactionId cho mã giao dịch thất bại. Không thêm CHECK CreditedAt <= ExpiresAt vì ghi có có thể xảy ra sau hạn khi IPN đến muộn hợp lệ.
+
+[WalletTopUpMigrationTests](../../backend/src/test/java/com/library/userservice/wallet/WalletTopUpMigrationTests.java) chạy Flyway thật trên schema riêng của UserDB_test: nâng từ V9 có dữ liệu nghiệp vụ khác, kiểm tra constraint/index mới và constraint V8 còn giữ; hai ca từ chối V10 khi có yêu cầu PENDING hoặc SUCCEEDED, dữ liệu/schema/Flyway history giữ V9. Schema riêng được dọn sau test. [Kết quả thực tế](../guides/development.md#kết-quả-kiểm-thử-mới-nhất)

@@ -8,7 +8,7 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-Toàn bộ 20 API V1 và 4 API Wallet đã triển khai; trong 26 operation runtime, 25 dùng envelope và introspection dùng JSON riêng. Bốn API Wallet còn lại ở trạng thái `DESIGN_ONLY`. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
+Toàn bộ 20 API V1 và 6 API Wallet đã triển khai; trong 26 operation runtime, 25 dùng envelope và introspection dùng JSON riêng. Năm API Wallet còn lại ở trạng thái `DESIGN_ONLY`, gồm IPN VNPAY mới chốt ngày 2026-12-06; IPN sẽ dùng JSON riêng của cổng theo [hợp đồng nạp](user-wallet-topups.md#wallet-topup-ipn), không thay đổi envelope runtime hiện tại. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
 
 Các API dùng envelope luôn trả đủ bốn trường:
 

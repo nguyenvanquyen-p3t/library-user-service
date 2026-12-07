@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **30 API**. Hiện có **26 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc, khấu trừ cọc, GET ví Admin và PATCH hội viên. Phần Wallet còn **4 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Phạm vi đã chốt gồm **31 API**. Hiện có **26 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc, khấu trừ cọc, GET ví Admin và PATCH hội viên. Phần Wallet còn **5 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -35,7 +35,7 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 
 ## Phạm vi Wallet
 
-Phạm vi gồm hai phần mở rộng V1 đã triển khai và 10 API mới. [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+Phạm vi gồm hai phần mở rộng V1 đã triển khai và 11 API mới, bao gồm IPN nạp tiền được chốt ngày 2026-12-06. [Quyết định nạp tiền demo](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision). [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 
 ### API mới `IMPLEMENTED`
 
@@ -48,12 +48,13 @@ Phạm vi gồm hai phần mở rộng V1 đã triển khai và 10 API mới. [O
 | [GET /api/v1/internal/users/{id}/wallet](internal-membership.md#internal-admin-wallet-get) | Admin xem số dư ví |
 | [PATCH /api/v1/internal/users/{id}/membership](internal-membership.md#internal-admin-membership-patch) | Admin nâng/hạ hạng hội viên |
 
-### 4 API mới `DESIGN_ONLY`
+### 5 API mới `DESIGN_ONLY`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
 | [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
 | [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
+| [GET /api/v1/payments/vnpay/top-ups/ipn](user-wallet-topups.md#wallet-topup-ipn) | Nhận kết quả VNPAY Sandbox, bắt buộc xác minh chữ ký |
 | [POST /api/v1/users/me/membership/purchases](user-membership-purchases.md#membership-purchase-create) | Tạo đơn mua/gia hạn VIP |
 | [GET /api/v1/users/me/membership/purchases/{purchaseId}](user-membership-purchases.md#membership-purchase-get) | Tra cứu đơn VIP |
 

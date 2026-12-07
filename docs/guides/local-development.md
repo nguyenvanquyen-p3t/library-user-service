@@ -86,7 +86,21 @@ Sau khi cấu hình OTP/SMTP, có thể tạo tài khoản ACTIVE qua [đăng k�
 
 Đọc hợp đồng thiết kế tại `http://localhost:5001/swagger-ui.html`; tải OpenAPI từ `/v3/api-docs` hoặc `/v3/api-docs.yaml`. UI tắt `Try it out`. Hướng dẫn và lệnh kiểm thử tài liệu không dùng database tại [OpenAPI/Swagger UI](../api/openapi.md).
 
-Flyway tự áp dụng V1–V9 theo phiên bản của database. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
+Flyway tự áp dụng migration trong repo (hiện V1–V10) theo phiên bản database. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. DB dự án mới được xác nhận áp dụng tới V9; đợt tạo V10 không chạy vào DB dự án. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
+
+<a id="wallet-topup-sandbox-setup"></a>
+
+## Chuẩn bị demo nạp tiền — DESIGN_ONLY
+
+Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). V10 đã có SQL và yêu cầu WalletTopUps rỗng; chưa áp dụng DB dự án. Chưa có adapter, endpoint nạp/IPN hoặc tác vụ hết hạn; hướng dẫn này là điều kiện chuẩn bị, chưa phải tính năng có thể chạy.
+
+- Đăng ký merchant tại [VNPAY Sandbox](https://sandbox.vnpayment.vn/devreg), cấp mã merchant và secret qua cấu hình môi trường khi triển khai; không ghi secret vào Git/docs hoặc gửi trong chat.
+- Chuẩn bị URL HTTPS để cổng gọi đúng GET `/api/v1/payments/vnpay/top-ups/ipn`; localhost đơn thuần không phải địa chỉ cổng truy cập được. Có thể dùng môi trường demo có HTTPS hoặc tunnel được chủ dự án chọn, không tự công khai backend trong lượt docs.
+- Cấu hình Return URL của client; người dùng quay lại rồi GET trạng thái, không tự cộng tiền từ dữ liệu chuyển hướng. Không nhận URL tùy ý từ body tạo nạp.
+- Chạy với database demo/test riêng. Sandbox ghi số dư vào DB đã cấu hình; không dùng DB production cho tiền demo. Hạn mức mặc định 5.000–5.000.000 VND, hạn 15 phút; biến cấu hình backend còn phải hoàn thiện khi triển khai; SQL V10 đã có guard bảng rỗng, không tự xóa/backfill yêu cầu cũ.
+- Sau khi có code/môi trường, thử thẻ NCB công khai và OTP thử theo [luồng demo](../api/user-wallet-topups.md#phạm-vi-và-luồng-demo); không dùng thẻ/tiền thật. Kiểm tra IPN, ledger, số dư và GET sau giao dịch.
+
+Chưa cấp merchant/secret/URL thực tế trong đợt cập nhật docs. Không tạo/thay `.env` hoặc khóa dự án cho bước chuẩn bị này.
 
 ## Chạy test
 
