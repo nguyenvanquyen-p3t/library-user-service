@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Ba API nạp VNPAY Sandbox, adapter và tác vụ hết hạn đã triển khai; chỉ còn hai API VIP, Gateway và Service JWT chưa triển khai. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
+Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Ba API nạp VNPAY Sandbox, adapter và tác vụ hết hạn đã triển khai; hai API VIP, IPN VNPAY chung, Gateway và Service JWT chưa triển khai. P01–P05 VIP đã chốt ngày 2026-12-08; thiết kế đích 31 API, runtime vẫn 29. IPN chung thay đường dẫn IPN nạp ví, không giữ alias; V11 đã có SQL/kiểm thử migration, chưa áp dụng DB dự án; SQL trong repo hiện tới V11. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
 
 ## Package và trách nhiệm
 

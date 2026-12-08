@@ -4,6 +4,51 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="membership-purchase-v11-implementation"></a>
+
+## Triển khai migration V11 — ngày 2026-12-08
+
+Sau khi chốt P01–P05 và điều chỉnh IPN chung thay endpoint cũ, chủ dự án yêu cầu triển khai V11 theo thiết kế. Đã tạo [V11__extend_membership_purchases_for_sandbox.sql](../../backend/src/main/resources/db/migration/V11__extend_membership_purchases_for_sandbox.sql), thêm kiểm thử migration và đồng bộ docs. Không sửa V1–V10; phạm vi chỉ SQL/kiểm thử, không triển khai API VIP/IPN chung hoặc áp dụng DB dự án.
+
+- Thêm IdempotencyKey UUID, ExpiresAt TIMESTAMPTZ, PaymentUrl TEXT: NOT NULL, không default. UNIQUE (UserId, IdempotencyKey), CHECK hạn sau CreatedAt/URL không trắng, năm trạng thái và index PENDING (ExpiresAt, Id).
+- Giữ ràng buộc V9 về gói/giá/số ngày/nguồn/mã thanh toán/AppliedAt. Không đặt AppliedAt <= ExpiresAt; TTL 15 phút và xác minh thanh toán thuộc backend sau này.
+- Khóa MembershipPurchases ACCESS EXCLUSIVE trước guard/DDL, dừng nếu có bất kỳ đơn nào; không xóa hoặc backfill giả. Chạy bằng transaction Flyway. Các bảng khác được phép có dữ liệu khi đã ở V10.
+- Nhóm MembershipPurchaseMigrationTests đạt 3 ca; toàn bộ suite đạt **371 test**, 0 lỗi/0 bỏ qua trên PostgreSQL 18.4 tạm biệt lập với Flyway V1–V11: nâng từ V10 có dữ liệu user/ví/cọc/ledger/yêu cầu nạp/phiên/token, kiểm tra constraint và index; chặn đơn PENDING/SUCCEEDED, giữ dữ liệu/schema/Flyway history ở V10 khi rollback. [Kết quả kiểm thử](../guides/development.md#kết-quả-kiểm-thử-mới-nhất).
+
+V11 có SQL trong repo, chưa áp dụng DB dự án; V10 cũng chưa được xác nhận áp dụng DB dự án. Vẫn 12 bảng nghiệp vụ, runtime 29 operation với IPN cũ và thiết kế đích 31 API. Các câu “chưa có SQL” trong mốc chốt trước bên dưới giữ lịch sử tại thời điểm tương ứng.
+
+<a id="membership-purchase-contract-decision"></a>
+
+## Hợp đồng mua/gia hạn VIP — chốt P01–P05 ngày 2026-12-08
+
+**Điều chỉnh tiếp cùng ngày:** phần P02 giữ hai endpoint và tổng 32 API bên dưới đã được thay bằng [quyết định một endpoint IPN chung](#vnpay-single-ipn-decision). Giữ nguyên nội dung lần chấp nhận ban đầu để truy vết; hợp đồng hiện hành dùng endpoint chung thay path nạp ví, tổng đích 31 API.
+
+Chủ dự án chấp nhận toàn bộ đề xuất sau khi đối chiếu docs với V9, code hội viên và nạp VNPAY. Giữ luồng lõi ngày 2026-11-29. Lần này ghi nhận quyết định và đồng bộ docs/OpenAPI thiết kế; chưa yêu cầu code nghiệp vụ, tạo/chạy V11, áp dụng migration vào DB dự án hoặc thử thanh toán VIP. [Hợp đồng đầy đủ](../api/user-membership-purchases.md)
+
+| ID | Quyết định đã xác nhận |
+| --- | --- |
+| P01 | Admin cung cấp GET /api/v1/internal/membership-packages/{packageId}; packageId HTTP là string. Envelope chung, data có packageId, price (chuỗi số nguyên VND dương), durationDays (int32 dương), active (boolean), tất cả không null. User Service lưu giá/ngày vào đơn. Gói thiếu dùng 404 MEMBERSHIP_PACKAGE_NOT_FOUND; ngừng bán dùng 409 MEMBERSHIP_PACKAGE_UNAVAILABLE; Admin timeout/lỗi/dữ liệu sai dùng 503 SERVICE_UNAVAILABLE trước tạo đơn. Gọi Admin ngoài transaction ghi với timeout hữu hạn; IPN không gọi lại Admin. Hợp đồng đã chấp nhận không xác nhận phía Admin đã có implementation. |
+| P02 | VIP dùng VNPAY Sandbox/thẻ test NCB, cùng merchant và cấu hình secret/Return URL hiện có. Tham chiếu MP + UUID bỏ gạch nối, nội dung Mua VIP <UUID bỏ gạch nối>; giữ WT/Nap vi cho nạp ví. Thêm GET /api/v1/payments/vnpay/ipn chung, xác minh chữ ký trước phân luồng WT/MP; giữ endpoint nạp hiện có chỉ xử lý WT. Khóa chung theo nguồn/mã giao dịch, kiểm tra cả hai luồng để không dùng cùng thanh toán cho ví và VIP. Tổng thiết kế tăng từ 31 lên 32 API; endpoint lấy gói thuộc Admin, không tính vào User Service. |
+| P03 | Hai API VIP dùng Bearer/user ACTIVE/phiên hợp lệ; POST yêu cầu thêm READER, cho phép nhiều role, không dùng số dư ví cọc. POST chỉ nhận packageId, bắt buộc Idempotency-Key UUID theo user/luồng VIP. Tạo mới 201 MEMBERSHIP_PURCHASE_CREATE_SUCCESS, gửi lại cùng user/key/packageId trả 200 cùng mã/đơn hiện tại, khác packageId dùng 409 IDEMPOTENCY_CONFLICT. Replay không gọi Admin/lấy giá mới/sinh URL hoặc gia hạn. GET chỉ đọc, 200 MEMBERSHIP_PURCHASE_GET_SUCCESS; thiếu/khác chủ đều 404 MEMBERSHIP_PURCHASE_NOT_FOUND. Data chung đủ purchaseId/packageId/price/durationDays/status/payment/appliedAt; chỉ payment và appliedAt nhận null, payment có provider/paymentUrl/expiresAt khi còn chờ và còn hạn. Mọi response no-store. |
+| P04 | Hạn thanh toán 15 phút, năm trạng thái PENDING/SUCCEEDED/FAILED/CANCELLED/EXPIRED. Kế thừa ký/xác minh, paidAt, mapping kết quả/RspCode và ngoại lệ của demo nạp cho mục đích VIP: chỉ áp dụng một lần từ thanh toán trong hạn, thành công đến muộn có thể áp dụng từ trạng thái đã kết thúc; không hạ SUCCEEDED. EXPIRED nhận thất bại/hủy hợp lệ giữ EXPIRED/trả 00. User BANNED hoặc phiên hết hiệu lực sau tạo đơn vẫn nhận VIP từ IPN hợp lệ, không mở khóa/phục hồi phiên. Admin chỉnh hạng và IPN theo thứ tự khóa user: IPN sau có thể nâng lại VIP, Admin sau có thể hạ hạng. Tác vụ hết hạn 60 giây/100 đơn mỗi lượt/SKIP LOCKED. Đối soát thủ công và giới hạn log như demo nạp, chưa thêm kho bằng chứng bền vững hoặc hoàn tiền tự động. |
+| P05 | VIP hết hạn giữ nguyên hạng/hạn đã lưu, GET tính FREE hiệu lực, không thêm tác vụ tự hạ hạng. Cho phép thiết kế V11 mở rộng MembershipPurchases với IdempotencyKey/ExpiresAt/PaymentUrl, UNIQUE user/key, CHECK hạn/URL/năm trạng thái và index PENDING; giữ ràng buộc thanh toán/AppliedAt V9. V11 khóa bảng, chỉ nâng khi bảng hoàn toàn rỗng; có dữ liệu thì dừng, không xóa/backfill giả. Chưa tạo SQL hoặc chạy migration, không sửa V1–V10. |
+
+Runtime vẫn **29 IMPLEMENTED**, **3 DESIGN_ONLY** (hai API VIP và IPN chung), tổng **32 API**, **12 bảng nghiệp vụ**. V1–V9 đã áp dụng theo xác nhận trước, V10 chưa áp dụng DB dự án, V11 chỉ ở thiết kế. Còn phối hợp triển khai API Admin/base URL và môi trường sandbox trước thử xuyên suốt; không cần mở lại P01–P05. [Theo dõi tích hợp](open-decisions.md#membership-purchase-pending)
+
+<a id="vnpay-single-ipn-decision"></a>
+
+## Một endpoint IPN chung thay endpoint nạp ví — điều chỉnh tiếp ngày 2026-12-08
+
+Sau khi chấp nhận P01–P05 VIP, chủ dự án yêu cầu chỉnh docs theo phương án gọn hơn: **thay endpoint cũ bằng endpoint chung**. Quyết định này thay riêng lựa chọn giữ hai endpoint và cách đếm 32 API ở P02; các yêu cầu còn lại của P01–P05, ký/xác minh thanh toán và nghiệp vụ WT/MP giữ nguyên.
+
+- Thiết kế đích chỉ có `GET /api/v1/payments/vnpay/ipn`, xác minh chữ ký rồi phân luồng WT (nạp ví) hoặc MP (mua/gia hạn VIP).
+- Khi triển khai chuyển đổi, bỏ `GET /api/v1/payments/vnpay/top-ups/ipn`, không giữ path cũ làm endpoint/alias tương thích thứ hai. Cập nhật code/security, OpenAPI runtime và cấu hình merchant/Gateway/proxy nếu có sang path chung trong đợt triển khai tương ứng.
+- Thiết kế đích giữ **31 API**: hai API VIP là operation mới, IPN chung là đổi đường dẫn và mở rộng mục đích của operation IPN hiện có, không cộng thêm một API. OpenAPI thiết kế có ba operation DESIGN_ONLY vì bao gồm một replacement; metadata x-replaces liên kết nó với operation runtime cũ.
+- Runtime hiện vẫn **29 operation IMPLEMENTED**, IPN ở path cũ và chỉ hỗ trợ WT. Bản đồ đích có 28 operation giữ nguyên path đã triển khai, hai API VIP mới và một IPN đổi path chưa triển khai. Không báo path chung là đã triển khai hoặc hai bản spec gộp cơ học thành 32 API.
+- Lần này chỉ sửa docs/OpenAPI thiết kế; chưa sửa code hoặc cấu hình thanh toán, không tạo/chạy V11, không kiểm chứng bên ngoài đang phụ thuộc URL cũ. Khi triển khai cần rà soát/cập nhật các cấu hình đang dùng URL đó; không suy ra việc chưa thử sandbox là bằng chứng chưa có cấu hình.
+
+[Bản đồ đích](../api/README.md#user-wallet-design) · [Hợp đồng IPN chung](../api/user-membership-purchases.md#membership-payment-ipn) · [Endpoint runtime hiện tại](../api/user-wallet-topups.md#wallet-topup-ipn)
+
 <a id="wallet-topup-implementation"></a>
 
 ## Triển khai backend nạp tiền VNPAY Sandbox — ngày 2026-12-07
