@@ -1,6 +1,6 @@
 # Bản đồ API Library User Service
 
-Phạm vi đã chốt gồm **31 API**. Hiện có **29 API đã triển khai**, gồm 20 API V1, lịch sử giao dịch ví, giữ cọc, hoàn cọc, khấu trừ cọc, GET ví Admin, PATCH hội viên và ba API nạp VNPAY Sandbox. Phần Wallet còn **2 API** ở trạng thái `DESIGN_ONLY`. [Phạm vi Wallet](#user-wallet-design)
+Thiết kế đích giữ **31 API**. Runtime hiện có **29 operation đã triển khai**, trong đó IPN vẫn ở đường dẫn `/api/v1/payments/vnpay/top-ups/ipn`. Theo [điều chỉnh ngày 2026-12-08](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision), IPN chung `/api/v1/payments/vnpay/ipn` sẽ thay endpoint cũ, không giữ alias và không tính thêm API. Bảng thiết kế đích gồm 28 operation giữ nguyên đường dẫn đã triển khai, hai API VIP mới và một operation đổi đường dẫn IPN chưa triển khai. [Phạm vi Wallet](#user-wallet-design)
 
 ## 20 API V1 đã triển khai
 
@@ -35,9 +35,9 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 
 ## Phạm vi Wallet
 
-Phạm vi gồm hai phần mở rộng V1 đã triển khai và 11 API mới, bao gồm IPN nạp tiền được chốt ngày 2026-12-06. [Quyết định nạp tiền demo](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision). [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
+Phạm vi gồm hai phần mở rộng V1 đã triển khai và 11 API bổ sung so với V1, bao gồm một operation IPN. IPN chung thay đường dẫn IPN nạp tiền theo điều chỉnh ngày 2026-12-08, không thêm operation thứ hai. [P01–P05 VIP](../decisions/confirmed-decisions.md#membership-purchase-contract-decision) đã chốt; V11 đã có SQL và kiểm thử migration, chưa áp dụng DB dự án; API VIP chưa triển khai. Hợp đồng lấy gói thuộc Admin, không tính thêm operation của User Service. [Quyết định nạp tiền demo](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision). [OpenAPI thiết kế](user-wallet-design.yaml) · [Quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending)
 
-### API mới `IMPLEMENTED`
+### API Wallet giữ nguyên đường dẫn `IMPLEMENTED`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
@@ -49,14 +49,16 @@ Phạm vi gồm hai phần mở rộng V1 đã triển khai và 11 API mới, ba
 | [PATCH /api/v1/internal/users/{id}/membership](internal-membership.md#internal-admin-membership-patch) | Admin nâng/hạ hạng hội viên |
 | [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
 | [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
-| [GET /api/v1/payments/vnpay/top-ups/ipn](user-wallet-topups.md#wallet-topup-ipn) | Nhận kết quả VNPAY Sandbox, bắt buộc xác minh chữ ký |
 
-### 2 API mới `DESIGN_ONLY`
+### Hai API VIP mới và một operation đổi đường dẫn `DESIGN_ONLY`
 
 | Method và đường dẫn | Luồng |
 | --- | --- |
 | [POST /api/v1/users/me/membership/purchases](user-membership-purchases.md#membership-purchase-create) | Tạo đơn mua/gia hạn VIP |
 | [GET /api/v1/users/me/membership/purchases/{purchaseId}](user-membership-purchases.md#membership-purchase-get) | Tra cứu đơn VIP |
+| [GET /api/v1/payments/vnpay/ipn](user-membership-purchases.md#membership-payment-ipn) | Thay endpoint IPN nạp ví hiện tại, phân luồng WT/MP sau xác minh chữ ký; không giữ alias cũ |
+
+Runtime/OpenAPI runtime hiện vẫn có GET `/api/v1/payments/vnpay/top-ups/ipn` đã triển khai, chỉ xử lý WT. Đường dẫn này được thay bằng dòng IPN chung ở bảng đích phía trên; không cộng cả hai đường dẫn thành hai API. Việc sửa code/security/cấu hình merchant và bỏ endpoint cũ chưa thực hiện trong lượt docs.
 
 ### 2 API V1 được mở rộng
 

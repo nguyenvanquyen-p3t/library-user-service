@@ -8,7 +8,7 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-Toàn bộ 20 API V1 và 9 API Wallet đã triển khai; trong 29 operation runtime, 27 dùng envelope, introspection và IPN VNPAY dùng JSON riêng. Hai API Wallet còn `DESIGN_ONLY` là tạo/tra cứu đơn VIP. [Hợp đồng IPN](user-wallet-topups.md#wallet-topup-ipn) dùng RspCode/Message, không bọc envelope. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
+Toàn bộ 20 API V1 và 9 API Wallet đã triển khai; trong 29 operation runtime, 27 dùng envelope, introspection và IPN VNPAY dùng JSON riêng. Đặc tả thiết kế có ba operation `DESIGN_ONLY`: hai API VIP mới và IPN chung thay đường dẫn IPN nạp ví; [P01–P05 VIP](../decisions/confirmed-decisions.md#membership-purchase-contract-decision) đã chốt hợp đồng, thiết kế đích 31 API, runtime vẫn 29 với endpoint IPN cũ. Chuyển đổi chưa triển khai; không giữ alias cũ sau khi thay. [Hợp đồng IPN](user-wallet-topups.md#wallet-topup-ipn) dùng RspCode/Message, không bọc envelope. Tra cứu schema Wallet tại [bản đồ API](README.md#user-wallet-design). Request login giữ nguyên identifier/password, không thêm metadata; response `TokenPair` không đổi. Xem [implementation](../features/user-security.md).
 
 Các API dùng envelope luôn trả đủ bốn trường:
 

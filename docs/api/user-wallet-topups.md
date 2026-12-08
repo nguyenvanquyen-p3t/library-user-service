@@ -74,6 +74,8 @@ Thành công 200 `WALLET_TOP_UP_GET_SUCCESS`. Data có các trường như POST 
 
 ## GET /api/v1/payments/vnpay/top-ups/ipn
 
+**Đường dẫn runtime hiện có, sẽ được thay thế.** [Điều chỉnh ngày 2026-12-08](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision) chốt một IPN chung `GET /api/v1/payments/vnpay/ipn` cho WT/MP, thay path nạp ví này và không giữ alias cũ. Code/OpenAPI runtime hiện chưa đổi; các mô tả implementation và kiểm thử dưới đây phản ánh endpoint WT đang có. [Hợp đồng đích IPN chung](user-membership-purchases.md#membership-payment-ipn).
+
 **Đã triển khai ngày 2026-12-07 theo D01–D12/P01–P06.** Nhận query server-to-server từ VNPAY. Không yêu cầu User Bearer/Service JWT nhưng **bắt buộc xác minh chữ ký thanh toán**; việc hoãn Service JWT không bỏ bước này. Chỉ mở đúng path, không mở toàn bộ `/payments/**`.
 
 Adapter đã chốt dùng PAY 2.1.0, HMAC-SHA512 theo [hướng dẫn VNPAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html). Xác minh chữ ký trước nghiệp vụ, rồi kiểm tra merchant, mã tham chiếu/mục đích, nội dung, số tiền và kết quả. Return URL cấu hình theo môi trường, không phải nguồn quyết định ghi có. Chuyển VND sang đơn vị cổng nhân 100 bằng số nguyên có kiểm tra; đối chiếu chính xác, không chia mất phần dư. Timestamp cổng là GMT+7, chuyển UTC khi xử lý/lưu.
@@ -218,4 +220,4 @@ Cần merchant sandbox, secret qua cấu hình, URL HTTPS nhận IPN, Return URL
 
 Không chép secret vào docs, `.env.example` hoặc Git. Chốt giao thức không đồng nghĩa đã có tài khoản/cấu hình. Merchant/HTTPS IPN/Return URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động. Mọi response của hai API người dùng có `Cache-Control: no-store`, áp dụng [HTTP/lỗi chung](http-errors.md).
 
-[V10](../design/data-model.md#wallet-topup-v10-design) lưu key, hạn và thông tin cần trả lại; không sửa V1–V9. [Kế hoạch triển khai/kiểm thử](../guides/development.md#wallet-topup-plan) đã duyệt về phạm vi; phần migration có kiểm thử riêng, ba API có kiểm thử tự động, chưa thử giao dịch sandbox thật. Luồng VIP có hợp đồng riêng; chọn VNPAY cho nạp tiền không tự chốt cổng/callback của VIP.
+[V10](../design/data-model.md#wallet-topup-v10-design) lưu key, hạn và thông tin cần trả lại; không sửa V1–V9. [Kế hoạch triển khai/kiểm thử](../guides/development.md#wallet-topup-plan) đã duyệt về phạm vi; phần migration có kiểm thử riêng, ba API có kiểm thử tự động, chưa thử giao dịch sandbox thật. Luồng VIP có [hợp đồng riêng chốt tiếp ngày 2026-12-08](user-membership-purchases.md#membership-purchase-payment): VNPAY Sandbox và IPN chung ở thiết kế; theo điều chỉnh tiếp cùng ngày, endpoint chung sẽ thay path nạp ví hiện tại, không giữ alias. Runtime chưa đổi và vẫn chỉ xử lý WT. Lựa chọn VIP đến từ xác nhận riêng P01–P05, không suy ra từ quyết định nạp trước đó.

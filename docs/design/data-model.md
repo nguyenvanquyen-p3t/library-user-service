@@ -160,3 +160,23 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 CK_WalletTopUps_Credit giữ nguyên: chỉ SUCCEEDED có PaymentTransactionId và CreditedAt, CreditedAt >= CreatedAt. Giữ CHECK amount/nguồn, FK chủ ví và UNIQUE/FK (PaymentSource, PaymentTransactionId) tới ledger. Không dùng cột PaymentTransactionId cho mã giao dịch thất bại. Không thêm CHECK CreditedAt <= ExpiresAt vì ghi có có thể xảy ra sau hạn khi IPN đến muộn hợp lệ.
 
 [WalletTopUpMigrationTests](../../backend/src/test/java/com/library/userservice/wallet/WalletTopUpMigrationTests.java) chạy Flyway thật trên schema riêng của UserDB_test: nâng từ V9 có dữ liệu nghiệp vụ khác, kiểm tra constraint/index mới và constraint V8 còn giữ; hai ca từ chối V10 khi có yêu cầu PENDING hoặc SUCCEEDED, dữ liệu/schema/Flyway history giữ V9. Schema riêng được dọn sau test. [Kết quả thực tế](../guides/development.md#kết-quả-kiểm-thử-mới-nhất)
+
+<a id="membership-purchase-v11-design"></a>
+
+## Migration V11 chuẩn bị mua/gia hạn VIP
+
+**Đã tạo SQL ngày 2026-12-08; chưa áp dụng vào DB dự án.** [V11__extend_membership_purchases_for_sandbox.sql](../../backend/src/main/resources/db/migration/V11__extend_membership_purchases_for_sandbox.sql) mở rộng riêng MembershipPurchases theo [P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision), giữ 12 bảng nghiệp vụ và không sửa V1–V10. Mô tả V9 phía trên tiếp tục phản ánh schema tại V9; các cột dưới đây có sau khi áp dụng V11 trên môi trường được chọn.
+
+| Thay đổi V11 | Ràng buộc |
+| --- | --- |
+| IdempotencyKey UUID | NOT NULL, không default; UQ_MembershipPurchases_UserId_IdempotencyKey bảo đảm UNIQUE (UserId, IdempotencyKey). |
+| ExpiresAt TIMESTAMPTZ | NOT NULL, không default; CK_MembershipPurchases_ExpiresAt yêu cầu sau CreatedAt. Backend sẽ cấp hạn 15 phút; SQL không cố định TTL. |
+| PaymentUrl TEXT | NOT NULL, không default; CK_MembershipPurchases_PaymentUrl từ chối URL rỗng/trắng. Lưu URL để trả lại cùng đơn khi gửi lại. |
+| CHECK Status | PENDING, SUCCEEDED, FAILED, CANCELLED, EXPIRED. Giữ ràng buộc PaymentSource/PaymentTransactionId/AppliedAt của V9. |
+| IDX_MembershipPurchases_Pending_ExpiresAt | Index (ExpiresAt, Id) với điều kiện Status = PENDING, hỗ trợ tác vụ hết hạn sau này. |
+
+V11 lấy khóa ACCESS EXCLUSIVE trên MembershipPurchases và dừng nếu có bất kỳ bản ghi nào, kể cả SUCCEEDED; không xóa hoặc backfill key/URL/hạn giả. Chạy trong transaction Flyway, không chạy từng statement thủ công. Chưa kiểm tra bảng DB dự án có rỗng hay không và không chạy V11 trên DB dự án trong đợt tạo migration. Các bảng khác, kể cả WalletTopUps/phiên/token, được phép có dữ liệu khi đã ở V10. Không đặt AppliedAt <= ExpiresAt vì IPN đến muộn vẫn có thể xác nhận thanh toán trong hạn.
+
+Hợp đồng VIP không thêm bảng hoặc FK thanh toán tới ledger ví: thanh toán VIP tách khỏi số dư ví. UNIQUE thanh toán của V9 chỉ trong một bảng; backend dự kiến dùng khóa nguồn/mã giao dịch chung và kiểm tra cả hai luồng nạp/VIP để chống áp dụng chéo. [Hợp đồng và transaction](../api/user-membership-purchases.md#membership-payment-ipn)
+
+[MembershipPurchaseMigrationTests](../../backend/src/test/java/com/library/userservice/wallet/MembershipPurchaseMigrationTests.java) dùng Flyway thật trên schema riêng của UserDB_test. Kiểm tra nâng từ V10 có dữ liệu nghiệp vụ khác, constraint/index mới, giữ ràng buộc V9 và chấp nhận AppliedAt sau ExpiresAt. Hai ca guard PENDING/SUCCEEDED kiểm tra rollback giữ dữ liệu/schema/Flyway history ở V10. [Kết quả kiểm thử thực tế](../guides/development.md#kết-quả-kiểm-thử-mới-nhất).
