@@ -6,7 +6,7 @@
 
 1. [Quyết định đã xác nhận](../decisions/confirmed-decisions.md): yêu cầu đã chốt, không hỏi lại hoặc thay bằng đề xuất cũ.
 2. [Yêu cầu và transaction](../design/requirements.md), [12 use case](../design/use-cases.md): hành vi, Actor, ngoại lệ và kết quả.
-3. [Bản đồ API](../api/README.md), rồi operation tương ứng trong [15 API hiện hành](../api/current-contract.md), [API phiên/introspection](../api/sessions.md) hoặc [thiết kế Wallet](../api/README.md#user-wallet-design).
+3. [Bản đồ API](../api/README.md), rồi operation tương ứng trong [16 API hiện hành](../api/current-contract.md), [API phiên/introspection](../api/sessions.md) hoặc [thiết kế Wallet](../api/README.md#user-wallet-design).
 4. [Schema V1–V11](../design/data-model.md), [Kiến trúc](../design/architecture.md), [Phạm vi Wallet](../design/user-wallet-scope.md).
 5. [Quyết định còn mở](../decisions/open-decisions.md): xác định câu hỏi ảnh hưởng trực tiếp đến phần sắp làm; không tự chốt.
 6. [Chạy cục bộ](local-development.md), [Quy trình phát triển](development.md), [AGENTS.md](../../AGENTS.md).
@@ -14,7 +14,7 @@
 ## Hiện trạng cần biết (2026-12-09)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** gồm nền tảng backend, bảo mật người dùng (`Argon2id`, JWT RS256/PEM theo Q14), toàn bộ `UC01`–`UC12`, tra cứu user nội bộ, cập nhật trạng thái nội bộ (`X-Admin-Access-Token`) và introspection RFC 7662. Xem chi tiết từng nhóm trong `docs/features/` và `docs/api/`.
-- **Mở rộng Wallet.** Runtime có 31 API. Hai API VIP, IPN VNPAY chung và tác vụ hết hạn đơn VIP đã triển khai theo P01–P05. API lấy gói thuộc Admin. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ theo xác nhận ngày 2026-12-09. [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Hợp đồng VIP](../api/user-membership-purchases.md)
+- **Mở rộng Wallet.** Runtime có 31 API. Hai API VIP, IPN VNPAY chung và tác vụ hết hạn đơn VIP đã triển khai theo P01–P05. Thử xuyên suốt cần API lấy gói phía Admin và cấu hình VNPAY Sandbox. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ theo xác nhận ngày 2026-12-09. [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Hợp đồng VIP](../api/user-membership-purchases.md)
 - **Nạp tiền demo đã chốt ngày 2026-12-06:** [D01–D12](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision) chọn VNPAY Sandbox/thẻ test NCB; ba API nạp đã triển khai ngày 2026-12-07, chưa thử giao dịch sandbox thật. [V10](../design/data-model.md#wallet-topup-v10-design) yêu cầu `WalletTopUps` rỗng toàn bộ khi nâng cấp DB khác. Đọc [hợp đồng](../api/user-wallet-topups.md), [kế hoạch](development.md#wallet-topup-plan) và [phần còn lại](../decisions/open-decisions.md#wallet-topup-pending) trước khi code.
 - **Adapter/IPN đã chốt ngày 2026-12-07:** [P01–P06](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) giải quyết cách ký/tham chiếu, bằng chứng `vnp_PayDate`, mapping kết quả/`RspCode`, đối soát thủ công và giới hạn log, tên cấu hình cùng tác vụ hết hạn. Không mở lại các lựa chọn này. Code, ba API và tác vụ hết hạn đã triển khai theo yêu cầu tiếp theo; merchant/HTTPS IPN/Return URL/proxy tin cậy nếu có/DB demo cần trước thử xuyên suốt, không chặn kiểm thử tự động.
 - **Hoãn xác thực service (quyết định 2026-11-10):** các service mặc định tin tưởng nhau trong giai đoạn code chức năng; chưa yêu cầu Service JWT ở 3 API nội bộ/introspection. Service JWT (`Q03`/`Q11a`) bổ sung sau khi hoàn tất chức năng. User JWT, phiên, ownership và actor `ADMIN` vẫn bắt buộc.

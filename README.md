@@ -10,7 +10,7 @@ Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mụ
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** đăng ký Local (`UC01`), đăng nhập/refresh/logout (`UC02`–`UC04`), quên/đặt lại mật khẩu (`UC05`), hồ sơ (`UC06`), đổi mật khẩu (`UC07`), Google auth (`UC08`), thiết lập mật khẩu lần đầu (`UC09`), quản lý phiên (`UC10`–`UC12`), cùng 3 API nội bộ (tra cứu user, cập nhật trạng thái với actor `ADMIN`, và introspection RFC 7662). Xem [bản đồ 20 API](docs/api/README.md).
 - **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](docs/decisions/confirmed-decisions.md#project-db-v10-v11). [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
-- **Wallet.** Runtime có **31 API**. Hai API mua/gia hạn VIP dùng gói do Admin cung cấp và nhận kết quả thanh toán qua IPN VNPAY chung. User Service cũng cung cấp lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp tiền, xem ví Admin và chỉnh hạng hội viên. GET hồ sơ và GET user nội bộ trả hạng hội viên hiệu lực. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Tích hợp VIP](docs/api/user-membership-purchases.md)
+- **Wallet.** Runtime có **31 API**. Hai API mua/gia hạn VIP dùng gói do Admin cung cấp và nhận kết quả thanh toán qua IPN VNPAY chung. User Service cũng cung cấp lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp tiền, xem ví Admin và chỉnh hạng hội viên. GET hồ sơ và GET user nội bộ trả hạng hội viên hiệu lực. Để thử xuyên suốt với VNPAY Sandbox, cần phối hợp API lấy gói phía Admin và cấu hình merchant, HTTPS IPN chung, Return URL và DB demo. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Tích hợp VIP](docs/api/user-membership-purchases.md)
 - **Nạp tiền demo chốt ngày 2026-12-06:** VNPAY Sandbox, thẻ test NCB, chưa dùng QR/tiền thật. Hai API người dùng, IPN và tác vụ hết hạn đã triển khai; kiểm thử tự động dùng cấu hình giả lập, chưa thử giao dịch sandbox thật. [Hợp đồng và luồng demo](docs/api/user-wallet-topups.md).
 - **Phần chưa triển khai / chờ giai đoạn sau:**
   - **Xác thực service (Service JWT):** theo [quyết định ngày 2026-11-10](docs/decisions/confirmed-decisions.md#deferred-service-auth), các service mặc định tin tưởng nhau trong giai đoạn code chức năng và bổ sung Service JWT sau. Xác thực user JWT, phiên, ownership và `X-Admin-Access-Token` vẫn bắt buộc.
@@ -104,7 +104,7 @@ Xem danh sách đầy đủ các nhóm test không dùng database và quy trình
 | Kiến trúc & phạm vi tích hợp | [Kiến trúc](docs/design/architecture.md) |
 | Phạm vi mở rộng Wallet | [Wallet Scope](docs/design/user-wallet-scope.md) |
 | Bản đồ 31 API (20 V1 + Wallet) | [Tra cứu API](docs/api/README.md) · [OpenAPI runtime](backend/src/main/resources/openapi/user-service.yaml) |
-| Thiết kế hiện hành của 15 API gốc | [API hiện hành](docs/api/current-contract.md) |
+| Hợp đồng hiện hành của 16 API gốc | [API hiện hành](docs/api/current-contract.md) |
 | 4 API phiên và introspection | [Quản lý phiên](docs/api/sessions.md) |
 | Schema V1–V11 và ràng buộc migration | [Mô hình dữ liệu](docs/design/data-model.md) |
 | Quyết định đã xác nhận / còn mở | [Đã xác nhận](docs/decisions/confirmed-decisions.md) · [Còn mở](docs/decisions/open-decisions.md) |

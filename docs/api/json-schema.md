@@ -143,7 +143,7 @@ Dùng chung khi đăng nhập, refresh và `data.token` khi hoàn tất đăng k
 | `UserStatusResult` | `id`: integer dương/int32; `status`: ACTIVE hoặc BANNED | Không trường nào | Cập nhật trạng thái nội bộ |
 | `GoogleRegistrationResult` | `user`: UserProfile; `token`: TokenPair | Không trường nào | Hoàn tất đăng ký Google; giữ `data.user` và `data.token` |
 
-Xin mã quên mật khẩu giữ response chung khi email không tồn tại; `OtpRequestResult` không khẳng định mã đã được cấp hoặc email đã gửi cho một tài khoản tồn tại. Bốn thao tác không trả dữ liệu của 15 API gốc (logout, reset mật khẩu, đổi mật khẩu, thiết lập mật khẩu lần đầu) dùng `data: null`.
+Xin mã quên mật khẩu giữ response chung khi email không tồn tại; `OtpRequestResult` không khẳng định mã đã được cấp hoặc email đã gửi cho một tài khoản tồn tại. Bốn thao tác không trả dữ liệu của 16 API gốc (logout, reset mật khẩu, đổi mật khẩu, thiết lập mật khẩu lần đầu) dùng `data: null`.
 
 <a id="google-responses"></a>
 
