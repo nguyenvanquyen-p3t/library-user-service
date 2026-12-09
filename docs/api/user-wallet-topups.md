@@ -1,6 +1,6 @@
 # Nạp tiền vào ví
 
-**`IMPLEMENTED` ngày 2026-12-07.** Luồng lõi chốt ngày 2026-11-29; chủ dự án chấp nhận D01–D12 và chọn demo **VNPAY Sandbox với thẻ test NCB** ngày 2026-12-06; chốt [P01–P06 cho adapter/IPN](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) ngày 2026-12-07. Hai API người dùng, IPN và tác vụ hết hạn đã triển khai, kiểm thử tự động bằng cấu hình giả lập/PostgreSQL biệt lập; chưa thử giao dịch sandbox thật. V10 đã có SQL, chưa áp dụng vào database dự án; chỉ chạy khi WalletTopUps hoàn toàn rỗng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Kế hoạch triển khai và kiểm thử](../guides/development.md#wallet-topup-plan)
+**`IMPLEMENTED` ngày 2026-12-07.** Luồng lõi chốt ngày 2026-11-29; chủ dự án chấp nhận D01–D12 và chọn demo **VNPAY Sandbox với thẻ test NCB** ngày 2026-12-06; chốt [P01–P06 cho adapter/IPN](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) ngày 2026-12-07. Hai API người dùng, IPN và tác vụ hết hạn đã triển khai, kiểm thử tự động bằng cấu hình giả lập/PostgreSQL biệt lập; chưa thử giao dịch sandbox thật. Chủ dự án xác nhận V10 đã áp dụng vào DB dự án ngày 2026-12-09. V10 chỉ chạy khi `WalletTopUps` hoàn toàn rỗng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Kế hoạch triển khai và kiểm thử](../guides/development.md#wallet-topup-plan)
 
 ## Phạm vi và luồng demo
 
@@ -72,7 +72,7 @@ Thành công 200 `WALLET_TOP_UP_GET_SUCCESS`. Data có các trường như POST 
 
 <a id="wallet-topup-ipn"></a>
 
-## GET /api/v1/payments/vnpay/top-ups/ipn
+## GET /api/v1/payments/vnpay/ipn — nhánh WT
 
 **Đường dẫn runtime hiện có, sẽ được thay thế.** [Điều chỉnh ngày 2026-12-08](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision) chốt một IPN chung `GET /api/v1/payments/vnpay/ipn` cho WT/MP, thay path nạp ví này và không giữ alias cũ. Code/OpenAPI runtime hiện chưa đổi; các mô tả implementation và kiểm thử dưới đây phản ánh endpoint WT đang có. [Hợp đồng đích IPN chung](user-membership-purchases.md#membership-payment-ipn).
 
@@ -220,4 +220,4 @@ Cần merchant sandbox, secret qua cấu hình, URL HTTPS nhận IPN, Return URL
 
 Không chép secret vào docs, `.env.example` hoặc Git. Chốt giao thức không đồng nghĩa đã có tài khoản/cấu hình. Merchant/HTTPS IPN/Return URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động. Mọi response của hai API người dùng có `Cache-Control: no-store`, áp dụng [HTTP/lỗi chung](http-errors.md).
 
-[V10](../design/data-model.md#wallet-topup-v10-design) lưu key, hạn và thông tin cần trả lại; không sửa V1–V9. [Kế hoạch triển khai/kiểm thử](../guides/development.md#wallet-topup-plan) đã duyệt về phạm vi; phần migration có kiểm thử riêng, ba API có kiểm thử tự động, chưa thử giao dịch sandbox thật. Luồng VIP có [hợp đồng riêng chốt tiếp ngày 2026-12-08](user-membership-purchases.md#membership-purchase-payment): VNPAY Sandbox và IPN chung ở thiết kế; theo điều chỉnh tiếp cùng ngày, endpoint chung sẽ thay path nạp ví hiện tại, không giữ alias. Runtime chưa đổi và vẫn chỉ xử lý WT. Lựa chọn VIP đến từ xác nhận riêng P01–P05, không suy ra từ quyết định nạp trước đó.
+[V10](../design/data-model.md#wallet-topup-v10-design) lưu key, hạn và URL thanh toán. IPN chung phân luồng `WT` cho nạp ví và `MP` cho mua/gia hạn VIP. Hai luồng giữ cùng khóa theo nguồn và mã giao dịch để một khoản thanh toán chỉ áp dụng một lần. [Hợp đồng IPN chung](user-membership-purchases.md#membership-payment-ipn)

@@ -9,8 +9,10 @@ import com.library.userservice.user.persistence.UserStatus;
 import com.library.userservice.wallet.dto.VnpayIpnResponse;
 import com.library.userservice.wallet.dto.WalletTopUpResult;
 import com.library.userservice.wallet.payment.VnpaySandboxAdapter;
+import com.library.userservice.wallet.payment.VnpaySandboxAdapter.Purpose;
 import com.library.userservice.wallet.payment.VnpaySandboxAdapter.VerifiedIpn;
 import com.library.userservice.wallet.persistence.WalletTopUpRepository;
+import com.library.userservice.wallet.persistence.VnpayPaymentRepository;
 import com.library.userservice.wallet.persistence.WalletTopUpRepository.TopUp;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,14 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WalletTopUpService {
     private final WalletTopUpRepository topUps;
+    private final VnpayPaymentRepository payments;
     private final UserRepository users;
     private final UserSessionRepository sessions;
     private final VnpaySandboxAdapter adapter;
     private final Clock clock;
 
     public WalletTopUpService(WalletTopUpRepository topUps, UserRepository users, UserSessionRepository sessions,
-            VnpaySandboxAdapter adapter, Clock clock) {
+            VnpaySandboxAdapter adapter, Clock clock, VnpayPaymentRepository payments) {
         this.topUps = topUps; this.users = users; this.sessions = sessions; this.adapter = adapter; this.clock = clock;
+        this.payments = payments;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -51,7 +55,7 @@ public class WalletTopUpService {
         var created = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var expires = created.plusSeconds(900);
         var id = UUID.randomUUID();
-        var url = adapter.paymentUrl(id, amount, created, expires, ip);
+        var url = adapter.paymentUrl(Purpose.WT, id, amount, created, expires, ip);
         var saved = topUps.insert(id, principal.userId(), amount, key, adapter.source(), created, expires, url);
         return new WalletTopUpResult.Creation(true, result(saved, clock.instant()));
     }
@@ -67,23 +71,25 @@ public class WalletTopUpService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public VnpayIpnResponse apply(VerifiedIpn ipn) {
-        if (ipn.transaction() != null) topUps.lockOperation(ipn.source(), ipn.transaction());
-        var optional = topUps.lockTopUp(ipn.topUpId());
+        if (ipn.transaction() != null) payments.lock(ipn.source(), ipn.transaction());
+        var optional = topUps.lockTopUp(ipn.orderId());
         if (optional.isEmpty()) return response("01", "Order not found");
         var row = optional.get();
         if (!row.source().equals(ipn.source())) return response("99", "Invalid payment source");
         if (row.amount() != ipn.amount()) return response("04", "Invalid amount");
         if (ipn.outcome() == null) return response("99", "Unresolved payment result");
+        if (ipn.transaction() != null && payments.usedForMembership(ipn.source(), ipn.transaction()))
+            return response("99", "Payment transaction already used");
         if ("SUCCEEDED".equals(ipn.outcome())) {
-            if (ipn.paidAt().isBefore(row.createdAt()) || !ipn.paidAt().isBefore(row.expiresAt()))
+            if (!ipn.paidWithin(row.createdAt(), row.expiresAt()))
                 return response("99", "Payment outside request lifetime");
-            var ledger = topUps.findPayment(ipn.source(), ipn.transaction());
             if ("SUCCEEDED".equals(row.status())) {
-                if (ipn.transaction().equals(row.transaction()) && ledger.isPresent() && ledger.get().matches(row))
+                if (ipn.transaction().equals(row.transaction())
+                        && topUps.findPayment(ipn.source(), ipn.transaction()).filter(ledger -> ledger.matches(row)).isPresent())
                     return response("02", "Order already confirmed");
                 return response("99", "Conflicting payment");
             }
-            if (ledger.isPresent()) return response("99", "Payment transaction already used");
+            if (payments.usedForTopUp(ipn.source(), ipn.transaction())) return response("99", "Payment transaction already used");
             var balance = topUps.lockWallet(row.userId());
             if (balance.isEmpty()) return response("99", "Wallet unavailable");
             if (balance.get() > Long.MAX_VALUE - row.amount()) return response("99", "Wallet balance overflow");
@@ -91,7 +97,7 @@ public class WalletTopUpService {
             return VnpayIpnResponse.confirmed();
         }
         if ("SUCCEEDED".equals(row.status())) return response("99", "Conflicting payment result");
-        if (ipn.transaction() != null && topUps.findPayment(ipn.source(), ipn.transaction()).isPresent())
+        if (ipn.transaction() != null && payments.usedForTopUp(ipn.source(), ipn.transaction()))
             return response("99", "Payment transaction already used");
         if ("PENDING".equals(row.status())) {
             topUps.finish(row.id(), ipn.outcome());

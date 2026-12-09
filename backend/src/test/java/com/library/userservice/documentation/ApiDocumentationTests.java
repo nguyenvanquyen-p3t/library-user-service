@@ -135,13 +135,14 @@ class ApiDocumentationTests {
                                 "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
                                 "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
                                 "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership",
-                                "createMyWalletTopUp", "getMyWalletTopUp", "receiveVnpayWalletTopUpIpn")
+                                "createMyWalletTopUp", "getMyWalletTopUp", "receiveVnpayPaymentIpn",
+                                "createMyMembershipPurchase", "getMyMembershipPurchase")
                                 .contains(operation.path("operationId").asText())
                                 ? "IMPLEMENTED" : "DESIGN_ONLY");
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(29);
+        assertThat(count).isEqualTo(31);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",
@@ -200,15 +201,25 @@ class ApiDocumentationTests {
         assertThat(create.at("/security/0/UserAccessToken").isArray()).isTrue();
         var read = document.at("/paths/~1api~1v1~1users~1me~1wallet~1top-ups~1{topUpId}/get");
         assertThat(read.path("operationId").asText()).isEqualTo("getMyWalletTopUp");
-        var ipn = document.at("/paths/~1api~1v1~1payments~1vnpay~1top-ups~1ipn/get");
-        assertThat(ipn.path("operationId").asText()).isEqualTo("receiveVnpayWalletTopUpIpn");
+        var ipn = document.at("/paths/~1api~1v1~1payments~1vnpay~1ipn/get");
+        assertThat(ipn.path("operationId").asText()).isEqualTo("receiveVnpayPaymentIpn");
         assertThat(ipn.path("security").isEmpty()).isTrue();
         assertThat(ipn.path("description").asText()).contains("HMAC-SHA512", "paidAt", "sau commit");
         assertThat(ipn.at("/responses/405/headers/Allow/schema/enum/0").asText()).isEqualTo("GET");
+        assertThat(document.path("paths").has("/api/v1/payments/vnpay/top-ups/ipn")).isFalse();
+        assertThat(ipn.at("/responses/200/content/application~1json/schema/$ref").asText())
+                .isEqualTo("#/components/schemas/VnpayTopUpIpnResponse");
         var response = document.at("/components/schemas/VnpayTopUpIpnResponse");
         assertThat(response.path("required")).extracting(JsonNode::asText).containsExactlyInAnyOrder("RspCode", "Message");
         assertThat(response.at("/properties/RspCode/enum")).extracting(JsonNode::asText).containsExactlyInAnyOrder("00", "01", "02", "04", "97", "99");
         assertThat(response.path("properties").has("success")).isFalse();
+        var purchase = document.at("/paths/~1api~1v1~1users~1me~1membership~1purchases/post");
+        var order = document.at("/paths/~1api~1v1~1users~1me~1membership~1purchases~1{purchaseId}/get");
+        assertThat(purchase.at("/parameters/0/name").asText()).isEqualTo("Idempotency-Key");
+        assertThat(purchase.at("/security/0/UserAccessToken").isArray()).isTrue();
+        assertThat(order.at("/security/0/UserAccessToken").isArray()).isTrue();
+        assertThat(document.at("/components/schemas/MembershipPurchase/required")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("purchaseId", "packageId", "price", "durationDays", "status", "payment", "appliedAt");
     }
 
     @Test

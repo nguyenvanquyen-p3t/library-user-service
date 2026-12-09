@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -37,11 +36,6 @@ public class WalletTopUpRepository {
                 INSERT INTO "WalletTopUps" ("Id", "UserId", "Amount", "IdempotencyKey", "PaymentSource", "CreatedAt", "ExpiresAt", "PaymentUrl")
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
                 """, ROW, id, userId, amount, key, source, Timestamp.from(created), Timestamp.from(expires), url);
-    }
-
-    public void lockOperation(String source, String transaction) {
-        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (ResultSetExtractor<Void>) result -> null,
-                "library-user-service:wallet:" + source + ":" + transaction);
     }
 
     public Optional<TopUp> lockTopUp(UUID id) {

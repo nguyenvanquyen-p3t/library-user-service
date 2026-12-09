@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu này mô tả cấu trúc package, entity/repository cho 7 bảng lõi V1–V6, các repository đọc hội viên/ví và xử lý cọc, DTO, envelope, validation và xử lý exception dùng chung. Toàn bộ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba API cọc đã triển khai; schema hiện có V1–V9 với 12 bảng nghiệp vụ. Ba API nạp VNPAY Sandbox, adapter và tác vụ hết hạn đã triển khai; hai API VIP, IPN VNPAY chung, Gateway và Service JWT chưa triển khai. P01–P05 VIP đã chốt ngày 2026-12-08; thiết kế đích 31 API, runtime vẫn 29. IPN chung thay đường dẫn IPN nạp ví, không giữ alias; V11 đã có SQL/kiểm thử migration, chưa áp dụng DB dự án; SQL trong repo hiện tới V11. Xem tổng quan tại [docs/README.md](../README.md), [bản đồ API Wallet](../api/README.md#user-wallet-design) và lịch sử tại [changelog.md](../changelog.md).
+Tài liệu mô tả cấu trúc package, repository, DTO, envelope, validation và xử lý exception. Runtime có 31 API đã triển khai, kể cả hai API mua/gia hạn VIP và IPN VNPAY chung. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ. Gateway và Service JWT thuộc giai đoạn sau. [Bản đồ API](../api/README.md) · [Changelog](../changelog.md)
 
 ## Package và trách nhiệm
 
@@ -24,6 +24,7 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và thiết lập mật khẩu UC09; tính hạng hội viên hiệu lực |
 | `internal.service`, `internal.web` | GET user nội bộ, GET ví Admin, PATCH trạng thái/hội viên, introspection và audit sau commit |
 | `wallet.persistence`, `wallet.service`, `wallet.web`, `wallet.dto` | Repository JDBC, service/controller và DTO cho lịch sử ví, cọc và nạp tiền; adapter VNPAY trong `wallet.payment`, tác vụ hết hạn và điều phối IPN ngoài transaction |
+| `membership` | Controller, client Admin, repository JDBC, service và tác vụ hết hạn đơn VIP |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |
 
 Không tạo tầng service/controller rỗng. Đã thêm `auth.service`/`auth.web` cho login/refresh/logout và package `security`; repository có truy vấn khóa user, projection owner token, đọc role, thu hồi token còn hiệu lực theo phiên và insert phiên phục vụ UC02. Rotation và logout đã triển khai ngày 2026-11-11; API quản lý phiên UC10–UC12 đã triển khai; cleanup chưa triển khai. Các writer tiếp theo phải tuân thủ [transaction và cạnh tranh](requirements.md#ranh-giới-transaction), khóa user như login trước khi thao tác phiên/token.

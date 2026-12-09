@@ -47,6 +47,10 @@ springdoc:
     persist-authorization: false
 
 app:
+  membership:
+    purchase:
+      admin-base-url: ${ADMIN_SERVICE_BASE_URL:}
+      expiration-enabled: true
   wallet:
     top-up:
       merchant-code: ${VNPAY_TMN_CODE:}

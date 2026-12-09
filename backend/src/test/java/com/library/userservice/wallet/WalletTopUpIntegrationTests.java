@@ -50,7 +50,7 @@ import static org.mockito.Mockito.*;
 @EnabledIfSystemProperty(named = "spring.datasource.url", matches = "jdbc:postgresql://[^/]+/UserDB_test(?:\\?.*)?")
 class WalletTopUpIntegrationTests extends UserSecurityTestKeys {
     static final String POST = "/api/v1/users/me/wallet/top-ups";
-    static final String IPN = "/api/v1/payments/vnpay/top-ups/ipn";
+    static final String IPN = "/api/v1/payments/vnpay/ipn";
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper mapper;
     @Autowired UserAccessTokenService tokens;

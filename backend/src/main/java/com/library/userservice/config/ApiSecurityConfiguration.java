@@ -19,6 +19,7 @@ import com.library.userservice.security.UserSessionAuthenticator;
 import com.library.userservice.wallet.web.WalletDepositController;
 import com.library.userservice.wallet.web.VnpayIpnController;
 import com.library.userservice.wallet.web.WalletTopUpController;
+import com.library.userservice.membership.MembershipPurchaseController;
 import com.library.userservice.security.VnpayIpnProtocolFilter;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
@@ -97,7 +98,8 @@ public class ApiSecurityConfiguration {
         return stateless(http)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> {
                     String path = request.getServletPath();
-                    if (path.equals(WalletTopUpController.PATH) || path.startsWith(WalletTopUpController.PATH + "/"))
+                    if (path.equals(WalletTopUpController.PATH) || path.startsWith(WalletTopUpController.PATH + "/")
+                            || path.equals(MembershipPurchaseController.PATH) || path.startsWith(MembershipPurchaseController.PATH + "/"))
                         response.setHeader("Cache-Control", "no-store");
                 }))
                 .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

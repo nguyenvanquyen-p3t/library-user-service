@@ -19,7 +19,7 @@ class VnpaySandboxAdapterTests {
 
     @Test void matchesIndependentPythonHmacVectorAndFixedSandboxParameters() {
         adapter.validateNewAmount(50000);
-        String url = adapter.paymentUrl(ID, 50000, NOW, NOW.plusSeconds(900), "127.0.0.1");
+        String url = adapter.paymentUrl(VnpaySandboxAdapter.Purpose.WT, ID, 50000, NOW, NOW.plusSeconds(900), "127.0.0.1");
         // Vector tính độc lập bằng Python hmac/hashlib + urllib.parse.urlencode.
         assertThat(url).startsWith(VnpaySandboxAdapter.PAYMENT_URL + "?")
                 .endsWith("vnp_SecureHash=ceb1adced71b1a5e6a5c319597878026087db10647844f7a502e2ae9867e1609699cab6f46f42b94897ed460db00e83c2006748db9a83e37a3ca1e56a5d1c565")

@@ -46,6 +46,12 @@ public class VnpaySandboxAdapter {
     }
 
     public void validateNewAmount(long amount) {
+        validatePaymentConfiguration();
+        if (!amountAllowed(amount))
+            throw new RequestValidationException(List.of(new FieldViolation("amount", ValidationCode.OUT_OF_RANGE)));
+    }
+
+    public void validatePaymentConfiguration() {
         boolean ready = signingReady() && properties.minAmount() > 0
                 && properties.maxAmount() >= properties.minAmount() && properties.maxAmount() <= 9_999_999_999L;
         try {
@@ -54,19 +60,29 @@ public class VnpaySandboxAdapter {
                     && url.getHost() != null && url.getFragment() == null && url.getUserInfo() == null;
         } catch (IllegalArgumentException | NullPointerException exception) { ready = false; }
         if (!ready) throw new ApplicationException(ErrorCode.SERVICE_UNAVAILABLE);
-        if (amount < properties.minAmount() || amount > properties.maxAmount())
-            throw new RequestValidationException(List.of(new FieldViolation("amount", ValidationCode.OUT_OF_RANGE)));
+    }
+
+    public boolean amountAllowed(long amount) {
+        return amount >= properties.minAmount() && amount <= properties.maxAmount();
     }
 
     public String source() { return "VNPAY:SANDBOX:" + properties.merchantCode(); }
-    public static String reference(UUID id) { return "WT" + id.toString().replace("-", ""); }
-    public static String orderInfo(UUID id) { return "Nap vi " + id.toString().replace("-", ""); }
 
-    public String paymentUrl(UUID id, long amount, Instant createdAt, Instant expiresAt, String ip) {
+    public enum Purpose {
+        WT("Nap vi "), MP("Mua VIP ");
+
+        private final String description;
+        Purpose(String description) { this.description = description; }
+        public String reference(UUID id) { return name() + compactId(id); }
+        public String orderInfo(UUID id) { return description + compactId(id); }
+        private static String compactId(UUID id) { return id.toString().replace("-", ""); }
+    }
+
+    public String paymentUrl(Purpose purpose, UUID id, long amount, Instant createdAt, Instant expiresAt, String ip) {
         var fields = new TreeMap<String, String>();
         fields.put("vnp_Version", "2.1.0"); fields.put("vnp_Command", "pay");
         fields.put("vnp_TmnCode", properties.merchantCode()); fields.put("vnp_CurrCode", "VND");
-        fields.put("vnp_TxnRef", reference(id)); fields.put("vnp_OrderInfo", orderInfo(id));
+        fields.put("vnp_TxnRef", purpose.reference(id)); fields.put("vnp_OrderInfo", purpose.orderInfo(id));
         fields.put("vnp_OrderType", "other"); fields.put("vnp_Locale", "vn"); fields.put("vnp_BankCode", "VNBANK");
         fields.put("vnp_Amount", Long.toString(Math.multiplyExact(amount, 100)));
         fields.put("vnp_CreateDate", DATE.format(createdAt.atOffset(ZONE)));
@@ -87,7 +103,7 @@ public class VnpaySandboxAdapter {
         try { return verifiedFields(fields, receivedAt); }
         catch (RejectedIpn rejected) {
             // Chỉ giữ tham chiếu có định dạng an toàn sau khi chữ ký đã đúng.
-            rejected.context = new RejectionContext(safe(fields, "vnp_TxnRef", "WT[0-9a-f]{32}"), source(),
+            rejected.context = new RejectionContext(safe(fields, "vnp_TxnRef", "(WT|MP)[0-9a-f]{32}"), source(),
                     safe(fields, "vnp_TransactionNo", "[0-9]{1,15}"), safe(fields, "vnp_Amount", "[0-9]{1,12}"),
                     safe(fields, "vnp_ResponseCode", "[0-9]{2}"), safe(fields, "vnp_TransactionStatus", "[0-9]{2}"),
                     safe(fields, "vnp_PayDate", "[0-9]{14}"), receivedAt);
@@ -99,11 +115,12 @@ public class VnpaySandboxAdapter {
         if (!properties.merchantCode().equals(required(fields, "vnp_TmnCode")))
             throw rejected("99", "Invalid merchant");
         String ref = required(fields, "vnp_TxnRef");
-        if (!ref.matches("WT[0-9a-f]{32}")) throw rejected("01", "Order not found");
+        if (!ref.matches("(WT|MP)[0-9a-f]{32}")) throw rejected("01", "Order not found");
+        var purpose = Purpose.valueOf(ref.substring(0, 2));
         String hex = ref.substring(2);
         UUID id = UUID.fromString(hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-"
                 + hex.substring(12, 16) + "-" + hex.substring(16, 20) + "-" + hex.substring(20));
-        if (!orderInfo(id).equals(required(fields, "vnp_OrderInfo"))) throw rejected("99", "Invalid order information");
+        if (!purpose.orderInfo(id).equals(required(fields, "vnp_OrderInfo"))) throw rejected("99", "Invalid order information");
         required(fields, "vnp_BankCode");
         String rawAmount = fields.get("vnp_Amount");
         if (rawAmount == null) throw rejected("99", "Input data required");
@@ -129,7 +146,7 @@ public class VnpaySandboxAdapter {
         }
         if ("SUCCEEDED".equals(outcome) && (transaction == null || "0".equals(transaction)
                 || paidAt == null || paidAt.isAfter(receivedAt))) throw rejected("99", "Payment evidence required");
-        return new VerifiedIpn(id, source(), transaction, gatewayAmount / 100, response, status, outcome, paidAt, receivedAt);
+        return new VerifiedIpn(purpose, id, source(), transaction, gatewayAmount / 100, response, status, outcome, paidAt, receivedAt);
     }
 
     private static String outcome(String response, String status) {
@@ -214,6 +231,10 @@ public class VnpaySandboxAdapter {
     }
     public record RejectionContext(String reference, String source, String transaction, String gatewayAmount,
             String responseCode, String transactionStatus, String payDate, Instant receivedAt) {}
-    public record VerifiedIpn(UUID topUpId, String source, String transaction, long amount,
-            String responseCode, String transactionStatus, String outcome, Instant paidAt, Instant receivedAt) {}
+    public record VerifiedIpn(Purpose purpose, UUID orderId, String source, String transaction, long amount,
+            String responseCode, String transactionStatus, String outcome, Instant paidAt, Instant receivedAt) {
+        public boolean paidWithin(Instant createdAt, Instant expiresAt) {
+            return !paidAt.isBefore(createdAt) && paidAt.isBefore(expiresAt);
+        }
+    }
 }

@@ -18,6 +18,8 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+- **2026-12-09 — Mua/gia hạn VIP và IPN VNPAY chung.** Toàn bộ **380 test** đạt, 0 lỗi và 0 bỏ qua với Java 25 và PostgreSQL 18.4 biệt lập (`UserDB_test`, Flyway V1–V11). Chín ca tích hợp mới dùng HTTP Admin giả lập và callback ký bằng secret test để kiểm tra tạo/đọc/gửi lại đơn, gia hạn đồng thời, tranh mã thanh toán giữa WT/MP, rollback ở COMMIT, cạnh tranh với Admin và giới hạn tác vụ hết hạn. Các ca nạp ví chạy qua IPN chung. Đối chiếu đủ 31 mapping với OpenAPI runtime. Lượt test dùng cache Maven cục bộ, bỏ import `.env` và đặt thư mục tạm JVM trong `backend/target/vip-jvm-tmp`. [Hợp đồng VIP](../api/user-membership-purchases.md)
+
 - **2026-12-08 — Migration V11 chuẩn bị mua/gia hạn VIP.** Nhóm `MembershipPurchaseMigrationTests` đạt **3 ca**; toàn bộ suite đạt **371 test**, 0 lỗi/0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập. Flyway V1–V11 trên DB trống và nâng từ V10 trên schema riêng có user/ví/cọc/ledger/yêu cầu nạp/phiên/token. Kiểm tra ba cột NOT NULL/không default, UNIQUE user/key, CHECK hạn/URL/năm trạng thái, index PENDING, ràng buộc V9 còn giữ và AppliedAt sau ExpiresAt. Guard PENDING/SUCCEEDED rollback giữ dữ liệu/schema/Flyway history V10. Dùng Java 25/Maven Wrapper offline, cache `backend/target/uc05-maven-cache`, bỏ import `.env`, pool tối đa 5 kết nối/context, lịch hết hạn tắt và JVM tmp trong `backend/target/v11-jvm-tmp`. Không áp dụng DB dự án, không sửa V1–V10 hoặc triển khai API VIP/IPN chung. [Schema V11](../design/data-model.md#membership-purchase-v11-design)
 
 - **2026-12-07 — Backend nạp tiền VNPAY Sandbox.** Toàn bộ **368 test** đạt, 0 lỗi/0 bỏ qua trên `UserDB_test` thuộc PostgreSQL 18.4 tạm biệt lập, Flyway V1–V10. Bổ sung 27 adapter test (vector HMAC tính độc lập bằng Python, query/encoding, mapping), 6 service/job test (cấu hình thiếu, gửi lại, biên phiên, lỗi transaction và log an toàn), 19 ca HTTP/tích hợp trên PostgreSQL thật và 1 test OpenAPI. Kiểm tra rollback cả COMMIT, cạnh tranh POST/IPN/cọc, user/phiên mất hiệu lực khi chờ khóa, EXPIRED nhận thất bại/hủy trả 00, SKIP LOCKED và giới hạn 100 dòng/lượt. Chạy bằng Java 25/Maven Wrapper offline, cache `backend/target/uc05-maven-cache`, bỏ import `.env`, pool tối đa 5 kết nối/context, tắt lịch tự động và dùng thư mục JVM tạm trong `backend/target/v10-jvm-tmp`. Cấu hình VNPAY/RSA dùng dữ liệu giả; không gọi VNPAY thật. Runtime có 29 operation `IMPLEMENTED`, hai API VIP còn `DESIGN_ONLY`. Không sửa migration hoặc áp dụng vào DB dự án. [Hợp đồng và implementation](../api/user-wallet-topups.md).
@@ -64,13 +66,13 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 
 ## Kế hoạch kiểm thử các phần chưa triển khai
 
-**VIP chốt P01–P05 ngày 2026-12-08, chưa code:** [hợp đồng](../api/user-membership-purchases.md) gồm hai API VIP mới và chuyển đổi IPN chung thay endpoint cũ; thiết kế đích 31 API/runtime 29. Kiểm thử tiếp theo cần HTTP Admin giả lập (gói thiếu/ngừng bán/lỗi, điều kiện gói được lưu, replay không gọi Admin), ownership/READER/key, rollback cả COMMIT, paidAt/kết quả đến muộn, BANNED/Admin chỉnh hạng, hai đơn gia hạn đồng thời và một mã thanh toán dùng chéo nạp/VIP; hồi quy luồng WT qua endpoint chung và xác nhận endpoint cũ không còn là alias sau chuyển đổi. Cấu hình merchant/tunnel/Gateway nếu có phải trỏ endpoint chung; đây là việc triển khai sau lượt docs. V11 đã có SQL và 3 ca kiểm thử migration đạt: nâng bảng rỗng và từ chối bảng có đơn, không sửa V1–V10. Các ca nghiệp vụ VIP/IPN chung nêu trên vẫn là kế hoạch, không phải kết quả đã chạy.
+**Tích hợp thanh toán sandbox xuyên suốt.** Phối hợp môi trường Admin, merchant, proxy/Gateway và URL HTTPS của IPN chung trước khi thử theo [hợp đồng VIP](../api/user-membership-purchases.md) và [hướng dẫn môi trường](local-development.md#mua-và-gia-hạn-vip).
 
 Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), các bài test danh tính/quyền service bằng **Service JWT** (thiếu/sai/hết hạn Service JWT, kiểm tra quyền `users:read`, `users:status:write`, `tokens:introspect`, chặn caller trái phép) và kiểm thử **API Gateway** thuộc bước bổ sung bảo mật service sau khi hoàn tất chức năng.
 
 GET lịch sử ví và ba API giữ/hoàn/khấu trừ cọc đã có kiểm thử tích hợp trên PostgreSQL thật, gồm snapshot danh sách, ownership, khóa ví, idempotency, rollback và cạnh tranh. Hai phần mở rộng GET đã kiểm tra hạng VIP hiệu lực tại biên hết hạn. Các kết quả đã chạy nằm ở [mục kiểm thử hiện có](#kiểm-thử-hiện-có).
 
-Ba API nạp có kiểm thử tự động theo phần dưới. Với hai API VIP còn `DESIGN_ONLY`, tiếp tục bổ sung kiểm thử theo hợp đồng được chốt, gồm:
+Các nhóm kiểm thử ví và VIP duy trì các bất biến sau:
 - Khóa dòng `Wallets` khi nhiều giao dịch ví đồng thời trên cùng user.
 - Idempotency của xác nhận thanh toán, bảo đảm mỗi yêu cầu nạp hoặc đơn VIP chỉ áp dụng một lần.
 - Bảo toàn bất biến `HeldBalance = SUM(DepositHolds.RemainingAmount)` và từ chối `UPDATE`/`DELETE` trên `WalletTransactions`.
@@ -85,7 +87,7 @@ Ba API nạp có kiểm thử tự động theo phần dưới. Với hai API VI
 | Bước | Công việc triển khai theo kế hoạch đã duyệt | Điều kiện hoàn thành |
 | --- | --- | --- |
 | 1 | P01–P06 đã chốt thiết kế adapter IPN; chuẩn bị cấu hình sandbox qua kênh phù hợp trước thử xuyên suốt | Hiện thực đúng hợp đồng đã chốt; dùng cấu hình giả lập để viết/chạy test tự động, không chờ merchant thật |
-| 2 | V10 đã có SQL, không áp dụng DB dự án trong đợt tạo migration | Chỉ nâng khi WalletTopUps rỗng; giữ dữ liệu nghiệp vụ khác, dừng/rollback khi có yêu cầu cũ; không sửa V1–V9 |
+| 2 | V10 đã áp dụng vào DB dự án theo xác nhận ngày 2026-12-09 | Chỉ nâng khi WalletTopUps rỗng; giữ dữ liệu nghiệp vụ khác, dừng/rollback khi có yêu cầu cũ; giữ nguyên migration đã áp dụng |
 | 3 | Repository JDBC, service, DTO/controller cho POST/GET | Bearer/ownership, kiểm tra lại phiên sau khóa user, UNIQUE user/key, chỉ trả sau commit |
 | 4 | Adapter URL/IPN, chain đúng path, transaction ghi có và tác vụ hết hạn | P01–P06: chữ ký/tham chiếu/amount/paidAt đúng; mapping kết quả/RspCode và đối soát; một lần ghi có, rollback toàn bộ; tác vụ 60 giây/100 yêu cầu với SKIP LOCKED |
 | 5 | Test tự động rồi giao dịch sandbox khi có môi trường | Báo cáo riêng kết quả tự động và kiểm tra xuyên suốt với cổng |

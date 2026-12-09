@@ -86,18 +86,18 @@ Sau khi cấu hình OTP/SMTP, có thể tạo tài khoản ACTIVE qua [đăng k�
 
 Đọc hợp đồng thiết kế tại `http://localhost:5001/swagger-ui.html`; tải OpenAPI từ `/v3/api-docs` hoặc `/v3/api-docs.yaml`. UI tắt `Try it out`. Hướng dẫn và lệnh kiểm thử tài liệu không dùng database tại [OpenAPI/Swagger UI](../api/openapi.md).
 
-Flyway tự áp dụng migration trong repo (hiện V1–V11) theo phiên bản database. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. DB dự án mới được xác nhận áp dụng tới V9; đợt tạo V10 không chạy vào DB dự án. V11 đã có SQL mở rộng MembershipPurchases và chỉ chạy khi bảng hoàn toàn rỗng; có bất kỳ đơn nào phải dừng, không xóa/backfill giả. V11 chưa áp dụng DB dự án; đợt tạo migration chỉ dùng PostgreSQL kiểm thử biệt lập. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
+Flyway tự áp dụng các migration còn thiếu trong repo (hiện V1–V11). Chủ dự án [xác nhận ngày 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11) rằng DB dự án đã áp dụng V10 và V11. Điều kiện bên dưới áp dụng với DB còn thiếu các migration tương ứng. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. V11 đã có SQL mở rộng MembershipPurchases và chỉ chạy khi bảng hoàn toàn rỗng; có bất kỳ đơn nào phải dừng, không xóa/backfill giả. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
 
 <a id="wallet-topup-sandbox-setup"></a>
 
 ## Nạp tiền VNPAY Sandbox — backend đã triển khai
 
-Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). V10 đã có SQL và yêu cầu WalletTopUps rỗng; chưa áp dụng DB dự án. Adapter, ba API nạp/IPN và tác vụ hết hạn đã triển khai ngày 2026-12-07; kiểm thử tự động dùng PostgreSQL biệt lập và cấu hình giả lập. Chưa chạy giao dịch sandbox thật hoặc áp dụng V10 vào DB dự án.
+Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). Adapter, ba API nạp/IPN và tác vụ hết hạn đã triển khai ngày 2026-12-07; kiểm thử tự động dùng PostgreSQL biệt lập và cấu hình giả lập. Chưa chạy giao dịch sandbox thật.
 
 Ngày 2026-12-07 chốt [P01–P06](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision), gồm tên `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL`. Đã có binding và placeholder trong `.env.example`; `VNPAY_HASH_SECRET` là chuỗi secret do cổng cấp, không dùng định dạng Base64 của khóa OTP/Google. Backend chỉ dùng URL thanh toán sandbox; thiết kế cho phép khởi động khi thiếu cấu hình, tạo yêu cầu mới trả 503 trước ghi DB, GET trạng thái vẫn đọc được. Tác vụ hết hạn đã chốt mỗi 60 giây/tối đa 100 yêu cầu/lượt với `FOR UPDATE SKIP LOCKED`, đã có scheduler; test tắt bằng `app.wallet.top-up.expiration-enabled=false` và gọi service trực tiếp.
 
 - Đăng ký merchant tại [VNPAY Sandbox](https://sandbox.vnpayment.vn/devreg), cấp mã merchant và secret qua cấu hình môi trường khi triển khai; không ghi secret vào Git/docs hoặc gửi trong chat.
-- Runtime hiện nhận WT tại GET `/api/v1/payments/vnpay/top-ups/ipn`. [Thiết kế đích](../api/user-membership-purchases.md#membership-payment-ipn) thay bằng GET `/api/v1/payments/vnpay/ipn` cho WT/MP, không giữ alias cũ; sau khi triển khai chuyển đổi mới cập nhật URL HTTPS đã đăng ký với merchant sang path chung. Lượt docs này không đổi code/cấu hình; localhost đơn thuần không phải địa chỉ cổng truy cập được. Có thể dùng môi trường demo có HTTPS hoặc tunnel được chủ dự án chọn, không tự công khai backend trong lượt docs.
+- Đăng ký URL HTTPS `GET /api/v1/payments/vnpay/ipn` ở merchant. Nếu có Gateway hoặc proxy, cập nhật tuyến sang đường dẫn này cùng đợt triển khai. Sau khi mọi instance chạy bản IPN chung mới mở luồng giao dịch VIP để toàn bộ callback kiểm tra trùng giữa WT và MP.
 - Cấu hình Return URL của client; người dùng quay lại rồi GET trạng thái, không tự cộng tiền từ dữ liệu chuyển hướng. Không nhận URL tùy ý từ body tạo nạp. IP khách hàng lấy từ kết nối; khi dùng proxy/tunnel, chuẩn bị cấu hình proxy tin cậy trước demo.
 - Chạy với database demo/test riêng. Sandbox ghi số dư vào DB đã cấu hình; không dùng DB production cho tiền demo. Hạn mức mặc định 5.000–5.000.000 VND, hạn 15 phút; hạn mức qua `WALLET_TOP_UP_MIN_AMOUNT`/`WALLET_TOP_UP_MAX_AMOUNT`. SQL V10 đã có guard bảng rỗng, không tự xóa/backfill yêu cầu cũ.
 - Sau khi có code/môi trường, thử thẻ NCB công khai và OTP thử theo [luồng demo](../api/user-wallet-topups.md#phạm-vi-và-luồng-demo); không dùng thẻ/tiền thật. Kiểm tra IPN, ledger, số dư và GET sau giao dịch.
@@ -105,6 +105,10 @@ Ngày 2026-12-07 chốt [P01–P06](../decisions/confirmed-decisions.md#wallet-t
 Chưa cấp merchant/secret/URL thực tế trong đợt cập nhật docs. Không tạo/thay `.env` hoặc khóa dự án cho bước chuẩn bị này.
 
 Chuẩn bị người theo dõi và đối soát thủ công qua merchant sandbox/DB theo [P05](../api/user-wallet-topups.md#wallet-topup-reconciliation). Giữ V10, chưa lưu lịch sử IPN/`paidAt` trong DB; log không phải kho bằng chứng bền vững. Merchant/URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động với cấu hình giả lập.
+
+## Mua và gia hạn VIP
+
+Đặt `ADMIN_SERVICE_BASE_URL` theo nơi chạy Admin Service. Client gọi API lấy gói với timeout kết nối 2 giây và timeout request 3 giây. Môi trường demo dùng chung merchant, secret và Return URL VNPAY Sandbox với nạp ví. Giao dịch test tự động dùng Admin HTTP giả lập, callback được ký bằng secret test và PostgreSQL riêng.
 
 ## Chạy test
 
