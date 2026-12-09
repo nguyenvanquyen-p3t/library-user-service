@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 29 operation đã triển khai (IMPLEMENTED), gồm 20 API V1 và 9 API Wallet, có ba API nạp VNPAY Sandbox. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 27 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 31 operation đã triển khai (IMPLEMENTED), gồm 20 API V1 và 11 API Wallet. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 29 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662, IPN VNPAY dùng JSON RspCode/Message. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -2499,8 +2499,8 @@ paths:
     post:
       operationId: createMyWalletTopUp
       summary: Tạo yêu cầu nạp tiền vào ví của mình
-      description: 'IMPLEMENTED theo D01–D12/P01–P06: VNPAY Sandbox/thẻ test NCB. V10 chỉ áp dụng trong DB kiểm thử biệt lập
-        của đợt triển khai, chưa áp dụng DB dự án. Khóa user và kiểm tra lại phiên; tạo PENDING theo user/key, chỉ trả sau commit.
+      description: 'IMPLEMENTED theo D01–D12/P01–P06: VNPAY Sandbox/thẻ test NCB. Chủ dự án xác nhận đã áp dụng V10 ngày 2026-12-09.
+        Khóa user và kiểm tra lại phiên; tạo PENDING theo user/key, chỉ trả sau commit.
         Cùng user/key/amount trả yêu cầu đã lưu trước khi xét cấu hình/hạn mức hiện tại, không gia hạn 15 phút.'
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/user-wallet-topups.md#wallet-topup-create
@@ -2719,20 +2719,242 @@ paths:
       - Ví
       security:
       - UserAccessToken: []
-  /api/v1/payments/vnpay/top-ups/ipn:
-    get:
-      operationId: receiveVnpayWalletTopUpIpn
-      summary: Nhận IPN nạp ví từ VNPAY Sandbox
-      description: IMPLEMENTED, path được duyệt 2026-12-06, P01–P06 chốt 2026-12-07. Không User Bearer/Service JWT; xác minh
-        HMAC-SHA512 trên toàn bộ vnp_* trừ SecureHash/SecureHashType trước nghiệp vụ, rồi kiểm tra merchant, WT + UUID bỏ
-        dấu gạch nối, nội dung, amount và hai mã kết quả. Từ chối query lặp/encoding hỏng. Chỉ 00/00 có thể ghi có khi CreatedAt
-        <= paidAt < ExpiresAt và paidAt không sau lúc nhận IPN. Trả JSON RspCode/Message riêng sau commit; 00 không đồng nghĩa
-        thanh toán thành công, 02 chỉ trùng thành công khớp ledger. Return URL không ghi có. Đối soát thủ công theo P05, chưa
-        lưu lịch sử IPN/paidAt trong DB.
+  /api/v1/users/me/membership/purchases:
+    post:
+      operationId: createMyMembershipPurchase
+      security:
+      - UserAccessToken: []
+      summary: Tạo đơn mua hoặc gia hạn VIP
+      description: P01–P05 chốt 2026-12-08. User ACTIVE/phiên hợp lệ/READER; lấy gói Admin ngoài
+        transaction ghi, lưu giá/ngày. Replay cùng user/key/packageId trả đơn hiện tại, không gọi Admin hoặc sinh
+        URL/hạn mới. Hạn 15 phút, chỉ áp dụng VIP từ IPN đã xác minh; không dùng số dư ví cọc.
       x-implementation-status: IMPLEMENTED
-      x-design-source: docs/api/user-wallet-topups.md#wallet-topup-ipn
+      x-design-source: docs/api/user-membership-purchases.md#membership-purchase-create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Đúng một UUID, phạm vi theo user/luồng VIP. Khác packageId với cùng key dùng 409 IDEMPOTENCY_CONFLICT.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - packageId
+              additionalProperties: false
+              properties:
+                packageId:
+                  type: string
+                  minLength: 1
+                  pattern: \S
+                  description: Mã gói không rỗng/trắng do Admin cung cấp, lưu TEXT; không nhận số JSON.
+                  example: vip-30
+            example:
+              packageId: vip-30
+      responses:
+        '201':
+          description: Đơn mới đã commit.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseResponse'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PURCHASE_CREATE_SUCCESS
+        '200':
+          description: Gửi lại cùng user/key/packageId, trả trạng thái hiện tại.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseResponse'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PURCHASE_CREATE_SUCCESS
+        '400':
+          $ref: '#/components/responses/MembershipPurchaseBadRequest'
+        '401':
+          $ref: '#/components/responses/GetMyProfileError401'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          description: User không có READER.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseError'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - ACCESS_DENIED
+        '404':
+          description: Gói không tồn tại.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseError'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PACKAGE_NOT_FOUND
+        '409':
+          description: Gói ngừng bán hoặc key đã dùng với packageId khác.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseError'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PACKAGE_UNAVAILABLE
+                      - IDEMPOTENCY_CONFLICT
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+  /api/v1/users/me/membership/purchases/{purchaseId}:
+    get:
+      operationId: getMyMembershipPurchase
+      security:
+      - UserAccessToken: []
+      summary: Xem trạng thái đơn mua hoặc gia hạn VIP của mình
+      description: GET chỉ đọc DB, không gọi Admin/cổng hoặc ghi trạng thái. User ACTIVE/phiên hợp lệ; chỉ đơn của
+        mình. PENDING quá hạn trả EXPIRED/payment null. SUCCEEDED nghĩa đã áp dụng VIP và commit; hạn VIP hiện tại
+        đọc GET hồ sơ.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-membership-purchases.md#membership-purchase-get
+      parameters:
+      - name: purchaseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Đơn của người gọi.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseResponse'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PURCHASE_GET_SUCCESS
+              example:
+                success: true
+                messageCode: MEMBERSHIP_PURCHASE_GET_SUCCESS
+                message: Lấy trạng thái đơn mua VIP thành công
+                data:
+                  purchaseId: 79d2ce9c-b394-49a5-aeb8-37a174887e3c
+                  packageId: vip-30
+                  price: '50000'
+                  durationDays: 30
+                  status: SUCCEEDED
+                  payment: null
+                  appliedAt: '2026-12-08T03:05:00Z'
+        '400':
+          $ref: '#/components/responses/MembershipPurchaseBadRequest'
+        '401':
+          $ref: '#/components/responses/GetMyProfileError401'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '404':
+          description: Đơn thiếu hoặc thuộc user khác.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/MembershipPurchaseError'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum:
+                      - MEMBERSHIP_PURCHASE_NOT_FOUND
+  /api/v1/payments/vnpay/ipn:
+    get:
+      operationId: receiveVnpayPaymentIpn
+      summary: Nhận IPN chung nạp ví và mua VIP từ VNPAY Sandbox
+      description: Xác minh HMAC-SHA512 trước phân luồng WT/MP. WT ghi có ví và MP áp dụng VIP theo giá và thời hạn đã lưu.
+        Kiểm tra duy nhất mã thanh toán giữa hai luồng dưới cùng khóa. Chỉ áp dụng khi paidAt trong cửa sổ 15 phút và
+        không sau thời điểm nhận IPN. IPN muộn hợp lệ vẫn được xử lý. JSON RspCode/Message riêng, xác nhận sau commit.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/user-membership-purchases.md#membership-payment-ipn
       x-required-payment-verification: VNPAY PAY 2.1.0 HMAC-SHA512; independent of deferred Service JWT
-      x-decision-source: docs/decisions/confirmed-decisions.md#wallet-topup-adapter-decision
+      x-decision-source: docs/decisions/confirmed-decisions.md#vnpay-single-ipn-decision
       security: []
       parameters:
       - name: vnp_TmnCode
@@ -2744,7 +2966,7 @@ paths:
       - name: vnp_TxnRef
         in: query
         required: true
-        description: WT + UUID topUpId bỏ dấu gạch nối, phải khớp yêu cầu và mục đích nạp ví.
+        description: WT + UUID nạp ví hoặc MP + UUID đơn VIP, bỏ gạch nối; đối chiếu mục đích sau xác minh chữ ký.
         schema:
           type: string
       - name: vnp_Amount
@@ -2777,22 +2999,23 @@ paths:
       - name: vnp_TransactionNo
         in: query
         required: false
-        description: Bắt buộc có mã giao dịch hợp lệ, khác "0" khi ghi có; giữ dạng chuỗi, dùng làm OperationKey.
+        description: Mã giao dịch dạng chuỗi, bắt buộc hợp lệ/khác 0 khi thành công; không được áp dụng cho cả nạp
+          và VIP.
         schema:
           type: string
       - name: vnp_PayDate
         in: query
         required: false
-        description: Bắt buộc khi kết quả thành công. Parse nghiêm ngặt yyyyMMddHHmmss GMT+7 sang UTC; CreatedAt <= paidAt
-          < ExpiresAt và paidAt không sau lúc nhận IPN, không dùng dung sai JWT. Thiếu/sai/ngoài hạn/tương lai chuyển đối
-          soát, không ghi có.
+        description: Bắt buộc khi kết quả thành công. Parse nghiêm ngặt yyyyMMddHHmmss GMT+7 sang UTC; CreatedAt
+          <= paidAt < ExpiresAt và paidAt không sau lúc nhận IPN, không dùng dung sai JWT. Thiếu/sai/ngoài hạn/tương
+          lai chuyển đối soát, không ghi có.
         schema:
           type: string
           pattern: ^[0-9]{14}$
       - name: vnp_OrderInfo
         in: query
         required: true
-        description: Nap vi <UUID topUpId bỏ dấu gạch nối>, đối chiếu nội dung yêu cầu đã lưu.
+        description: Nap vi <UUID bỏ gạch nối> hoặc Mua VIP <UUID bỏ gạch nối>, khớp tham chiếu và mục đích.
         schema:
           type: string
       - name: vnp_BankCode
@@ -2821,9 +3044,8 @@ paths:
           type: string
       responses:
         '200':
-          description: P04, JSON riêng không dùng envelope. 00 xử lý kết quả hợp lệ sau commit, 02 trùng thành công khớp ledger,
-            01 thiếu yêu cầu, 04 sai tiền, 97 thiếu/sai chữ ký, 99 dữ liệu/hạ tầng/bằng chứng hoặc xung đột chưa xử lý được.
-            Lỗi DB/COMMIT không được xác nhận đã xử lý.
+          description: 'JSON riêng: 00 xử lý hợp lệ sau commit; 02 thành công lặp khớp; 01 thiếu đơn; 04 sai tiền;
+            97 thiếu/sai chữ ký; 99 dữ liệu/hạ tầng/bằng chứng/xung đột. Không báo thành công khi COMMIT lỗi.'
           headers:
             Cache-Control:
               schema:
@@ -2853,6 +3075,11 @@ paths:
                 $ref: '#/components/schemas/VnpayTopUpIpnResponse'
       tags:
       - Ví
+      x-change-type: REPLACE_EXISTING_PATH
+      x-replaces:
+        method: get
+        path: /api/v1/payments/vnpay/top-ups/ipn
+        operationId: receiveVnpayWalletTopUpIpn
 components:
   securitySchemes:
     UserAccessToken:
@@ -4905,7 +5132,163 @@ components:
           description: Mã xử lý P04, không phải messageCode hoặc vnp_ResponseCode; 00 không đồng nghĩa đã ghi có.
         Message:
           type: string
+    MembershipPurchaseResponse:
+      type: object
+      required:
+      - success
+      - messageCode
+      - message
+      - data
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        messageCode:
+          type: string
+          enum:
+          - MEMBERSHIP_PURCHASE_CREATE_SUCCESS
+          - MEMBERSHIP_PURCHASE_GET_SUCCESS
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MembershipPurchase'
+    MembershipPurchase:
+      type: object
+      required:
+      - purchaseId
+      - packageId
+      - price
+      - durationDays
+      - status
+      - payment
+      - appliedAt
+      oneOf:
+      - properties:
+          status:
+            enum:
+            - PENDING
+          payment:
+            type: object
+          appliedAt:
+            type: string
+            nullable: true
+            enum:
+            - null
+      - properties:
+          status:
+            enum:
+            - SUCCEEDED
+          payment:
+            type: object
+            nullable: true
+            enum:
+            - null
+          appliedAt:
+            type: string
+            format: date-time
+      - properties:
+          status:
+            enum:
+            - FAILED
+            - CANCELLED
+            - EXPIRED
+          payment:
+            type: object
+            nullable: true
+            enum:
+            - null
+          appliedAt:
+            type: string
+            nullable: true
+            enum:
+            - null
+      properties:
+        purchaseId:
+          type: string
+          format: uuid
+        packageId:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Mã gói không rỗng/trắng do Admin cung cấp, lưu TEXT; không nhận số JSON.
+          example: vip-30
+        price:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: Giá VND lưu BIGINT, lấy từ Admin lúc tạo đơn; phù hợp hạn mức sandbox đã cấu hình.
+        durationDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        status:
+          type: string
+          enum:
+          - PENDING
+          - SUCCEEDED
+          - FAILED
+          - CANCELLED
+          - EXPIRED
+        payment:
+          type: object
+          nullable: true
+          required:
+          - provider
+          - paymentUrl
+          - expiresAt
+          properties:
+            provider:
+              type: string
+              enum:
+              - VNPAY
+            paymentUrl:
+              type: string
+              format: uri
+            expiresAt:
+              type: string
+              format: date-time
+          description: Có đủ thông tin khi còn PENDING/chưa hết hạn; kết thúc/hết hạn trả null.
+        appliedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Thời điểm áp dụng VIP, chưa áp dụng trả null.
+    MembershipPurchaseError:
+      type: object
+      required:
+      - success
+      - messageCode
+      - message
+      - data
+      properties:
+        success:
+          type: boolean
+          enum:
+          - false
+        messageCode:
+          type: string
+          minLength: 1
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum:
+          - null
   responses:
+    MembershipPurchaseBadRequest:
+      description: INVALID_REQUEST hoặc VALIDATION_ERROR theo bộ mã hiện có.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error400'
     RequestRegistrationCodeError400:
       description: INVALID_REQUEST; VALIDATION_ERROR. Xem docs/api/http-errors.md.
       content:

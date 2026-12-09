@@ -1,6 +1,6 @@
 # Mô hình dữ liệu theo migration
 
-Nguồn: [Flyway migrations](../../backend/src/main/resources/db/migration/). Bảng dưới mô tả 7 bảng lõi qua V1–V6. [V7](#user-wallet-schema), [V8](#wallet-topup-storage) và [V9](#membership-purchase-storage) bổ sung 5 bảng ví và thanh toán (tổng **12 bảng nghiệp vụ**). Chủ dự án xác nhận **V1–V9 đã áp dụng vào database dự án** (V6 ngày 2026-10-25; V7–V9 ngày 2026-11-30). [Nền tảng entity/repository hiện có](foundation.md) mô tả phần V1–V6. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
+Nguồn: [Flyway migrations](../../backend/src/main/resources/db/migration/). Bảng dưới mô tả 7 bảng lõi qua V1–V6. [V7](#user-wallet-schema), [V8](#wallet-topup-storage) và [V9](#membership-purchase-storage) bổ sung 5 bảng ví và thanh toán (tổng **12 bảng nghiệp vụ**). Chủ dự án xác nhận **V1–V11 đã áp dụng vào database dự án**. Mốc xác nhận V6 là 2026-10-25, V7–V9 là 2026-11-30 và [V10–V11 là 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11). [Nền tảng entity/repository hiện có](foundation.md) mô tả phần V1–V6. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
 
 | Bảng | Cột chính | Ràng buộc và ý nghĩa |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 
 ## Migration V9 lưu đơn mua và gia hạn VIP
 
-**Có migration trong repo và đã áp dụng vào database dự án ngày 2026-11-30.** [V9__create_membership_purchases.sql](../../backend/src/main/resources/db/migration/V9__create_membership_purchases.sql) tạo bảng `MembershipPurchases` rỗng do User Service quản lý. UserDB hiện có đủ 12 bảng nghiệp vụ; không sửa các migration V1–V9 đã áp dụng.
+**Có migration trong repo và đã áp dụng vào database dự án ngày 2026-11-30.** [V9__create_membership_purchases.sql](../../backend/src/main/resources/db/migration/V9__create_membership_purchases.sql) tạo bảng `MembershipPurchases` rỗng do User Service quản lý. Từ V9, UserDB có 12 bảng nghiệp vụ.
 
 | Cột | Kiểu và ràng buộc |
 | --- | --- |
@@ -145,7 +145,7 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 
 ## Migration V10 chuẩn bị nạp tiền sandbox
 
-**Có trong repo ngày 2026-12-06; chưa áp dụng vào database dự án.** [V10__extend_wallet_top_ups_for_sandbox.sql](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql) chỉ ALTER WalletTopUps và thêm index, giữ tổng 12 bảng nghiệp vụ. V1–V9 không sửa. Ba API nạp đã triển khai ngày 2026-12-07; V10 chỉ được áp dụng trên PostgreSQL kiểm thử biệt lập trong đợt triển khai, chưa áp dụng DB dự án. [Quyết định tạo V10](../decisions/confirmed-decisions.md#wallet-topup-v10-decision)
+**Có trong repo ngày 2026-12-06. Chủ dự án xác nhận đã áp dụng vào DB dự án ngày 2026-12-09.** [V10__extend_wallet_top_ups_for_sandbox.sql](../../backend/src/main/resources/db/migration/V10__extend_wallet_top_ups_for_sandbox.sql) chỉ ALTER WalletTopUps và thêm index, giữ tổng 12 bảng nghiệp vụ. Ba API nạp đã triển khai ngày 2026-12-07. Kiểm thử trong đợt đó dùng PostgreSQL biệt lập. [Quyết định tạo V10](../decisions/confirmed-decisions.md#wallet-topup-v10-decision)
 
 | Thay đổi V10 | Ràng buộc/hành vi |
 | --- | --- |
@@ -155,7 +155,7 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 | CK_WalletTopUps_Status | Thay CHECK hai trạng thái của V8 bằng PENDING/SUCCEEDED/FAILED/CANCELLED/EXPIRED. Mô tả V8 ở trên vẫn phản ánh schema tại V8. |
 | IDX_WalletTopUps_Pending_ExpiresAt | Index (ExpiresAt, Id) với điều kiện Status = PENDING, hỗ trợ tác vụ hết hạn sau này. Không có scheduler hoặc default TTL trong migration. |
 
-**Điều kiện nâng cấp đã chốt:** trong transaction Flyway, lấy ACCESS EXCLUSIVE trên WalletTopUps, từ chối nếu có bất kỳ bản ghi nào trước khi ALTER. Không tự xóa yêu cầu hoặc backfill key/URL/hạn giả. Các bảng user/ví/cọc/ledger/phiên/token/đơn VIP khác có thể chứa dữ liệu. Không giả định bảng dự án rỗng và không áp dụng V10 vào DB dự án trong đợt này. Nếu bị chặn, dừng và thống nhất phương án chuyển đổi với chủ dự án, không xóa dữ liệu để vượt guard.
+**Điều kiện nâng cấp đã chốt:** trong transaction Flyway, lấy ACCESS EXCLUSIVE trên WalletTopUps, từ chối nếu có bất kỳ bản ghi nào trước khi ALTER. Không tự xóa yêu cầu hoặc backfill key/URL/hạn giả. Các bảng user/ví/cọc/ledger/phiên/token/đơn VIP khác có thể chứa dữ liệu. Nếu bị chặn, dừng và thống nhất phương án chuyển đổi với chủ dự án, không xóa dữ liệu để vượt guard.
 
 CK_WalletTopUps_Credit giữ nguyên: chỉ SUCCEEDED có PaymentTransactionId và CreditedAt, CreditedAt >= CreatedAt. Giữ CHECK amount/nguồn, FK chủ ví và UNIQUE/FK (PaymentSource, PaymentTransactionId) tới ledger. Không dùng cột PaymentTransactionId cho mã giao dịch thất bại. Không thêm CHECK CreditedAt <= ExpiresAt vì ghi có có thể xảy ra sau hạn khi IPN đến muộn hợp lệ.
 
@@ -165,7 +165,7 @@ CK_WalletTopUps_Credit giữ nguyên: chỉ SUCCEEDED có PaymentTransactionId v
 
 ## Migration V11 chuẩn bị mua/gia hạn VIP
 
-**Đã tạo SQL ngày 2026-12-08; chưa áp dụng vào DB dự án.** [V11__extend_membership_purchases_for_sandbox.sql](../../backend/src/main/resources/db/migration/V11__extend_membership_purchases_for_sandbox.sql) mở rộng riêng MembershipPurchases theo [P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision), giữ 12 bảng nghiệp vụ và không sửa V1–V10. Mô tả V9 phía trên tiếp tục phản ánh schema tại V9; các cột dưới đây có sau khi áp dụng V11 trên môi trường được chọn.
+**Đã tạo SQL ngày 2026-12-08. Chủ dự án xác nhận đã áp dụng vào DB dự án ngày 2026-12-09.** [V11__extend_membership_purchases_for_sandbox.sql](../../backend/src/main/resources/db/migration/V11__extend_membership_purchases_for_sandbox.sql) mở rộng riêng MembershipPurchases theo [P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision), giữ 12 bảng nghiệp vụ và không sửa V1–V10. Mô tả V9 phía trên tiếp tục phản ánh schema tại V9; các cột dưới đây có sau khi áp dụng V11 trên môi trường được chọn.
 
 | Thay đổi V11 | Ràng buộc |
 | --- | --- |
@@ -175,7 +175,7 @@ CK_WalletTopUps_Credit giữ nguyên: chỉ SUCCEEDED có PaymentTransactionId v
 | CHECK Status | PENDING, SUCCEEDED, FAILED, CANCELLED, EXPIRED. Giữ ràng buộc PaymentSource/PaymentTransactionId/AppliedAt của V9. |
 | IDX_MembershipPurchases_Pending_ExpiresAt | Index (ExpiresAt, Id) với điều kiện Status = PENDING, hỗ trợ tác vụ hết hạn sau này. |
 
-V11 lấy khóa ACCESS EXCLUSIVE trên MembershipPurchases và dừng nếu có bất kỳ bản ghi nào, kể cả SUCCEEDED; không xóa hoặc backfill key/URL/hạn giả. Chạy trong transaction Flyway, không chạy từng statement thủ công. Chưa kiểm tra bảng DB dự án có rỗng hay không và không chạy V11 trên DB dự án trong đợt tạo migration. Các bảng khác, kể cả WalletTopUps/phiên/token, được phép có dữ liệu khi đã ở V10. Không đặt AppliedAt <= ExpiresAt vì IPN đến muộn vẫn có thể xác nhận thanh toán trong hạn.
+V11 lấy khóa ACCESS EXCLUSIVE trên MembershipPurchases và dừng nếu có bất kỳ bản ghi nào, kể cả SUCCEEDED; không xóa hoặc backfill key/URL/hạn giả. Chạy trong transaction Flyway, không chạy từng statement thủ công. Các bảng khác, kể cả WalletTopUps/phiên/token, được phép có dữ liệu khi đã ở V10. Không đặt AppliedAt <= ExpiresAt vì IPN đến muộn vẫn có thể xác nhận thanh toán trong hạn.
 
 Hợp đồng VIP không thêm bảng hoặc FK thanh toán tới ledger ví: thanh toán VIP tách khỏi số dư ví. UNIQUE thanh toán của V9 chỉ trong một bảng; backend dự kiến dùng khóa nguồn/mã giao dịch chung và kiểm tra cả hai luồng nạp/VIP để chống áp dụng chéo. [Hợp đồng và transaction](../api/user-membership-purchases.md#membership-payment-ipn)
 

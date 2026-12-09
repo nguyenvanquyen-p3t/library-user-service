@@ -4,6 +4,12 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="project-db-v10-v11"></a>
+
+## Xác nhận DB dự án đã áp dụng V10 và V11 — ngày 2026-12-09
+
+Chủ dự án xác nhận đã áp dụng [V10](../design/data-model.md#wallet-topup-v10-design) và [V11](../design/data-model.md#membership-purchase-v11-design) vào DB dự án, đưa schema lên Flyway V1–V11 với 12 bảng nghiệp vụ. Ngày 2026-12-09 là ngày xác nhận. Tại thời điểm xác nhận, hai API VIP và chuyển đổi IPN chung còn ở giai đoạn thiết kế. Đợt triển khai API sau đó được ghi tại [changelog](../changelog.md#moc-trien-khai).
+
 <a id="membership-purchase-v11-implementation"></a>
 
 ## Triển khai migration V11 — ngày 2026-12-08

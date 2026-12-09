@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Hidden
 @RestController
 public class VnpayIpnController {
-    public static final String PATH = "/api/v1/payments/vnpay/top-ups/ipn";
+    public static final String PATH = "/api/v1/payments/vnpay/ipn";
     private final VnpayIpnService service;
     private final Clock clock;
     public VnpayIpnController(VnpayIpnService service, Clock clock) { this.service = service; this.clock = clock; }

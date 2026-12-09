@@ -1,6 +1,6 @@
 # Mua và gia hạn VIP
 
-**`DESIGN_ONLY`.** Luồng lõi chốt ngày 2026-11-29; chủ dự án chấp nhận **P01–P05 ngày 2026-12-08** cho hợp đồng Admin, VNPAY Sandbox, hai API VIP, vòng đời và phạm vi V11. Chưa triển khai code nghiệp vụ hoặc thử thanh toán VIP. V11 sau đó đã có SQL/kiểm thử migration, chưa áp dụng DB dự án. Runtime giữ 29 API; thiết kế đích giữ 31 API với hai API VIP mới. IPN chung sẽ thay đường dẫn IPN nạp ví, không giữ alias; việc chuyển đổi chưa triển khai. [Điều chỉnh IPN ngày 2026-12-08](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision). [Quyết định đã chốt](../decisions/confirmed-decisions.md#membership-purchase-contract-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
+**`IMPLEMENTED` ngày 2026-12-09.** Hai API mua/gia hạn VIP và IPN chung dùng schema V11 theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision) và [quyết định thay đường dẫn IPN](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision). V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
 User Service sở hữu đơn `MembershipPurchases`, Admin Service sở hữu gói `MembershipPackages`. Mua mới và gia hạn dùng chung luồng thanh toán riêng với ví cọc. Hợp đồng đã chấp nhận không phải bằng chứng API phía Admin đã triển khai.
 
@@ -91,7 +91,7 @@ Ví dụ GET sau khi đã áp dụng:
 }
 ```
 
-Lỗi nghiệp vụ/xác thực dùng data null; validation dùng data.errors. Giữ lỗi user/phiên, JSON, method/media type và 500/503 theo nền tảng. Các mã VIP mới chốt hợp đồng, chưa có enum/runtime.
+Lỗi nghiệp vụ/xác thực dùng data null; validation dùng data.errors. Giữ lỗi user/phiên, JSON, method/media type và 500/503 theo nền tảng.
 
 <a id="membership-purchase-payment"></a>
 
@@ -110,7 +110,7 @@ Nguồn tiếp tục là `VNPAY:SANDBOX:<merchant-code>`. Thanh toán VIP không
 
 ## GET /api/v1/payments/vnpay/ipn — thay endpoint nạp ví
 
-**DESIGN_ONLY.** Đăng ký URL HTTPS này với merchant khi tích hợp. Không User Bearer/Service JWT nhưng bắt buộc xác minh chữ ký trước phân luồng WT/MP và nghiệp vụ. Chỉ mở đúng path; method khác GET trả 405/Allow GET trước nghiệp vụ, HEAD không áp dụng thanh toán. Khi triển khai, thay [endpoint nạp hiện tại](user-wallet-topups.md#wallet-topup-ipn) bằng path chung này; không giữ `/api/v1/payments/vnpay/top-ups/ipn` làm endpoint/alias thứ hai. Code và OpenAPI runtime hiện vẫn ở path cũ, chỉ xử lý WT; lượt này chưa chuyển đổi. Cấu hình IPN merchant/Gateway/proxy nếu có phải cập nhật sang path chung khi triển khai.
+Đăng ký URL HTTPS này với merchant khi tích hợp. Chain riêng chỉ mở đúng đường dẫn, xác minh chữ ký trước phân luồng WT/MP và trả 405/Allow GET cho method khác GET. HEAD trả 405 với body rỗng. Đường dẫn cũ đã được gỡ khỏi runtime.
 
 Kiểm tra merchant, mục đích, tham chiếu, nội dung, số tiền và thời điểm như nạp. Thành công bắt buộc mã giao dịch hợp lệ khác "0" và vnp_PayDate đã ký, parse GMT+7 sang UTC. CreatedAt chính xác tới giây, ExpiresAt sau đúng 15 phút. Chỉ áp dụng khi `CreatedAt <= paidAt < ExpiresAt` và paidAt không sau lúc nhận IPN; không dùng dung sai JWT.
 
@@ -137,8 +137,8 @@ Tác vụ hết hạn mỗi 60 giây, tối đa 100 đơn/lượt, khóa đơn v
 
 Giữ hạng/hạn đã lưu khi VIP hết hạn; GET hồ sơ và GET user nội bộ tiếp tục tính hạng hiệu lực FREE bằng logic hiện có. Không thêm tác vụ tự hạ hạng.
 
-[V11 đã có SQL](../design/data-model.md#membership-purchase-v11-design) chỉ mở rộng MembershipPurchases với IdempotencyKey, ExpiresAt, PaymentUrl, UNIQUE user/key, kiểm tra hạn/URL/năm trạng thái và index PENDING. Giữ ràng buộc thanh toán/AppliedAt của V9. Khóa bảng, chỉ nâng khi MembershipPurchases hoàn toàn rỗng; có dữ liệu phải dừng, không xóa/backfill giả. SQL và kiểm thử migration đã có theo yêu cầu tiếp; chỉ kiểm thử trên PostgreSQL biệt lập, chưa kiểm tra dữ liệu/chạy migration DB dự án, không sửa V1–V10.
+[V11 đã có SQL](../design/data-model.md#membership-purchase-v11-design) chỉ mở rộng MembershipPurchases với IdempotencyKey, ExpiresAt, PaymentUrl, UNIQUE user/key, kiểm tra hạn/URL/năm trạng thái và index PENDING. Giữ ràng buộc thanh toán/AppliedAt của V9. Khóa bảng, chỉ nâng khi MembershipPurchases hoàn toàn rỗng; có dữ liệu phải dừng, không xóa/backfill giả. Kiểm thử migration dùng PostgreSQL biệt lập. Chủ dự án xác nhận đã áp dụng V11 vào DB dự án ngày 2026-12-09.
 
 ## Phần môi trường còn lại
 
-P01–P05 đã chốt. Còn phối hợp triển khai API Admin/base URL môi trường, merchant/secret, HTTPS IPN chung, Return URL và DB demo/test trước thử xuyên suốt; test tự động có thể giả lập Admin/VNPAY và dùng PostgreSQL biệt lập. V11 đã có SQL và kiểm thử; áp dụng môi trường đích cần kiểm tra điều kiện bảng rỗng, không tự xóa đơn để vượt guard. [Theo dõi tích hợp](../decisions/open-decisions.md#membership-purchase-pending)
+`ADMIN_SERVICE_BASE_URL` cấu hình theo môi trường. Client Admin dùng timeout kết nối 2 giây và timeout cả request 3 giây. Tác vụ VIP bật mặc định, có thể tắt lịch trong test bằng `app.membership.purchase.expiration-enabled=false`. Tích hợp xuyên suốt cần API gói phía Admin, merchant/secret, HTTPS IPN chung, Return URL và DB demo/test. [Hướng dẫn môi trường](../guides/local-development.md#mua-và-gia-hạn-vip) · [Theo dõi tích hợp](../decisions/open-decisions.md#membership-purchase-pending)

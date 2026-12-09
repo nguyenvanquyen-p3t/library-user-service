@@ -4,9 +4,9 @@ Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã ph�
 
 **Phạm vi áp dụng theo quyết định ngày 2026-11-10:** trong [giai đoạn mặc định tin tưởng service](../decisions/confirmed-decisions.md#deferred-service-auth), chưa phát sinh lỗi do thiếu/sai Service JWT hoặc thiếu quyền service: SERVICE_TOKEN_INVALID, AUTHENTICATION_REQUIRED do thiếu service token, ACCESS_DENIED do quyền service và ba lỗi 401 xác thực/quyền Gateway của introspection được dành cho bước bổ sung Service JWT sau khi hoàn tất chức năng. Danh mục dưới đây giữ hợp đồng đích. AUTHENTICATION_REQUIRED do thiếu user/actor token, ADMIN_ACTOR_INVALID, ACCESS_DENIED do actor/quy tắc cấm khóa ADMIN và các lỗi user/phiên/validation/hạ tầng vẫn áp dụng. Thứ tự giai đoạn chức năng là actor Admin khi cần → nghiệp vụ; introspection xử lý user token mà chưa xác thực service gọi.
 
-## Hợp đồng VIP chốt ngày 2026-12-08 — chưa triển khai
+## Hợp đồng VIP đã triển khai
 
-Hai API VIP chốt 201/200 MEMBERSHIP_PURCHASE_CREATE_SUCCESS, 200 MEMBERSHIP_PURCHASE_GET_SUCCESS, 404 MEMBERSHIP_PURCHASE_NOT_FOUND (thiếu/khác chủ), 404 MEMBERSHIP_PACKAGE_NOT_FOUND, 409 MEMBERSHIP_PACKAGE_UNAVAILABLE; khác nội dung với cùng key dùng IDEMPOTENCY_CONFLICT. POST yêu cầu READER, user/phiên giữ lỗi nền tảng; Admin lỗi/dữ liệu sai dùng 503 trước tạo đơn. IPN chung dùng JSON riêng RspCode/Message theo [hợp đồng VIP](user-membership-purchases.md#membership-payment-ipn). Các mã mới chưa có enum/runtime.
+Hai API VIP chốt 201/200 MEMBERSHIP_PURCHASE_CREATE_SUCCESS, 200 MEMBERSHIP_PURCHASE_GET_SUCCESS, 404 MEMBERSHIP_PURCHASE_NOT_FOUND (thiếu/khác chủ), 404 MEMBERSHIP_PACKAGE_NOT_FOUND, 409 MEMBERSHIP_PACKAGE_UNAVAILABLE; khác nội dung với cùng key dùng IDEMPOTENCY_CONFLICT. POST yêu cầu READER, user/phiên giữ lỗi nền tảng; Admin lỗi/dữ liệu sai dùng 503 trước tạo đơn. IPN chung dùng JSON riêng RspCode/Message theo [hợp đồng VIP](user-membership-purchases.md#membership-payment-ipn).
 
 <a id="status"></a>
 

@@ -2,10 +2,8 @@ openapi: 3.0.3
 info:
   title: Library User Service - Thiết kế Wallet
   version: 0.1.0-design
-  description: 'P01–P05 VIP chốt 2026-12-08 và điều chỉnh tiếp: hai API VIP mới, một operation IPN chung thay endpoint
-    nạp ví. Thiết kế đích giữ 31 API; runtime user-service.yaml vẫn 29 IMPLEMENTED với path IPN cũ. Ba operation
-    DESIGN_ONLY trong file này gồm một replacement, không cộng thành 32. Không giữ alias cũ sau khi triển khai.
-    V11 đã có SQL và kiểm thử migration, chưa áp dụng DB dự án hoặc triển khai API VIP. API lấy gói thuộc Admin, không nằm trong paths này.'
+  description: 'Ảnh chụp hợp đồng thiết kế P01–P05 sau điều chỉnh IPN ngày 2026-12-08.
+    Hợp đồng hiện hành được phục vụ từ ../../backend/src/main/resources/openapi/user-service.yaml.'
 security:
 - UserAccessToken: []
 paths:
