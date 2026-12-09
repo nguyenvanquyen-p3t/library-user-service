@@ -4,7 +4,9 @@ Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1 và W
 
 ## Các phần đã chốt
 
-**2026-12-08 — triển khai V11 tiếp theo:** chủ dự án yêu cầu [tạo V11 theo thiết kế](confirmed-decisions.md#membership-purchase-v11-implementation). Đã có SQL/kiểm thử migration trên PostgreSQL biệt lập, chưa áp dụng DB dự án hoặc triển khai API VIP/IPN chung. Các mốc chốt phía dưới giữ trạng thái tại thời điểm tương ứng.
+Các mốc bên dưới ghi hiện trạng tại thời điểm xác nhận. Tiến độ hiện hành của VIP, IPN và V10–V11 được ghi tại [tổng quan dự án](../README.md) và [changelog](../changelog.md#moc-trien-khai).
+
+**2026-12-08 — triển khai V11 tiếp theo:** chủ dự án yêu cầu [tạo V11 theo thiết kế](confirmed-decisions.md#membership-purchase-v11-implementation). Đã có SQL/kiểm thử migration trên PostgreSQL biệt lập, chưa áp dụng DB dự án hoặc triển khai API VIP/IPN chung.
 
 **2026-12-08 — điều chỉnh tiếp:** chủ dự án yêu cầu [thay endpoint IPN cũ bằng endpoint chung](confirmed-decisions.md#vnpay-single-ipn-decision), không giữ alias và không tăng tổng API. Thiết kế đích 31 API; runtime vẫn 29 operation với path cũ. Mốc chấp nhận 32 API phía dưới giữ làm lịch sử trước điều chỉnh. Chưa code hoặc thay cấu hình merchant.
 

@@ -74,9 +74,9 @@ Thành công 200 `WALLET_TOP_UP_GET_SUCCESS`. Data có các trường như POST 
 
 ## GET /api/v1/payments/vnpay/ipn — nhánh WT
 
-**Đường dẫn runtime hiện có, sẽ được thay thế.** [Điều chỉnh ngày 2026-12-08](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision) chốt một IPN chung `GET /api/v1/payments/vnpay/ipn` cho WT/MP, thay path nạp ví này và không giữ alias cũ. Code/OpenAPI runtime hiện chưa đổi; các mô tả implementation và kiểm thử dưới đây phản ánh endpoint WT đang có. [Hợp đồng đích IPN chung](user-membership-purchases.md#membership-payment-ipn).
+**IPN chung đã triển khai ngày 2026-12-09.** `GET /api/v1/payments/vnpay/ipn` thay đường dẫn `/api/v1/payments/vnpay/top-ups/ipn`. Khi tích hợp, cấu hình merchant VNPAY và Gateway/proxy (nếu có) trỏ đến đường dẫn chung. [Quyết định chuyển đường dẫn](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision) · [Hợp đồng IPN chung](user-membership-purchases.md#membership-payment-ipn)
 
-**Đã triển khai ngày 2026-12-07 theo D01–D12/P01–P06.** Nhận query server-to-server từ VNPAY. Không yêu cầu User Bearer/Service JWT nhưng **bắt buộc xác minh chữ ký thanh toán**; việc hoãn Service JWT không bỏ bước này. Chỉ mở đúng path, không mở toàn bộ `/payments/**`.
+IPN nhận query từ máy chủ VNPAY và xác minh chữ ký trước khi phân luồng `WT` cho nạp ví hoặc `MP` cho mua/gia hạn VIP. Nhánh `WT` áp dụng D01–D12/P01–P06 của luồng nạp đã triển khai ngày 2026-12-07.
 
 Adapter đã chốt dùng PAY 2.1.0, HMAC-SHA512 theo [hướng dẫn VNPAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html). Xác minh chữ ký trước nghiệp vụ, rồi kiểm tra merchant, mã tham chiếu/mục đích, nội dung, số tiền và kết quả. Return URL cấu hình theo môi trường, không phải nguồn quyết định ghi có. Chuyển VND sang đơn vị cổng nhân 100 bằng số nguyên có kiểm tra; đối chiếu chính xác, không chia mất phần dư. Timestamp cổng là GMT+7, chuyển UTC khi xử lý/lưu.
 
@@ -182,7 +182,7 @@ Log đối soát có mã yêu cầu, nguồn/mã giao dịch, amount, hai mã k�
 
 ### Transaction ghi có và cạnh tranh
 
-Sau xác minh, dùng `READ_COMMITTED`: khóa thao tác theo nguồn/mã giao dịch → khóa yêu cầu → khóa dòng `Wallets`. Đọc lại kết quả dưới khóa. Trong cùng transaction, tăng `AvailableBalance`, cập nhật `Wallets.UpdatedAt`, ghi `TOPUP` (`HeldDelta = 0`, không có khoản giữ), gắn tham chiếu thanh toán và đặt yêu cầu `SUCCEEDED` cùng `CreditedAt`. Đối chiếu ledger đúng chủ ví, loại và amount; giữ UNIQUE/FK V7–V8. Lỗi ghi/commit rollback toàn bộ, không giữ khóa DB khi chờ mạng cổng.
+Sau xác minh, transaction `READ_COMMITTED` lấy khóa chung theo nguồn và mã giao dịch khi IPN có mã giao dịch, sau đó khóa yêu cầu nạp. Service kiểm tra mã đã dùng cho đơn VIP dưới cùng khóa. Khi ghi có, service khóa dòng `Wallets` và kiểm tra lại dữ liệu liên quan. Trong cùng transaction, tăng `AvailableBalance`, cập nhật `Wallets.UpdatedAt`, ghi `TOPUP` (`HeldDelta = 0`, không có khoản giữ), gắn tham chiếu thanh toán và đặt yêu cầu `SUCCEEDED` cùng `CreditedAt`. Đối chiếu ledger đúng chủ ví, loại và amount; giữ UNIQUE/FK V7–V8. Lỗi ghi/commit rollback toàn bộ, không giữ khóa DB khi chờ mạng cổng.
 
 Kiểm tra tràn số trước cộng, không cắt số dư hoặc ghi có một phần. `HeldBalance` và khoản cọc không đổi; dùng cùng khóa ví với nghiệp vụ cọc. User đã `BANNED` hoặc phiên hết hạn sau khi bắt đầu thanh toán vẫn được ghi có từ IPN hợp lệ; không mở khóa hay phục hồi phiên/token.
 

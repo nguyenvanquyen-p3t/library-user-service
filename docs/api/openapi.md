@@ -10,7 +10,7 @@ Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagge
 
 [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) là hợp đồng hiện hành cho toàn bộ 31 operation. Hai API VIP và IPN chung triển khai theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision). [OpenAPI thiết kế Wallet](user-wallet-design.yaml) lưu ảnh chụp hợp đồng trước triển khai. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
-27 operation dùng envelope; IPN VNPAY dùng JSON RspCode/Message riêng. Introspection dùng form `application/x-www-form-urlencoded` và JSON riêng. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
+29 operation dùng envelope chung. IPN VNPAY dùng JSON riêng với `RspCode` và `Message`. Introspection nhận form `application/x-www-form-urlencoded` và trả JSON riêng theo RFC 7662. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 
 ## Mở tài liệu
 
@@ -29,11 +29,13 @@ Chạy ứng dụng từ `backend/` theo [hướng dẫn cục bộ](../guides/l
 
 Swagger UI tắt `Try it out` bằng `supported-submit-methods: []`, không lưu thông tin Authorize và không gửi đặc tả tới validator bên ngoài. Token trong ví dụ là dữ liệu giả. Hai API UC09 dùng `UserAccessToken` trong trường Authorize.
 
-[DocumentationSecurityConfiguration](../../backend/src/main/java/com/library/userservice/config/DocumentationSecurityConfiguration.java) cho phép GET tài liệu và tài nguyên `/swagger-ui/**`. ApiSecurityConfiguration mở chính xác hai path đăng ký Local, hai path UC05, hai path UC08 và các path login/refresh/logout (mọi method, bỏ qua Bearer cũ) và bảo vệ các request còn lại bằng user Bearer. Runtime stateless, đã tắt Basic/form login/logout mặc định/CSRF và default user; không mở công khai `/api/v1/**`. Introspection đã có chain riêng mặc định tin tưởng service ngày 2026-11-15; GET user nội bộ đã có chain riêng mặc định tin tưởng service, PATCH trạng thái đã triển khai ngày 2026-11-17; xem [security hiện hành](../features/user-security.md).
+Tài liệu và tài nguyên `/swagger-ui/**` được phục vụ theo [DocumentationSecurityConfiguration](../../backend/src/main/java/com/library/userservice/config/DocumentationSecurityConfiguration.java). [ApiSecurityConfiguration](../../backend/src/main/java/com/library/userservice/config/ApiSecurityConfiguration.java) áp dụng user Bearer cho các API người dùng cần đăng nhập. Các luồng đăng ký Local, login, refresh, logout, quên/đặt lại mật khẩu và Google có chain riêng để bỏ qua Bearer cũ. Các API nội bộ và IPN áp dụng quy tắc dưới đây.
 
 ## Xác thực trong hợp đồng
 
-Giai đoạn chức năng mặc định tin tưởng service gọi. GET user nội bộ, GET ví Admin và các POST giữ, hoàn, khấu trừ cọc áp dụng quy tắc này trên đúng path. PATCH trạng thái xác minh actor qua `X-Admin-Access-Token`. Introspection xác minh user token cùng phiên. YAML mô tả scheme, quyền và lỗi Service JWT của kiến trúc đích. Khi triển khai xác thực service, PATCH trạng thái sẽ yêu cầu đồng thời `ServiceJwt` và `AdminAccessToken`. [Quyết định hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth)
+GET user nội bộ, GET ví Admin và ba API cọc mặc định tin tưởng service gọi trên các đường dẫn tương ứng. PATCH trạng thái và PATCH hội viên dùng `X-Admin-Access-Token` để xác minh tài khoản actor `ACTIVE`, phiên hợp lệ và role `ADMIN` hiện tại. Introspection xác minh user token trong form và phiên tương ứng. IPN chung `GET /api/v1/payments/vnpay/ipn` xác minh chữ ký VNPAY trước khi phân luồng nạp ví (`WT`) và mua/gia hạn VIP (`MP`). [Cấu hình bảo mật](../../backend/src/main/java/com/library/userservice/config/ApiSecurityConfiguration.java) · [Hợp đồng IPN](user-membership-purchases.md#membership-payment-ipn)
+
+Các scheme, quyền và lỗi liên quan đến Service JWT trong YAML mô tả kiến trúc đích. Khi bổ sung xác thực service, PATCH trạng thái sẽ yêu cầu `ServiceJwt` cùng `AdminAccessToken`. [Quyết định hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth)
 
 | Scheme | Ý nghĩa |
 | --- | --- |
