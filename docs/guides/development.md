@@ -18,6 +18,29 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+<a id="wallet-topup-verification"></a>
+
+**2026-12-12 — Nạp ví và IPN VNPAY.** Cả **86/86 test** được chọn từ bộ 380 test đều đạt, 0 lỗi, 0 bỏ qua. Lượt chạy dùng Java 25, Maven Wrapper offline và PostgreSQL tạm biệt lập (`UserDB_test`, Flyway V1–V11).
+
+| Nhóm kiểm thử | Số ca đạt |
+| --- | ---: |
+| `VnpaySandboxAdapterTests` | 27 |
+| `WalletTopUpServiceTests` | 6 |
+| `WalletTopUpIntegrationTests` | 19 |
+| `WalletTopUpMigrationTests` | 3 |
+| `WalletTransactionIntegrationTests` | 9 |
+| `MembershipPurchaseIntegrationTests` | 9 |
+| `ApiDocumentationTests` | 13 |
+
+**Kiểm tra riêng qua [proxy demo](local-development.md#demo-ipn-cục-bộ-bằng-ngrok)** với backend và PostgreSQL tạm, ngoài 86 test trên.
+
+| Đường đi | Kết quả quan sát |
+| --- | --- |
+| GET IPN không kèm chữ ký qua HTTPS công khai → ngrok → proxy → backend | HTTP 200, `RspCode=97`. Backend nhận được request và từ chối chữ ký thiếu. Số dư không đổi. |
+| Gửi hai lần cùng IPN thành công ký bằng khóa thử nghiệm qua proxy cục bộ | Lần đầu trả `00`, lần sau trả `02`. Yêu cầu chuyển từ `PENDING` sang `SUCCEEDED`. GET hồ sơ trả số dư khả dụng 50.000 đồng, đang giữ 0 đồng. GET lịch sử trả đúng một giao dịch `TOPUP` tăng 50.000 đồng. |
+
+Backend và DB tạm đã dừng. Còn [thử bằng thẻ NCB trên Sandbox](local-development.md#wallet-topup-demo-check) để xác nhận VNPAY chấp nhận URL thanh toán, chữ ký của merchant và gửi IPN về đúng địa chỉ.
+
 - **2026-12-12 — Gmail SMTP và Google local.** Đạt **380/380 test**, 0 lỗi và 0 bỏ qua với Java 25, Maven Wrapper offline, PostgreSQL 18.4 tạm (`UserDB_test`, Flyway V1–V11). Lần đầu 6 ca `RegistrationIntegrationTests` trả 503 vì SMTP giả lập nhận thuộc tính Gmail. Đã đặt riêng username/password trống và tắt auth/STARTTLS trong lớp test dùng máy chủ loopback. Không dựa vào `spring.config.import=` để cô lập các thuộc tính SMTP từ `.env`. Các ca UC05/UC09 dùng `JavaMailSender` giả lập, UC08 dùng JWKS giả lập.
 - Đã chạy lại riêng nhóm OTP và Google sau khi điền cấu hình local. Cả 34 ca đều đạt. Nhóm này nằm trong bộ 380 test trên.
 
@@ -77,7 +100,7 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 
 ## Kế hoạch kiểm thử các phần chưa triển khai
 
-**Tích hợp thanh toán sandbox xuyên suốt.** Phối hợp môi trường Admin, merchant, proxy/Gateway và URL HTTPS của IPN chung trước khi thử theo [hợp đồng VIP](../api/user-membership-purchases.md) và [hướng dẫn môi trường](local-development.md#mua-và-gia-hạn-vip).
+**Tích hợp thanh toán Sandbox xuyên suốt.** Kiểm tra [nạp ví bằng thẻ NCB](local-development.md#wallet-topup-demo-check) độc lập với Admin. Khi [thử mua/gia hạn VIP](local-development.md#mua-và-gia-hạn-vip), cần thêm API lấy gói từ Admin Service.
 
 Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), các bài test danh tính/quyền service bằng **Service JWT** (thiếu/sai/hết hạn Service JWT, kiểm tra quyền `users:read`, `users:status:write`, `tokens:introspect`, chặn caller trái phép) và kiểm thử **API Gateway** thuộc bước bổ sung bảo mật service sau khi hoàn tất chức năng.
 
@@ -102,7 +125,7 @@ Các nhóm kiểm thử ví và VIP duy trì các bất biến sau:
 | 3 | Repository JDBC, service, DTO/controller cho POST/GET | Bearer/ownership, kiểm tra lại phiên sau khóa user, UNIQUE user/key, chỉ trả sau commit |
 | 4 | Adapter URL/IPN, chain đúng path, transaction ghi có và tác vụ hết hạn | P01–P06: chữ ký/tham chiếu/amount/paidAt đúng; mapping kết quả/RspCode và đối soát; một lần ghi có, rollback toàn bộ; tác vụ 60 giây/100 yêu cầu với SKIP LOCKED |
 | 5 | Test tự động rồi giao dịch sandbox khi có môi trường | Báo cáo riêng kết quả tự động và kiểm tra xuyên suốt với cổng |
-| 6 | Chuyển ba operation đã triển khai sang OpenAPI runtime, cập nhật docs/changelog | Đã có 29 runtime/2 DESIGN_ONLY trong tổng 31; báo cáo kiểm thử tự động riêng với thử sandbox thật chưa thực hiện |
+| 6 | Chuyển ba operation đã triển khai sang OpenAPI runtime, cập nhật docs/changelog | Ngày 2026-12-07 có 29 operation đã triển khai. Từ 2026-12-09 có [31 operation](../api/README.md) sau khi thêm hai API VIP và chuyển sang IPN chung. |
 
 | Nhóm kiểm thử dự kiến | Ca cần kiểm chứng |
 | --- | --- |

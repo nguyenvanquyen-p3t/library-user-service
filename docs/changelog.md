@@ -8,6 +8,7 @@ Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật 
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-12 | Cấu hình merchant Sandbox cục bộ, thêm [trang LibHub và proxy IPN qua ngrok](guides/local-development.md#demo-ipn-cục-bộ-bằng-ngrok). | [86/86 test đạt](guides/development.md#wallet-topup-verification). GET công khai thiếu chữ ký trả HTTP 200, `RspCode=97`. Hai lần gửi cùng IPN giả lập qua proxy cục bộ chỉ ghi có 50.000 đồng một lần. Chưa thanh toán bằng thẻ NCB trên Sandbox. |
 | 2026-12-12 | Cập nhật [mẫu cấu hình Gmail SMTP và Google cho Web/Android](guides/local-development.md#cau-hinh-otp-smtp), tách SMTP giả lập UC01 khỏi cấu hình Gmail. | [380 test đạt](guides/development.md#kết-quả-kiểm-thử-mới-nhất). Sau đó, chủ dự án xác nhận đã nhận OTP đăng ký qua Gmail và đăng nhập Google thành công trên [trang Web thử nghiệm cục bộ](guides/development.md#gmail-google-local). |
 | 2026-12-09 | Triển khai [mua/gia hạn VIP](api/user-membership-purchases.md) theo P01–P05. Thêm client Admin, hai API đơn VIP, tác vụ hết hạn và IPN VNPAY chung. | 31 operation runtime. Toàn bộ **380 test đạt** trên PostgreSQL 18.4 biệt lập, gồm 9 ca tích hợp mới với HTTP Admin giả lập và callback VNPAY ký bằng secret test. Tích hợp sandbox xuyên suốt cần API lấy gói từ Admin và URL IPN chung trên merchant. |
 | 2026-12-09 | Chủ dự án [xác nhận đã áp dụng V10 và V11](decisions/confirmed-decisions.md#project-db-v10-v11) vào DB dự án. | Flyway V1–V11 với 12 bảng nghiệp vụ. Lượt cập nhật tài liệu ghi theo xác nhận của chủ dự án. |
