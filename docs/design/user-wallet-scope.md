@@ -25,6 +25,7 @@ Các API giữ, hoàn và khấu trừ cọc đã triển khai. [Hợp đồng A
 
 | API | Thời điểm Borrow gọi | Tác động lên ví |
 | --- | --- | --- |
+| [GET /api/v1/internal/users/{id}/wallet](../api/internal-membership.md#internal-admin-wallet-get) | Khi cần tra cứu số dư, dùng chung với Admin | Chỉ đọc số dư khả dụng và đang giữ. Có thể gọi `hold` trực tiếp để giữ cọc. |
 | [POST /api/v1/internal/wallet/hold](../api/user-wallet-deposits.md#deposit-hold) | UC08 của Borrow, trước khi lưu phiếu mượn `PENDING` | Tạm giữ tiền cọc. Khi số dư không đủ, báo lỗi để yêu cầu độc giả nạp thêm. |
 | [POST /api/v1/internal/wallet/release](../api/user-wallet-deposits.md#deposit-release) | UC09 của Borrow, khi phiếu `REJECTED` hoặc `RETURNED`. Cũng dùng khi hủy tạo phiếu sau khi đã giữ cọc. | Hoàn toàn bộ tiền cọc còn giữ về số dư khả dụng. |
 | [POST /api/v1/internal/wallet/deduct](../api/user-wallet-deposits.md#deposit-deduct) | UC10 của Borrow, khi phiếu chuyển `OVERDUE` | Khấu trừ số tiền Borrow yêu cầu trong giới hạn cọc đang giữ. |
@@ -32,7 +33,7 @@ Các API giữ, hoàn và khấu trừ cọc đã triển khai. [Hợp đồng A
 | Service | Dữ liệu hoặc thao tác cần phối hợp |
 | --- | --- |
 | Borrow & Return | Dùng hạng hội viên từ User Service và quy định từ Admin để tính cọc và giới hạn mượn. Tài khoản `FREE` cọc 100% `DepositPrice` và mượn ít cuốn hơn. `VIP` được giảm hoặc miễn cọc và mượn nhiều cuốn hơn. |
-| Book Catalog & E-Reading | Cần biết hạng hội viên và VIP còn hiệu lực hay đã hết hạn để đối chiếu với `AccessLevel`. Với Ebook VIP, tài khoản `FREE` hoặc đã hết hạn VIP chỉ được đọc thử theo giới hạn. |
+| Book Service | Khi xử lý yêu cầu đọc sách điện tử, Book Service lấy trạng thái và hạng hội viên hiệu lực qua [GET user nội bộ](../api/internal-membership.md#internal-membership-get) rồi đối chiếu với `AccessLevel`. Với sách dành cho VIP, tài khoản `FREE` hoặc đã hết hạn VIP chỉ được đọc thử theo giới hạn. |
 | System Admin & Analytics | Cần xem trạng thái VIP và số dư ví cọc của độc giả, hỗ trợ nâng/hạ hạng thủ công, và thống kê số hội viên VIP, doanh thu bán gói, tổng tiền cọc đang giữ. Cách lấy dữ liệu cần được thống nhất giữa các service. |
 
-API tra cứu user nội bộ đã trả `membershipTier` và `vipExpiredAt` cùng các trường V1. GET ví Admin và PATCH chỉnh hạng thủ công đã triển khai. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)
+API tra cứu user nội bộ đã trả `membershipTier` và `vipExpiredAt` cùng các trường V1. Admin và Borrow dùng chung API xem số dư ví. Admin có thể chỉnh hạng thủ công qua PATCH. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)

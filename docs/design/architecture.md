@@ -1,10 +1,10 @@
 # Kiến trúc và phạm vi
 
-Tài liệu mô tả ranh giới giữa User Service, Gateway, Admin, Borrow, E-Reading, Google và dịch vụ email. Runtime có 31 API đã triển khai, gồm toàn bộ 20 API V1 và 11 API Wallet. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md) · [Mô hình dữ liệu](data-model.md)
+Tài liệu mô tả ranh giới giữa User Service, Gateway, Admin, Borrow, Book Service, Google và dịch vụ email. Runtime có 31 API đã triển khai, gồm toàn bộ 20 API V1 và 11 API Wallet. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md) · [Mô hình dữ liệu](data-model.md)
 
 ## Ranh giới trách nhiệm
 
-**Thứ tự triển khai chốt ngày 2026-11-10:** [các service mặc định tin tưởng nhau khi code chức năng](../decisions/confirmed-decisions.md#deferred-service-auth), tạm chưa xác thực danh tính/quyền service cho Admin/Borrow/Gateway. Bổ sung Service JWT sau khi hoàn tất tất cả chức năng; các yêu cầu xác thực service bên dưới là kiến trúc đích của bước sau. User JWT, phiên, ownership và actor ADMIN vẫn áp dụng. Đợt UC02 đã bổ sung nền tảng user security; Service JWT tiếp tục hoãn; GET user nội bộ và introspection đã triển khai ngày 2026-11-15, PATCH trạng thái đã triển khai ngày 2026-11-17.
+**Thứ tự triển khai chốt ngày 2026-11-10:** [các service mặc định tin tưởng nhau khi code chức năng](../decisions/confirmed-decisions.md#deferred-service-auth), tạm chưa xác thực danh tính/quyền service cho Admin/Borrow/Book/Gateway. Bổ sung Service JWT sau khi hoàn tất tất cả chức năng; các yêu cầu xác thực service bên dưới là kiến trúc đích của bước sau. User JWT, phiên, ownership và actor ADMIN vẫn áp dụng. Đợt UC02 đã bổ sung nền tảng user security; Service JWT tiếp tục hoãn; GET user nội bộ và introspection đã triển khai ngày 2026-11-15, PATCH trạng thái đã triển khai ngày 2026-11-17.
 
 Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài khoản và giới hạn chức năng được duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#phạm-vi); tra cứu HTTP tại [bản đồ API](../api/README.md).
 
@@ -26,8 +26,8 @@ Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài kho�
 | --- | --- |
 | **User Service** | Cung cấp hạng hội viên hiệu lực và hạn VIP. Quản lý ví, lịch sử giao dịch, yêu cầu nạp và đơn mua/gia hạn VIP. Xác minh thanh toán trước khi cộng tiền hoặc áp dụng hạn VIP. [Đọc ví](../api/user-wallet-reads.md) · [Nạp tiền](../api/user-wallet-topups.md) · [Mua/gia hạn VIP](../api/user-membership-purchases.md) |
 | **Admin Service** | Quản lý cấu hình gói `MembershipPackages`. Dùng API nội bộ để tra cứu hội viên, xem số dư ví và điều phối nâng/hạ hạng thủ công. User Service xác minh actor Admin khi sửa hạng và ghi audit sau commit. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) |
-| **Borrow Service** | Dùng trạng thái user và hạng hội viên để áp dụng quy định mượn, tính cọc và phí. Gọi User Service để giữ, hoàn hoặc khấu trừ cọc theo trạng thái phiếu. [Hợp đồng cọc](../api/user-wallet-deposits.md) |
-| **E-Reading** | Dùng trạng thái user và hạng hội viên từ GET user nội bộ. Đối chiếu `AccessLevel` để quyết định quyền đọc toàn bộ hoặc đọc thử. [Tra cứu hội viên](../api/internal-membership.md#internal-membership-get) |
+| **Borrow Service** | Dùng trạng thái user và hạng hội viên để áp dụng quy định mượn, tính cọc và phí. Có thể [tra cứu số dư ví](../api/internal-membership.md#internal-admin-wallet-get) qua cùng API với Admin. Gọi User Service để giữ, hoàn hoặc khấu trừ cọc theo trạng thái phiếu. [Hợp đồng cọc](../api/user-wallet-deposits.md) |
+| **Book Service** | Quản lý danh mục sách và [chức năng đọc sách điện tử](../decisions/confirmed-decisions.md#book-service-reading). Đối chiếu trạng thái tài khoản và hạng hội viên hiệu lực với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. [Tra cứu hội viên](../api/internal-membership.md#internal-membership-get) |
 
 Nạp ví và mua/gia hạn VIP dùng chung VNPAY Sandbox và [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn). User Service lấy điều kiện gói từ Admin lúc tạo đơn và lưu giá/thời hạn theo đơn. Cấu hình môi trường, phối hợp triển khai Admin, báo cáo và quyền Service JWT mới theo [quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending).
 
@@ -41,6 +41,7 @@ flowchart LR
     Gateway -->|Introspection và route người dùng| User[User Service]
     Admin[Admin Service] -->|API nội bộ cập nhật trạng thái| User
     Borrow[Borrow Service] -->|API nội bộ tra cứu user| User
+    Book[Book Service] -->|Tra cứu trạng thái tài khoản và hạng hội viên| User
     User --> DB[(PostgreSQL UserDB)]
     Client --> Google[Google Identity]
     Google -->|ID Token qua client| Client
@@ -55,11 +56,11 @@ Các hợp đồng V1 đã chốt gồm [xác thực service và actor Admin](..
 
 `backend/pom.xml` khai báo Java 25 và Spring Boot 4.1.1, cùng Web MVC, Security, Validation, Data JPA, Flyway và PostgreSQL driver. Đây là phiên bản repo đang dùng, không phải tuyên bố về phiên bản mới nhất của các công nghệ.
 
-`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví Admin, PATCH hội viên và ba POST giữ, hoàn, khấu trừ cọc cùng các API nạp ví, mua/gia hạn VIP và IPN chung với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
+`application.yml` đặt cổng 5001, import `.env` tùy chọn. Hibernate validate schema; Flyway quản lý schema. Đã có JWT RS256, Argon2id, Bearer và toàn bộ UC01–UC12. UC01, UC05 và UC09 dùng chung adapter SMTP. Gateway, discovery, message broker, Docker và CI thuộc các phần chưa triển khai. OpenAPI/Swagger UI phục vụ 20 API V1, GET lịch sử ví, GET ví nội bộ, PATCH hội viên và ba POST giữ, hoàn, khấu trừ cọc cùng các API nạp ví, mua/gia hạn VIP và IPN chung với trạng thái `IMPLEMENTED`. [OpenAPI/Swagger UI](../api/openapi.md)
 
 JWT và user/phiên được xác minh bởi [nền tảng bảo mật](../features/user-security.md); role đọc hiện tại từ database, không chứa trong JWT. Chưa có health endpoint hoặc Actuator.
 
-[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, GET user nội bộ, GET ví Admin và ba API cọc có chain mặc định tin tưởng service; PATCH trạng thái/hội viên có chain actor Admin riêng. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
+[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, GET user nội bộ, GET ví nội bộ và ba API cọc có chain mặc định tin tưởng service; PATCH trạng thái/hội viên có chain actor Admin riêng. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
 
 ## Những ranh giới cần giữ khi triển khai
 

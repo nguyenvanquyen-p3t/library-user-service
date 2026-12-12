@@ -24,7 +24,7 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 | 12 | [POST /api/v1/auth/google/register](current-contract.md#google-register) | UC08 | registrationToken hợp lệ và dữ liệu hoàn tất |
 | 13 | [POST /api/v1/users/me/password/request-code](current-contract.md#password-request-code) | UC09 | Phiên hợp lệ, user chưa có mật khẩu |
 | 14 | [POST /api/v1/users/me/password/set](current-contract.md#password-set) | UC09 | Phiên hợp lệ, OTP SET_PASSWORD, mật khẩu mới |
-| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow, E-Reading và Admin, gồm hạng hội viên và hạn VIP | Giai đoạn chức năng tin tưởng service; Service JWT/users:read bổ sung sau |
+| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow Service, Book Service và Admin Service, gồm hạng hội viên và hạn VIP | Hiện tin tưởng service gọi. [Quyền Service JWT của Book Service](../decisions/open-decisions.md#internal-membership-pending) còn chờ chốt |
 | 16 | [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) | Admin Service | Giai đoạn chức năng tin tưởng service; vẫn yêu cầu X-Admin-Access-Token và actor ADMIN hợp lệ; Service JWT/users:status:write bổ sung sau |
 | 17 | [GET /api/v1/users/me/sessions](sessions.md#session-list) | UC10 | Phiên hợp lệ, chỉ dữ liệu của mình |
 | 18 | [DELETE /api/v1/users/me/sessions/{sessionId}](sessions.md#session-revoke) | UC11 | Phiên hợp lệ; phiên đích của mình và khác sid |
@@ -45,7 +45,7 @@ Phạm vi gồm hai phần mở rộng V1 và 11 API bổ sung, bao gồm một 
 | [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) | Giữ cọc cho Borrow |
 | [POST /api/v1/internal/wallet/release](user-wallet-deposits.md#deposit-release) | Hoàn cọc cho Borrow |
 | [POST /api/v1/internal/wallet/deduct](user-wallet-deposits.md#deposit-deduct) | Khấu trừ cọc cho Borrow |
-| [GET /api/v1/internal/users/{id}/wallet](internal-membership.md#internal-admin-wallet-get) | Admin xem số dư ví |
+| [GET /api/v1/internal/users/{id}/wallet](internal-membership.md#internal-admin-wallet-get) | Admin và Borrow xem số dư khả dụng và số dư đang giữ |
 | [PATCH /api/v1/internal/users/{id}/membership](internal-membership.md#internal-admin-membership-patch) | Admin nâng/hạ hạng hội viên |
 | [POST /api/v1/users/me/wallet/top-ups](user-wallet-topups.md#wallet-topup-create) | Tạo yêu cầu nạp |
 | [GET /api/v1/users/me/wallet/top-ups/{topUpId}](user-wallet-topups.md#wallet-topup-get) | Tra cứu yêu cầu nạp |
@@ -65,7 +65,7 @@ Phạm vi gồm hai phần mở rộng V1 và 11 API bổ sung, bao gồm một 
 | Method và đường dẫn | Phần mở rộng | Trạng thái |
 | --- | --- | --- |
 | [GET /api/v1/users/me](user-wallet-reads.md#wallet-profile-get) | Trả hạng hội viên, hạn VIP và số dư ví | `IMPLEMENTED` |
-| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow, E-Reading và Admin | `IMPLEMENTED` |
+| [GET /api/v1/internal/users/{id}](internal-membership.md#internal-membership-get) | Trả hạng hội viên và hạn VIP cho Borrow Service, Book Service và Admin Service | `IMPLEMENTED` |
 
 ## Đọc hợp đồng đúng phiên bản
 
