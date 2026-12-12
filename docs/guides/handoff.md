@@ -11,7 +11,9 @@
 5. [Quyết định còn mở](../decisions/open-decisions.md): xác định câu hỏi ảnh hưởng trực tiếp đến phần sắp làm; không tự chốt.
 6. [Chạy cục bộ](local-development.md), [Quy trình phát triển](development.md), [AGENTS.md](../../AGENTS.md).
 
-## Hiện trạng cần biết (2026-12-09)
+## Hiện trạng cần biết (2026-12-12)
+
+- **Gmail và Google local.** Đã thử thành công gửi và nhận OTP đăng ký UC01, đăng ký và đăng nhập Google UC08. Trang thử tạm dùng proxy cùng origin và đã dừng. Khi tích hợp frontend chính thức, kiểm tra origin đã đăng ký với Google và đường gọi API. [Kết quả và giới hạn](development.md#gmail-google-local)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** gồm nền tảng backend, bảo mật người dùng (`Argon2id`, JWT RS256/PEM theo Q14), toàn bộ `UC01`–`UC12`, tra cứu user nội bộ, cập nhật trạng thái nội bộ (`X-Admin-Access-Token`) và introspection RFC 7662. Xem chi tiết từng nhóm trong `docs/features/` và `docs/api/`.
 - **Mở rộng Wallet.** Runtime có 31 API. Hai API VIP, IPN VNPAY chung và tác vụ hết hạn đơn VIP đã triển khai theo P01–P05. Thử xuyên suốt cần API lấy gói phía Admin và cấu hình VNPAY Sandbox. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ theo xác nhận ngày 2026-12-09. [Bản đồ API Wallet](../api/README.md#user-wallet-design) · [Hợp đồng VIP](../api/user-membership-purchases.md)
