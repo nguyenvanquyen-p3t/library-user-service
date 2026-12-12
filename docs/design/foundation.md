@@ -27,7 +27,7 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `membership` | Controller, client Admin, repository JDBC, service và tác vụ hết hạn đơn VIP |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |
 
-Không tạo tầng service/controller rỗng. Đã thêm `auth.service`/`auth.web` cho login/refresh/logout và package `security`; repository có truy vấn khóa user, projection owner token, đọc role, thu hồi token còn hiệu lực theo phiên và insert phiên phục vụ UC02. Rotation và logout đã triển khai ngày 2026-11-11; API quản lý phiên UC10–UC12 đã triển khai; cleanup chưa triển khai. Các writer tiếp theo phải tuân thủ [transaction và cạnh tranh](requirements.md#ranh-giới-transaction), khóa user như login trước khi thao tác phiên/token.
+Không tạo tầng service/controller rỗng. Đã thêm `auth.service`/`auth.web` cho login/refresh/logout và package `security`; repository có truy vấn khóa user, projection owner token, đọc role, thu hồi token còn hiệu lực theo phiên và insert phiên phục vụ UC02. Rotation và logout đã triển khai ngày 2026-11-11; API quản lý phiên UC10–UC12 đã triển khai. [Tác vụ dọn phiên và token](requirements.md#session-cleanup) dùng Spring Scheduler và JDBC. Các writer tiếp theo phải tuân thủ [transaction và cạnh tranh](requirements.md#ranh-giới-transaction), khóa user như login trước khi thao tác phiên/token.
 
 ## Ánh xạ dữ liệu
 

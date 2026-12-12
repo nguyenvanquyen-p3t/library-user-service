@@ -39,6 +39,7 @@ public abstract class UserSecurityTestKeys {
 
     @DynamicPropertySource
     static void userAccessKeys(DynamicPropertyRegistry registry) {
+        registry.add("app.session.cleanup.enabled", () -> "false");
         registry.add("app.security.user-access.private-key-location", () -> PRIVATE_KEY.toUri().toString());
         registry.add("app.security.user-access.public-keys.user-access-v1", () -> PUBLIC_KEY.toUri().toString());
     }

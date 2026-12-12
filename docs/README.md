@@ -7,6 +7,7 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
 | **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**. | [Bản đồ API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
+| **Dọn phiên và refresh token định kỳ** | **Đã triển khai.** Từ khi phiên kết thúc, giữ token 7 ngày và bản ghi phiên 30 ngày. Lịch dọn hằng ngày lúc 03:00 giờ Việt Nam. | [Quyết định](decisions/confirmed-decisions.md#session-cleanup) · [Transaction](design/requirements.md#session-cleanup) · [Vận hành](guides/local-development.md#session-cleanup) |
 | **Gmail và Google trên Web** | Đã nhận OTP đăng ký UC01 qua Gmail, hoàn tất đăng ký và đăng nhập lại bằng Google UC08 trên trang Web tạm với `UserDB_test`. Còn kiểm tra frontend chính thức và Android. | [Kết quả thử với dịch vụ thật](guides/development.md#gmail-google-local) |
 | **Database & Migration** | Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](decisions/confirmed-decisions.md#project-db-v10-v11). Giữ nguyên các migration đã áp dụng. | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Migration V10** | Đã áp dụng vào DB dự án. V10 mở rộng `WalletTopUps` và chỉ chạy khi bảng này rỗng. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
@@ -18,7 +19,7 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 
 Từ ngày 2026-12-09, [IPN chung](api/user-membership-purchases.md#membership-payment-ipn) `GET /api/v1/payments/vnpay/ipn` xử lý nạp ví (`WT`) và mua/gia hạn VIP (`MP`). Nạp ví có thể thử độc lập trên DB demo. Riêng [luồng VIP](guides/local-development.md#mua-và-gia-hạn-vip) còn cần xác nhận API lấy gói và địa chỉ Admin Service.
 
-Ngày 2026-12-12, [bộ kiểm thử đầy đủ](guides/development.md#kết-quả-kiểm-thử-mới-nhất) đạt **380/380**. Lần chạy lại [nhóm ví, thanh toán và OpenAPI](guides/development.md#wallet-topup-verification) đạt **86/86**. Hai lượt kiểm thử dùng PostgreSQL biệt lập.
+Ngày 2026-12-12, [bộ kiểm thử đầy đủ](guides/development.md#kết-quả-kiểm-thử-mới-nhất) đạt **390/390**, gồm [10 ca dọn phiên và refresh token](guides/development.md#session-cleanup-tests). Lần chạy riêng [nhóm ví, thanh toán và OpenAPI](guides/development.md#wallet-topup-verification) đạt **86/86**. Hai lượt kiểm thử dùng PostgreSQL biệt lập.
 
 Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IPN được ghi theo ngày trong [changelog](changelog.md#moc-trien-khai).
 

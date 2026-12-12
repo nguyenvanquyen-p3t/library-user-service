@@ -4,6 +4,30 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="session-cleanup"></a>
+
+## Dọn phiên và refresh token định kỳ — Q15 và P01–P09 chốt ngày 2026-12-12
+
+**Đã xác nhận, chưa triển khai.** Chủ dự án chấp nhận P01–P09, giữ [chính sách refresh token ngày 2026-10-20](#refresh-retention) và chốt thời gian lưu `UserSessions` tại Q15.
+
+Tính cả hai mốc từ cùng thời điểm kết thúc phiên `endedAt`. Nếu `RevokedAt` là null, dùng `ExpiresAt`. Nếu đã thu hồi, dùng `min(RevokedAt, ExpiresAt)`. Dữ liệu đủ điều kiện dọn ngay khi chạm mốc và được xóa trong lượt xử lý đủ điều kiện tiếp theo. Thời gian lưu sau khi kết thúc độc lập với [hạn phiên tuyệt đối 30 ngày kể từ khi đăng nhập](#session-lifetime).
+
+| Mã | Quyết định |
+| --- | --- |
+| P01 | Giữ toàn bộ `RefreshTokens` và liên kết rotation của phiên đến `endedAt + 7 ngày`. Xóa cả chuỗi trong cùng transaction, kể cả token cũ đã hết hạn hoặc thu hồi. |
+| P02 (Q15) | Giữ bản ghi `UserSessions` đến `endedAt + 30 ngày`. Chỉ xóa khi không còn refresh token tham chiếu. |
+| P03 | Chạy hằng ngày lúc 03:00, múi giờ `Asia/Ho_Chi_Minh`. Nếu ứng dụng dừng vào giờ chạy, lượt kế tiếp xử lý cả dữ liệu tồn đọng. |
+| P04 | Tối đa 100 **phiên** mỗi lô. Mỗi lô có transaction riêng. Xử lý tiếp đến khi không còn phiên đủ điều kiện có thể khóa. |
+| P05 | Dùng Spring `@Scheduled` và PostgreSQL, isolation `READ_COMMITTED`, phối hợp khóa user và `FOR UPDATE SKIP LOCKED` giữa các instance. |
+| P06 | Giữ Flyway V1–V11, chưa tạo V12. Đo hiệu năng truy vấn trên DB thử nghiệm trước khi cân nhắc thêm index. |
+| P07 | Dọn token trước, rồi dọn phiên. Phiên còn hiệu lực luôn được giữ cùng toàn bộ lịch sử token. |
+| P08 | Chỉ dọn `RefreshTokens` và `UserSessions`. Access token không lưu trong DB. Không thêm bảng, Redis, Quartz, JWT blacklist hay API dọn thủ công. |
+| P09 | Lỗi thì rollback lô đang xử lý, giữ các lô đã commit, ghi log và thử lại ở lượt chạy theo lịch tiếp theo. Chỉ ghi số liệu tổng hợp và loại lỗi, không ghi token, hash hoặc dữ liệu cá nhân. |
+
+Ví dụ, phiên tạo lúc 09:00 ngày 01/12/2026 và thu hồi lúc 09:00 ngày 10/12/2026 theo giờ Việt Nam. Token đủ điều kiện xóa lúc 09:00 ngày 17/12/2026, phiên lúc 09:00 ngày 09/01/2027. Nếu tác vụ chạy đều và khóa được dữ liệu, hai lượt xóa tương ứng diễn ra lúc 03:00 ngày 18/12/2026 và 10/01/2027.
+
+[Transaction và thiết kế tác vụ](../design/requirements.md#session-cleanup) · [Hành vi API sau khi dọn](../api/sessions.md#lưu-giữ-refresh-token-đã-chốt) · [Kế hoạch kiểm thử](../guides/development.md#session-cleanup-tests)
+
 <a id="project-db-v10-v11"></a>
 
 ## Xác nhận DB dự án đã áp dụng V10 và V11 — ngày 2026-12-09

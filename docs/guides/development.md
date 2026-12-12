@@ -18,6 +18,23 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+<a id="session-cleanup-tests"></a>
+
+**Dọn phiên và refresh token định kỳ**
+
+**2026-12-12 — 390/390 test đạt**, 0 lỗi và 0 bỏ qua. Maven Wrapper chạy ở chế độ offline với Java 25 và PostgreSQL 18.4 biệt lập trên `UserDB_test`, Flyway V1–V11. Trong đó có 4 ca `SessionCleanupJobTests` và 6 ca `SessionCleanupIntegrationTests` mới cho [P01–P09](../decisions/confirmed-decisions.md#session-cleanup).
+
+Các test dùng `UserSecurityTestKeys` tắt lịch dọn tự động. Nhóm tích hợp dùng schema ngẫu nhiên riêng vì [tác vụ](../design/requirements.md#session-cleanup) quét toàn bộ bảng. Test chủ động gọi job với `Clock` cố định. Kiểm tra lịch bằng biểu thức cron và múi giờ trong cấu hình. Kiểm tra cạnh tranh bằng các transaction độc lập trên PostgreSQL, với hai luồng xử lý và request HTTP thật.
+
+| Tình huống | Hành vi đã kiểm tra |
+| --- | --- |
+| Phiên còn hiệu lực, có token hết hạn, đã thu hồi hoặc đã rotation | Giữ toàn bộ chuỗi và liên kết thay thế. Token cũ vẫn xác định được phiên cho UC04. |
+| Phiên hết hạn tự nhiên hoặc bị thu hồi sớm | Tính từ thời điểm kết thúc sớm hơn. Ngay trước mốc 7 ngày giữ toàn bộ dữ liệu, đúng mốc xóa cả chuỗi token trong cùng transaction. |
+| Phiên đã kết thúc 15 ngày, ngay trước và đúng mốc 30 ngày | Giữ phiên trước mốc. Từ đúng mốc, chỉ xóa khi không còn token tham chiếu. |
+| Lỡ lịch, tồn đọng quá cả hai mốc, hơn 100 phiên hoặc một phiên có hơn 100 token | Lượt tiếp theo xử lý hết các lô có thể khóa, token trước phiên. Không chia chuỗi token của một phiên giữa các lô. |
+| Chạy lại, hai luồng dọn chạy đồng thời, refresh/logout cạnh tranh | Không xóa trùng, không xóa phiên đang hoạt động. Phiên bị bỏ qua do khóa vẫn được xét lại. Kiểm tra [UC03, UC04, UC10–UC12 và introspection](../api/sessions.md#lưu-giữ-refresh-token-đã-chốt) trước và sau khi dọn. |
+| Lỗi lúc xóa hoặc commit | Rollback toàn bộ lô lỗi, giữ các lô đã commit, thử lại ở lượt sau. Kiểm tra log chỉ cộng số liệu đã commit và bỏ qua nội dung thông báo lỗi. |
+
 <a id="wallet-topup-verification"></a>
 
 **2026-12-12 — Nạp ví và IPN VNPAY.** Cả **86/86 test** được chọn từ bộ 380 test đều đạt, 0 lỗi, 0 bỏ qua. Lượt chạy dùng Java 25, Maven Wrapper offline và PostgreSQL tạm biệt lập (`UserDB_test`, Flyway V1–V11).
@@ -87,7 +104,7 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 - **Kiểm tra nhóm unit/HTTP không dùng database** (không đọc `.env`, dùng repository/service giả lập và khóa RSA tạm):
 
 ```powershell
-.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests,InternalUserMembershipServiceTests,InternalUserMembershipHttpTests" test
+.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,SessionCleanupJobTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests,InternalUserMembershipServiceTests,InternalUserMembershipHttpTests" test
 ```
 
 - **Chạy toàn bộ suite (gồm integration tests trên PostgreSQL thật):** database `UserDB_test` và credentials phải được chuẩn bị trước; **V6 yêu cầu `RefreshTokens` rỗng, không dùng database dự án**:
@@ -141,7 +158,7 @@ Các nhóm kiểm thử ví và VIP duy trì các bất biến sau:
 
 Nhóm nạp tiền không cần database: `VnpaySandboxAdapterTests,WalletTopUpServiceTests`. Nhóm tích hợp: `WalletTopUpIntegrationTests`, chỉ bật khi system property chọn `UserDB_test`; đặt `app.wallet.top-up.expiration-enabled=false` để test chủ động gọi tác vụ với Clock kiểm soát. `ApiDocumentationTests` kiểm tra ba operation nạp. Fixture có commit được dọn theo ID, xóa yêu cầu nạp trước ledger; chỉ tạm tắt trigger append-only trong transaction cleanup trên DB kiểm thử như các test cọc hiện có.
 
-Dùng Java 25/Maven Wrapper từ backend/. Test dữ liệu chỉ trên UserDB_test riêng có credentials đã chuẩn bị; không dùng DB dự án hoặc dọn token để vượt V6. Không chạy suite/migration chỉ vì cập nhật docs. Tác vụ hết hạn yêu cầu nạp đã triển khai, tách khỏi cleanup token/phiên chưa triển khai. [Điều kiện môi trường demo](local-development.md#wallet-topup-sandbox-setup)
+Dùng Java 25/Maven Wrapper từ backend/. Test dữ liệu chỉ trên UserDB_test riêng có credentials đã chuẩn bị; không dùng DB dự án hoặc dọn token để vượt V6. Không chạy suite/migration chỉ vì cập nhật docs. Tác vụ hết hạn yêu cầu nạp đã triển khai, tách khỏi [tác vụ dọn phiên và token](#session-cleanup-tests). [Điều kiện môi trường demo](local-development.md#wallet-topup-sandbox-setup)
 
 ## Khi sửa tài liệu
 

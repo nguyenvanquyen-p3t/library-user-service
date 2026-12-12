@@ -96,4 +96,19 @@ Trách nhiệm Admin/Borrow và quyền nội bộ nằm tại [tích hợp nộ
 
 ## Quản lý phiên và thiết bị
 
-[API phiên](../api/sessions.md) duy trì HTTP cho UC10–UC12 và introspection; [schema](data-model.md) duy trì cột/constraint. Thông tin thiết bị chỉ là metadata. Chính sách [thu hồi phiên](../decisions/confirmed-decisions.md#session-revocation) và [retention refresh token](../decisions/confirmed-decisions.md#refresh-retention) không đồng nghĩa đã có tác vụ thực thi hoặc đã chốt thời gian xóa UserSessions.
+[API phiên](../api/sessions.md) duy trì HTTP cho UC10–UC12 và introspection. [Schema](data-model.md) duy trì cột và constraint. Thông tin thiết bị chỉ là metadata. Khi [thu hồi phiên](../decisions/confirmed-decisions.md#session-revocation), các API cập nhật trạng thái và giữ lịch sử để tác vụ định kỳ xử lý sau.
+
+<a id="session-cleanup"></a>
+
+### Dọn phiên và refresh token định kỳ
+
+**Đã triển khai ngày 2026-12-12.** Áp dụng [Q15 và P01–P09](../decisions/confirmed-decisions.md#session-cleanup). Trong package `session`, `SessionCleanupJob` điều phối hai giai đoạn và ghi log, `SessionCleanupService` quản lý transaction từng lô, `SessionCleanupRepository` thực hiện truy vấn JDBC.
+
+Mỗi lượt lấy một mốc `now` để xét điều kiện. Mỗi lô dùng transaction `REQUIRES_NEW` với `READ_COMMITTED`, khóa user theo cùng quy ước với login/refresh/logout trước khi thao tác phiên và token. Dùng `FOR UPDATE SKIP LOCKED` để bỏ qua các dòng đang bị khóa, kiểm tra lại điều kiện sau khóa. Duyệt theo `(UserId, Id)` tăng dần, tiếp tục sau ứng viên cuối của lô kể cả khi toàn bộ phiên trong lô bị khóa. Mỗi giai đoạn bắt đầu lại từ đầu. Lượt chạy sau vẫn xét các phiên còn tồn đọng.
+
+1. **Dọn token.** Chọn tối đa 100 phiên có `endedAt + 7 ngày <= now` và còn token tham chiếu. Xóa tất cả token theo `SessionId` trong lô, giữ bản ghi phiên. Không giới hạn số token của một phiên hoặc lọc theo `RefreshTokens.ExpiresAt`.
+2. **Dọn phiên.** Sau khi hết lô token có thể xử lý, chọn tối đa 100 phiên có `endedAt + 30 ngày <= now` và không còn token tham chiếu. Xóa các phiên đó. Phiên quá cả hai mốc có thể được dọn trong cùng lượt sau khi lô token đã commit.
+
+Lặp từng giai đoạn đến khi không chọn được lô tiếp theo. Chỉ cộng số bản ghi đã xóa sau commit. Nếu lỗi, rollback lô hiện tại và dừng lượt chạy theo P09. Log tổng kết gồm `deletedRefreshTokens`, `deletedSessions` và `durationMs`.
+
+`SessionCleanupService` giữ hai hằng số 7 và 30 ngày. Mốc so sánh được cắt xuống microsecond để khớp độ chính xác của PostgreSQL. [Cấu hình và vận hành](../guides/local-development.md#session-cleanup) · [Kiểm thử](../guides/development.md#session-cleanup-tests)
