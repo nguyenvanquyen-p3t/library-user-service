@@ -132,19 +132,55 @@ Flyway tự áp dụng các migration còn thiếu trong repo (hiện V1–V11).
 
 ## Nạp tiền VNPAY Sandbox — backend đã triển khai
 
-Ngày 2026-12-06 chủ dự án chọn [VNPAY Sandbox/thẻ test NCB](../api/user-wallet-topups.md). Adapter, ba API nạp/IPN và tác vụ hết hạn đã triển khai ngày 2026-12-07; kiểm thử tự động dùng PostgreSQL biệt lập và cấu hình giả lập. Chưa chạy giao dịch sandbox thật.
+Trên máy demo đã điền cấu hình merchant và [kiểm tra IPN qua ngrok](development.md#wallet-topup-verification). Còn thử thanh toán bằng thẻ NCB trên Sandbox. Có thể thử nạp ví độc lập với Admin Service.
 
-Ngày 2026-12-07 chốt [P01–P06](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision), gồm tên `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL`. Đã có binding và placeholder trong `.env.example`; `VNPAY_HASH_SECRET` là chuỗi secret do cổng cấp, không dùng định dạng Base64 của khóa OTP/Google. Backend chỉ dùng URL thanh toán sandbox; thiết kế cho phép khởi động khi thiếu cấu hình, tạo yêu cầu mới trả 503 trước ghi DB, GET trạng thái vẫn đọc được. Tác vụ hết hạn đã chốt mỗi 60 giây/tối đa 100 yêu cầu/lượt với `FOR UPDATE SKIP LOCKED`, đã có scheduler; test tắt bằng `app.wallet.top-up.expiration-enabled=false` và gọi service trực tiếp.
+### Chuẩn bị máy demo
 
-- Đăng ký merchant tại [VNPAY Sandbox](https://sandbox.vnpayment.vn/devreg), cấp mã merchant và secret qua cấu hình môi trường khi triển khai; không ghi secret vào Git/docs hoặc gửi trong chat.
-- Đăng ký URL HTTPS `GET /api/v1/payments/vnpay/ipn` ở merchant. Nếu có Gateway hoặc proxy, cập nhật tuyến sang đường dẫn này cùng đợt triển khai. Sau khi mọi instance chạy bản IPN chung mới mở luồng giao dịch VIP để toàn bộ callback kiểm tra trùng giữa WT và MP.
-- Cấu hình Return URL của client; người dùng quay lại rồi GET trạng thái, không tự cộng tiền từ dữ liệu chuyển hướng. Không nhận URL tùy ý từ body tạo nạp. IP khách hàng lấy từ kết nối; khi dùng proxy/tunnel, chuẩn bị cấu hình proxy tin cậy trước demo.
-- Chạy với database demo/test riêng. Sandbox ghi số dư vào DB đã cấu hình; không dùng DB production cho tiền demo. Hạn mức mặc định 5.000–5.000.000 VND, hạn 15 phút; hạn mức qua `WALLET_TOP_UP_MIN_AMOUNT`/`WALLET_TOP_UP_MAX_AMOUNT`. SQL V10 đã có guard bảng rỗng, không tự xóa/backfill yêu cầu cũ.
-- Sau khi có code/môi trường, thử thẻ NCB công khai và OTP thử theo [luồng demo](../api/user-wallet-topups.md#phạm-vi-và-luồng-demo); không dùng thẻ/tiền thật. Kiểm tra IPN, ledger, số dư và GET sau giao dịch.
+1. **Kiểm tra `DB_URL` trước khi khởi động.** Chọn PostgreSQL demo riêng đã tạo, ví dụ `jdbc:postgresql://localhost:5432/UserDB_demo`. Flyway tự chạy khi ứng dụng khởi động. Giao dịch Sandbox làm thay đổi số dư trong DB đang kết nối. Xem [điều kiện migration và khóa RSA](#chạy-ứng-dụng).
+2. Tạo cấu hình riêng từ [mẫu môi trường](../../backend/.env.example). Điền `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` do [VNPAY Sandbox](https://sandbox.vnpayment.vn/devreg) cấp. Giữ nguyên chuỗi secret. Backend đã có sẵn URL thanh toán Sandbox. Khi thiếu cấu hình, ứng dụng vẫn khởi động và đọc được trạng thái đơn cũ, nhưng tạo yêu cầu mới trả 503.
+3. Đặt `VNPAY_RETURN_URL` thành URL trang kết quả của client. Nếu chưa có frontend, có thể dùng trang chủ HTTPS của proxy demo như cấu hình cục bộ hiện tại. Trang này chỉ giới thiệu LibHub. Sau khi trình duyệt quay lại, tra cứu bằng API bên dưới. Nếu đổi URL, khởi động lại backend trước khi tạo yêu cầu mới.
+4. [Chạy User Service](#chạy-ứng-dụng) từ `backend/` trên cổng `5001`. Chuẩn bị tài khoản thử nghiệm có ví và phiên đăng nhập hợp lệ trên DB demo.
 
-Chưa cấp merchant/secret/URL thực tế trong đợt cập nhật docs. Không tạo/thay `.env` hoặc khóa dự án cho bước chuẩn bị này.
+### Demo IPN cục bộ bằng ngrok
 
-Chuẩn bị người theo dõi và đối soát thủ công qua merchant sandbox/DB theo [P05](../api/user-wallet-topups.md#wallet-topup-reconciliation). Giữ V10, chưa lưu lịch sử IPN/`paidAt` trong DB; log không phải kho bằng chứng bền vững. Merchant/URL/DB demo cần trước thử xuyên suốt, không chặn viết kiểm thử tự động với cấu hình giả lập.
+Cách demo này cần Node.js, ngrok và hai file [proxy](../../tools/vnpay-demo.cjs) và [trang LibHub](../../tools/libhub.html). Cấu hình [authtoken cho ngrok CLI](https://ngrok.com/docs/gateway/agent/authtokens) trên máy chạy tunnel. Có thể dùng biến môi trường `NGROK_AUTHTOKEN` của tiến trình ngrok. Lệnh bên dưới không tự đọc `backend/.env`.
+
+Mở **hai terminal riêng tại thư mục gốc repo**. Chạy lệnh thứ nhất và kiểm tra `http://127.0.0.1:8080/` hiển thị LibHub trước khi chạy lệnh thứ hai.
+
+```powershell
+node tools/vnpay-demo.cjs
+```
+
+```powershell
+ngrok http http://127.0.0.1:8080 --inspect=false
+```
+
+| Địa chỉ | Cách kiểm tra |
+| --- | --- |
+| Website demo | Dùng URL HTTPS ở dòng `Forwarding`. Mở `GET /` để kiểm tra trang giới thiệu. |
+| IPN URL trên merchant | Nối `/api/v1/payments/vnpay/ipn` vào URL HTTPS, ví dụ `https://demo.example.com/api/v1/payments/vnpay/ipn`. Đối chiếu với địa chỉ đã đăng ký. Một đường dẫn chung nhận cả nạp ví và VIP. |
+| Kiểm tra đường truyền | Mở IPN bằng GET không có tham số. HTTP 200 kèm `RspCode=97` cho biết backend từ chối request thiếu chữ ký. Nếu nhận 502, kiểm tra backend trên `127.0.0.1:5001`. |
+
+Proxy chỉ phục vụ trang chủ và chuyển tiếp đúng GET IPN, giữ nguyên query có chữ ký. Các đường dẫn và phương thức khác trả 404 tại proxy. Giữ cổng `5001` trong mạng riêng vì các API nội bộ đang hoãn xác thực service. Tùy chọn `--inspect=false` tắt tính năng kiểm tra lưu lượng của ngrok. Proxy thực hiện việc giới hạn đường dẫn. Nếu dùng thêm Gateway hoặc proxy cho API tạo yêu cầu, kiểm tra cấu hình proxy tin cậy để lấy đúng IP khách hàng.
+
+**Chuyển máy demo**
+
+1. Đợi xử lý xong các đơn đang chờ trên DB cũ. Dừng ngrok bằng `Ctrl+C` trước khi dừng proxy. Đơn tạo trên DB cũ không tự chuyển sang DB mới.
+2. Trên máy mới, chuẩn bị cấu hình và khóa riêng. Nếu tài khoản cho phép, tạo token riêng cho máy mới tại [Authtokens](https://dashboard.ngrok.com/authtokens), đặt tên dễ nhận biết và giới hạn quyền mở đúng tên miền bằng [quy tắc `bind`](https://ngrok.com/docs/gateway/agent/authtokens). Không gửi nguyên `.env`, khóa riêng RSA hay token lên Git hoặc nhóm chat.
+3. Khởi động các thành phần như trên và đối chiếu `Forwarding`. [Tên miền miễn phí gắn với tài khoản ngrok](https://ngrok.com/docs/pricing-limits/free-plan-limits). Nếu tên miền thay đổi, cập nhật IPN URL phía merchant và Return URL nếu cùng dùng tên miền cũ.
+4. Sau demo, dừng tunnel. Khi không còn cần quyền truy cập, xóa đúng token đã cấp riêng cho máy đó trong Authtokens. Việc này không thu hồi khóa VNPAY.
+
+<a id="wallet-topup-demo-check"></a>
+
+### Kiểm tra nạp tiền bằng thẻ NCB
+
+**Chỉ dùng thẻ thử nghiệm trên Sandbox và DB demo riêng.** Gọi các API người dùng trực tiếp ở `http://127.0.0.1:5001` với Bearer token. Cổng `8080` chỉ dành cho trang giới thiệu và IPN.
+
+1. Ghi nhận hai số dư từ [GET hồ sơ](../api/user-wallet-reads.md#wallet-profile-get) và [lịch sử ví](../api/user-wallet-reads.md#wallet-transactions-get) trước khi nạp.
+2. Gửi [POST /api/v1/users/me/wallet/top-ups](../api/user-wallet-topups.md#wallet-topup-create) với JSON `{"amount":"50000"}` và header `Idempotency-Key` là UUID mới. Lưu `data.topUpId`. Nếu mất phản hồi, gửi lại cùng key và số tiền. Hạn mức mặc định 5.000–5.000.000 đồng, cấu hình qua `WALLET_TOP_UP_MIN_AMOUNT` và `WALLET_TOP_UP_MAX_AMOUNT`.
+3. Mở `data.payment.paymentUrl` trong vòng 15 phút và dùng [thẻ NCB thử nghiệm](../api/user-wallet-topups.md#phạm-vi-và-luồng-demo). Giữ backend, proxy và ngrok chạy để nhận IPN.
+4. Tra [GET /api/v1/users/me/wallet/top-ups/{topUpId}](../api/user-wallet-topups.md#wallet-topup-get) bằng ID đã lưu. Nếu còn `PENDING`, kiểm tra lại vì IPN có thể đến sau trình duyệt. Với giao dịch thành công, xác nhận `SUCCEEDED`, có `creditedAt`, số dư khả dụng tăng 50.000 đồng, số dư đang giữ không đổi và lịch sử có đúng một giao dịch `TOPUP` tương ứng.
+5. Nếu cổng báo thành công nhưng ví chưa được ghi có, đối chiếu mã yêu cầu trên merchant và DB theo [quy trình đối soát thủ công](../api/user-wallet-topups.md#wallet-topup-reconciliation). Không tự cộng tiền hoặc tạo đơn khác để thử lại khi chưa rõ kết quả. Không lưu chữ ký, query gốc hoặc URL thanh toán đầy đủ vào báo cáo.
 
 ## Mua và gia hạn VIP
 

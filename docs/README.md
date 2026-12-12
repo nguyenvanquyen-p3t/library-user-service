@@ -13,11 +13,12 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | **VIP / Migration V11** | Hai API VIP và IPN chung đã triển khai theo P01–P05. V11 đã áp dụng vào DB dự án. | [Hợp đồng VIP](api/user-membership-purchases.md) · [Thiết kế V11](design/data-model.md#membership-purchase-v11-design) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
 | **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai**, đưa tổng số lên **31 operation**. Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Demo VNPAY Sandbox** | Đã cấu hình merchant trên máy demo và kiểm tra đường dẫn IPN công khai qua ngrok. IPN ký bằng khóa thử nghiệm qua proxy cục bộ đã ghi có đúng một lần. Chưa thử giao dịch bằng thẻ NCB trên Sandbox. | [Thiết lập demo](guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả và giới hạn](guides/development.md#wallet-topup-verification) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
 
-Từ ngày 2026-12-09, `GET /api/v1/payments/vnpay/ipn` tiếp nhận kết quả cho cả nạp ví (`WT`) và mua/gia hạn VIP (`MP`). Để thử xuyên suốt với VNPAY Sandbox, cần phối hợp triển khai API lấy gói phía Admin và chuẩn bị merchant, URL HTTPS cho IPN chung, Return URL và DB demo. [Hợp đồng IPN](api/user-membership-purchases.md#membership-payment-ipn) · [Hướng dẫn môi trường](guides/local-development.md#mua-và-gia-hạn-vip)
+Từ ngày 2026-12-09, [IPN chung](api/user-membership-purchases.md#membership-payment-ipn) `GET /api/v1/payments/vnpay/ipn` xử lý nạp ví (`WT`) và mua/gia hạn VIP (`MP`). Nạp ví có thể thử độc lập trên DB demo. Riêng [luồng VIP](guides/local-development.md#mua-và-gia-hạn-vip) còn cần xác nhận API lấy gói và địa chỉ Admin Service.
 
-Toàn bộ **380 test đạt** trên PostgreSQL biệt lập với HTTP Admin giả lập và callback VNPAY ký bằng secret test. [Kết quả kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất)
+Ngày 2026-12-12, [bộ kiểm thử đầy đủ](guides/development.md#kết-quả-kiểm-thử-mới-nhất) đạt **380/380**. Lần chạy lại [nhóm ví, thanh toán và OpenAPI](guides/development.md#wallet-topup-verification) đạt **86/86**. Hai lượt kiểm thử dùng PostgreSQL biệt lập.
 
 Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IPN được ghi theo ngày trong [changelog](changelog.md#moc-trien-khai).
 
