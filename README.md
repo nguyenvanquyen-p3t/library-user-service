@@ -6,7 +6,9 @@ Trong thiết kế, Admin Service điều phối khóa/mở khóa qua API nội 
 
 Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mục lục docs](docs/README.md) và [bàn giao phát triển](docs/guides/handoff.md). Toàn bộ nghiệp vụ đã có trong Markdown; không cần file Word hoặc lịch sử chat.
 
-## Trạng thái dự án (2026-12-09)
+## Trạng thái dự án (2026-12-12)
+
+Đã nhận OTP đăng ký qua Gmail và đăng nhập Google thành công trên trang Web thử nghiệm cục bộ. Còn kiểm tra trên frontend chính thức và Android. [Kết quả kiểm thử](docs/guides/development.md#gmail-google-local)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** đăng ký Local (`UC01`), đăng nhập/refresh/logout (`UC02`–`UC04`), quên/đặt lại mật khẩu (`UC05`), hồ sơ (`UC06`), đổi mật khẩu (`UC07`), Google auth (`UC08`), thiết lập mật khẩu lần đầu (`UC09`), quản lý phiên (`UC10`–`UC12`), cùng 3 API nội bộ (tra cứu user, cập nhật trạng thái với actor `ADMIN`, và introspection RFC 7662). Xem [bản đồ 20 API](docs/api/README.md).
 - **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](docs/decisions/confirmed-decisions.md#project-db-v10-v11). [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)

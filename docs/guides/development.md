@@ -19,7 +19,15 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 ### Kết quả kiểm thử mới nhất
 
 - **2026-12-12 — Gmail SMTP và Google local.** Đạt **380/380 test**, 0 lỗi và 0 bỏ qua với Java 25, Maven Wrapper offline, PostgreSQL 18.4 tạm (`UserDB_test`, Flyway V1–V11). Lần đầu 6 ca `RegistrationIntegrationTests` trả 503 vì SMTP giả lập nhận thuộc tính Gmail. Đã đặt riêng username/password trống và tắt auth/STARTTLS trong lớp test dùng máy chủ loopback. Không dựa vào `spring.config.import=` để cô lập các thuộc tính SMTP từ `.env`. Các ca UC05/UC09 dùng `JavaMailSender` giả lập, UC08 dùng JWKS giả lập.
-- **Kiểm tra ngoài bộ test ngày 2026-12-12.** Đã kiểm tra Spring đọc hai khóa HMAC độc lập, cấu hình mail và ánh xạ client ID với giá trị thử. Từ máy local, bắt tay STARTTLS với Gmail thành công (TLS 1.3) và tải JWKS Google qua HTTPS được HTTP 200. Chưa xác thực SMTP, gửi OTP thật hoặc kiểm tra ID token thật. [Hướng dẫn cấu hình](local-development.md#cau-hinh-otp-smtp)
+- Đã chạy lại riêng nhóm OTP và Google sau khi điền cấu hình local. Cả 34 ca đều đạt. Nhóm này nằm trong bộ 380 test trên.
+
+<a id="gmail-google-local"></a>
+
+**Kiểm tra với dịch vụ thật ngày 2026-12-12** dùng PostgreSQL biệt lập (`UserDB_test`). Chủ dự án xác nhận đã nhận email và đăng nhập Google thành công. [Hướng dẫn cấu hình](local-development.md#cau-hinh-otp-smtp)
+
+- **UC01** — Spring xác thực Gmail SMTP qua STARTTLS. API xin mã trả `200 REGISTER_CODE_SENT`, tạo đúng một OTP đăng ký có hạn 600 giây. Lượt thử dừng ở bước nhận thư. UC05 và UC09 mới kiểm thử với dịch vụ thư giả lập.
+- **UC08** — Backend tải JWKS Google qua HTTPS. Trên trang thử tại `http://localhost:5173`, lần đầu nhận `200 GOOGLE_REGISTRATION_REQUIRED`, hoàn tất đăng ký nhận `201 GOOGLE_REGISTER_SUCCESS`, đăng nhập lại nhận `200 GOOGLE_LOGIN_SUCCESS`.
+- **Phạm vi Web** — Trang tạm trong `backend/target/` dùng proxy cùng origin và đã dừng. Khi gọi trực tiếp từ origin trên sang backend khác cổng, preflight của hai API xin OTP và đăng nhập Google thiếu `Access-Control-Allow-Origin`. Cần kiểm tra đường kết nối của frontend chính thức và thử riêng Android.
 
 - **2026-12-09 — Mua/gia hạn VIP và IPN VNPAY chung.** Toàn bộ **380 test** đạt, 0 lỗi và 0 bỏ qua với Java 25 và PostgreSQL 18.4 biệt lập (`UserDB_test`, Flyway V1–V11). Chín ca tích hợp mới dùng HTTP Admin giả lập và callback ký bằng secret test để kiểm tra tạo/đọc/gửi lại đơn, gia hạn đồng thời, tranh mã thanh toán giữa WT/MP, rollback ở COMMIT, cạnh tranh với Admin và giới hạn tác vụ hết hạn. Các ca nạp ví chạy qua IPN chung. Đối chiếu đủ 31 mapping với OpenAPI runtime. Lượt test dùng cache Maven cục bộ, bỏ import `.env` và đặt thư mục tạm JVM trong `backend/target/vip-jvm-tmp`. [Hợp đồng VIP](../api/user-membership-purchases.md)
 
