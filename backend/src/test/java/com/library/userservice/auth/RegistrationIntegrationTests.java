@@ -56,6 +56,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false", "spring.mail.host=127.0.0.1",
+                // SMTP giả lập chỉ nhận kết nối local, không dùng thông tin Gmail trong .env.
+                "spring.mail.username=", "spring.mail.password=",
+                "spring.mail.properties[mail.smtp.auth]=false",
+                "spring.mail.properties[mail.smtp.starttls.enable]=false",
+                "spring.mail.properties[mail.smtp.starttls.required]=false",
                 "app.otp.mail-from=library-test@example.com"})
 @EnabledIfSystemProperty(named = "spring.datasource.url", matches = "jdbc:postgresql://[^/]+/UserDB_test(?:\\?.*)?")
 class RegistrationIntegrationTests extends UserSecurityTestKeys {
