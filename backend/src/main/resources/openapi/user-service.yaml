@@ -856,7 +856,7 @@ paths:
       tags:
       - Nội bộ
       operationId: getInternalUser
-      summary: Tra cứu user và hạng hội viên cho Borrow, E-Reading và Admin
+      summary: Tra cứu người dùng và hạng hội viên cho Borrow Service, Book Service và Admin Service
       description: |-
         IMPLEMENTED ngày 2026-11-15. Giai đoạn chức năng mặc định tin tưởng service gọi,
         bỏ qua Authorization theo quyết định hoãn Service JWT ngày 2026-11-10.
@@ -864,13 +864,17 @@ paths:
         Mọi response runtime có Cache-Control no-store. ID phải dương/int32;
         user không tồn tại trả 404 USER_NOT_FOUND.
 
-        Trả thông tin cơ bản, kể cả user BANNED để service gọi kiểm tra nghiệp vụ. HTTP 200 không bảo đảm đủ điều kiện mượn. id là User ID kiểu Integer theo nguồn; xem tích hợp Borrow.
+        HTTP 200 xác nhận tra cứu thành công, kể cả với tài khoản BANNED.
+        Borrow Service kiểm tra điều kiện mượn. Book Service phụ trách đọc sách điện tử,
+        đối chiếu status và membershipTier với AccessLevel của sách để quyết định
+        quyền đọc toàn bộ hoặc đọc thử. Response không chứa số dư ví.
 
         Trả hạng hội viên hiệu lực theo cùng quy tắc với GET hồ sơ. VIP hết hạn trả FREE
         và vẫn trả ngày hết hạn đã lưu theo UTC.
 
         PENDING DECISION Q03: cấu hình Service JWT (thuật toán, issuer/audience/subject, TTL, claim quyền và khóa). Không dùng cấu hình user token thay thế.
         ServiceJwt, quyền users:read và lỗi 401/403 bên dưới là hợp đồng đích sau khi hoàn tất chức năng.
+        Quyền cụ thể của Book Service khi triển khai Service JWT còn chờ xác nhận.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/current-contract.md#internal-user-get
       security:
@@ -987,15 +991,19 @@ paths:
       tags:
       - Nội bộ
       operationId: getAdminUserWallet
-      summary: Xem số dư ví của người dùng cho Admin
+      summary: Tra cứu số dư ví cho Admin Service và Borrow Service
       description: |-
-        IMPLEMENTED ngày 2026-12-05. Giai đoạn chức năng mặc định tin tưởng service gọi,
+        IMPLEMENTED ngày 2026-12-05. Từ 2026-12-13, Admin Service và Borrow Service dùng chung API này.
+        Borrow có thể tra cứu số dư khi cần. POST /api/v1/internal/wallet/hold kiểm tra lại
+        số dư khả dụng và giữ cọc trong cùng transaction.
+        Giai đoạn chức năng mặc định tin tưởng service gọi,
         bỏ qua Authorization và X-Admin-Access-Token; chưa xác thực danh tính/quyền service.
         READ_COMMITTED/readOnly, đọc hai số dư trong một truy vấn, không khóa hoặc ghi dữ liệu.
         Trả cả ví của user BANNED. User không tồn tại trả 404 USER_NOT_FOUND;
         user tồn tại nhưng chưa có ví trả 404 WALLET_NOT_FOUND. Số dư trả bằng chuỗi VND.
         Mọi response runtime có Cache-Control no-store.
-        Service JWT (scheme ServiceJwt) và lỗi 401/403 là hợp đồng đích; cấu hình và quyền service còn chờ chốt.
+        Service JWT (scheme ServiceJwt) và lỗi 401/403 thuộc hợp đồng đích.
+        Tên quyền đọc ví và cấu hình Service JWT còn chờ chốt.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-membership.md#internal-admin-wallet-get
       security:
@@ -3093,7 +3101,8 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: 'Service JWT độc lập trong Authorization. Borrow users:read; Admin users:read/users:status:write;
-        Gateway tokens:introspect. PENDING DECISION Q03/Q11a: thuật toán, issuer/audience/subject, TTL, claim quyền,
+        Gateway tokens:introspect. Quyền tra cứu người dùng của Book Service còn chờ xác nhận.
+        PENDING DECISION Q03/Q11a: thuật toán, issuer/audience/subject, TTL, claim quyền,
         khóa; không tự áp user RS256/Q14.'
     AdminAccessToken:
       type: apiKey

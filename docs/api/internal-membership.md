@@ -1,12 +1,12 @@
 # Tích hợp hội viên nội bộ
 
-User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. E-Reading đối chiếu `AccessLevel`. Admin tra cứu hội viên. GET ví Admin và PATCH điều chỉnh hạng thủ công đã triển khai. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
+User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. [Book Service](../decisions/confirmed-decisions.md#book-service-reading) đối chiếu trạng thái tài khoản và hạng hội viên với `AccessLevel` của sách điện tử để xét quyền đọc. Admin tra cứu hội viên. Admin và Borrow dùng chung [API tra cứu số dư ví](#internal-admin-wallet-get). Admin có thêm API điều chỉnh hạng thủ công. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
 <a id="internal-membership-get"></a>
 
 ## Mở rộng GET /api/v1/internal/users/{id}
 
-**`IMPLEMENTED` ngày 2026-12-03.** HTTP 200 với `USER_GET_SUCCESS` trả năm trường V1 cùng hai trường luôn xuất hiện là `membershipTier` (`FREE` hoặc `VIP`) và `vipExpiredAt` (date-time UTC hoặc `null`). Chỉ trả `VIP` khi hạng lưu là `VIP` và `VipExpiredAt` còn trong tương lai. Đúng mốc hết hạn hoặc đã hết hạn trả `FREE` và vẫn hiển thị ngày hết hạn đã lưu. Tài khoản chưa có ngày hết hạn trả `null`. Borrow và E-Reading dùng cả `status` để quyết định quyền nghiệp vụ. [GET nội bộ đang chạy](internal-integration.md#tra-cứu-user) · [Quy tắc hồ sơ](user-wallet-reads.md#wallet-profile-get) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
+**`IMPLEMENTED` ngày 2026-12-03.** HTTP 200 với `USER_GET_SUCCESS` trả năm trường V1 cùng hai trường luôn xuất hiện là `membershipTier` (`FREE` hoặc `VIP`) và `vipExpiredAt` (date-time UTC hoặc `null`). Chỉ trả `VIP` khi hạng lưu là `VIP` và `VipExpiredAt` còn trong tương lai. Đúng mốc hết hạn hoặc đã hết hạn trả `FREE` và vẫn hiển thị ngày hết hạn đã lưu. Tài khoản chưa có ngày hết hạn trả `null`. Borrow Service và Book Service dùng cả `status` để quyết định quyền nghiệp vụ. [GET nội bộ đang chạy](internal-integration.md#tra-cứu-user) · [Quy tắc hồ sơ](user-wallet-reads.md#wallet-profile-get) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
 ```json
 {
@@ -29,7 +29,11 @@ User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ.
 
 ## GET /api/v1/internal/users/{id}/wallet
 
-**`IMPLEMENTED` ngày 2026-12-05.** Giai đoạn chức năng mặc định tin tưởng service gọi, không yêu cầu User Bearer hoặc `X-Admin-Access-Token`; bỏ qua các header token, query/cookie không thay `id` trên path. Service JWT và quyền service sẽ bổ sung sau; chưa xác minh danh tính Admin Service.
+**`IMPLEMENTED` ngày 2026-12-05.** Theo [quyết định ngày 2026-12-13](../decisions/confirmed-decisions.md#internal-wallet-callers), **Admin Service và Borrow Service** dùng chung API này. Cả hai nhận cùng hai số dư. Book Service chỉ dùng [GET user nội bộ](#internal-membership-get) để tra cứu trạng thái và hạng hội viên.
+
+Borrow có thể xem số dư khi cần. Kết quả chỉ phản ánh thời điểm đọc, vì vậy Borrow có thể gọi thẳng [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) khi cần giữ cọc. Thao tác này kiểm tra số dư và giữ tiền trong cùng transaction. Nếu số dư khả dụng không đủ, API giữ cọc trả 409 `INSUFFICIENT_WALLET_BALANCE`.
+
+Hiện tại User Service mặc định tin tưởng service gọi và chưa kiểm tra danh tính để giới hạn truy cập theo phạm vi trên. API bỏ qua `Authorization` và `X-Admin-Access-Token`. Query và cookie không thay thế `id` trên path.
 
 Không có request body. `id` là integer dương/int32 theo GET user nội bộ. Thành công HTTP 200 dùng `WALLET_GET_SUCCESS`, message `Lấy số dư ví thành công`. `data` chỉ có hai trường bắt buộc không null `availableBalance` và `heldBalance`, là chuỗi số nguyên VND không âm; số dư bằng không trả `"0"`. Đọc được cả ví của user `BANNED`.
 
@@ -129,6 +133,6 @@ Các writer dùng cùng khóa user, xử lý tuần tự theo database. Timeout 
 
 ## Xác thực service và báo cáo
 
-OpenAPI mô tả Service JWT cho kiến trúc đích. Giai đoạn chức năng theo [quyết định hoãn Service JWT](../decisions/confirmed-decisions.md#deferred-service-auth). Quyền cụ thể của E-Reading và hai API riêng của Admin chờ chốt. API sửa hội viên vẫn cần actor `ADMIN` hợp lệ.
+OpenAPI mô tả Service JWT cho kiến trúc đích. Giai đoạn chức năng theo [quyết định hoãn Service JWT](../decisions/confirmed-decisions.md#deferred-service-auth). Phạm vi đọc ví đã chốt cho Admin và Borrow. Tên quyền đọc ví, quyền tra cứu user của Book Service và quyền gọi PATCH hội viên của Admin còn chờ chốt. API sửa hội viên vẫn cần actor `ADMIN` hợp lệ.
 
 Hợp đồng báo cáo sẽ xác định cách Admin đọc số hội viên VIP hiệu lực, doanh thu từ đơn `SUCCEEDED` và tổng tiền cọc đang giữ. [Chi tiết còn mở](../decisions/open-decisions.md#internal-membership-pending)

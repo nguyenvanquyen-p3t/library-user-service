@@ -2,6 +2,8 @@
 
 Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. Cả `hold`, `release` và `deduct` đã triển khai. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
+Borrow có thể dùng [GET số dư ví](internal-membership.md#internal-admin-wallet-get) cùng với Admin. Bước tra cứu này là tùy chọn. Khi giữ cọc, `hold` kiểm tra số dư khả dụng dưới khóa ví ngay trong transaction ghi.
+
 ## Request và trách nhiệm của Borrow
 
 Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai chuỗi `borrowReference`, `operationKey` có ít nhất một ký tự khác khoảng trắng. Wallet kiểm tra khoản giữ thuộc ví của `userId`. `borrowReference` nhận diện phiếu và chỉ có một khoản giữ trong V7. `operationKey` nhận diện một thao tác riêng. Borrow lưu key cùng dữ liệu thao tác trước khi gọi hoặc tạo key ổn định từ một sự kiện đã lưu. Áp dụng [giai đoạn hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth).

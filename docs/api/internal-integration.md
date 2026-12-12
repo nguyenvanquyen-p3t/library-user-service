@@ -6,7 +6,7 @@ Cả 3 API nội bộ V1 (**GET user nội bộ**, **PATCH trạng thái** và *
 
 ## Giai đoạn chức năng: mặc định tin tưởng service
 
-Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), khi triển khai chức năng, Admin/Borrow/Gateway mặc định tin tưởng nhau. Hai API nội bộ và introspection chưa yêu cầu Service JWT hoặc xác minh danh tính/quyền service; không cần token service giả hay cấu hình bật riêng dev/test. Xác thực service sẽ được bổ sung sau khi hoàn tất tất cả chức năng.
+Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), khi triển khai chức năng, Admin/Borrow/Book/Gateway mặc định tin tưởng nhau. Hai API nội bộ và introspection chưa yêu cầu Service JWT hoặc xác minh danh tính/quyền service; không cần token service giả hay cấu hình bật riêng dev/test. Xác thực service sẽ được bổ sung sau khi hoàn tất tất cả chức năng.
 
 | Operation | Điều kiện trong giai đoạn chức năng |
 | --- | --- |
@@ -14,7 +14,7 @@ Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#defe
 | PATCH trạng thái | Không yêu cầu thông tin xác thực service; vẫn bắt buộc X-Admin-Access-Token, actor ACTIVE, phiên hợp lệ và role ADMIN hiện tại |
 | POST introspection | Không yêu cầu thông tin xác thực service; vẫn xác minh user access token từ form, trạng thái user/phiên và roles hiện tại |
 
-Admin/Borrow/Gateway vẫn có trách nhiệm nghiệp vụ như thiết kế; giai đoạn này chưa chứng minh danh tính service gọi hoặc thực thi quyền theo service. Thông tin service trong audit chỉ là ngữ cảnh chưa xác thực. Các kiểm tra actor, cấm khóa ADMIN, transaction/thu hồi phiên và lỗi nghiệp vụ/hạ tầng giữ nguyên. Đợt ghi nhận quyết định ban đầu chỉ đổi docs; ngày 2026-11-15 đã triển khai introspection và GET user nội bộ với chain riêng mặc định tin tưởng service.
+Admin/Borrow/Book/Gateway vẫn có trách nhiệm nghiệp vụ như thiết kế; giai đoạn này chưa chứng minh danh tính service gọi hoặc thực thi quyền theo service. Thông tin service trong audit chỉ là ngữ cảnh chưa xác thực. Các kiểm tra actor, cấm khóa ADMIN, transaction/thu hồi phiên và lỗi nghiệp vụ/hạ tầng giữ nguyên. Đợt ghi nhận quyết định ban đầu chỉ đổi docs; ngày 2026-11-15 đã triển khai introspection và GET user nội bộ với chain riêng mặc định tin tưởng service.
 
 ## Xác thực và phân quyền service
 
@@ -30,9 +30,11 @@ Admin/Borrow tự ký Service JWT bằng khóa riêng được User Service tin 
 
 User Service giới hạn quyền theo service đã được tin cậy, không cho tự nâng quyền bằng scope trong JWT. Kiểm tra API nội bộ theo thứ tự danh tính service → quyền service → actor Admin khi cần → nghiệp vụ; trả lỗi ở bước đầu tiên không đạt. Cách biểu diễn claim quyền trong JWT vẫn chưa chốt. Introspection giữ lỗi/header riêng.
 
+[GET số dư ví](internal-membership.md#internal-admin-wallet-get) dành cho Admin và Borrow. GET user nội bộ vẫn trả thông tin tài khoản và hội viên, không kèm số dư. [Tên quyền đọc ví trong Service JWT](../decisions/open-decisions.md#internal-membership-pending) còn chờ xác nhận.
+
 ## Tra cứu user
 
-**IMPLEMENTED ngày 2026-11-15, mở rộng hội viên ngày 2026-12-03.** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow, E-Reading và Admin. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. `ServiceJwt` và `users:read` trong OpenAPI mô tả hợp đồng đích của bước bảo mật service.
+**IMPLEMENTED ngày 2026-11-15, mở rộng hội viên ngày 2026-12-03.** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow Service, Book Service và Admin Service. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. `ServiceJwt` và `users:read` trong OpenAPI mô tả hợp đồng đích của bước bảo mật service.
 
 `internal.web.InternalUserController` nhận ID integer dương/int32, trả `ApiResponse<InternalUserSummary>` với `USER_GET_SUCCESS`. DTO có `id`, `userName`, `fullName`, `status`, `roles`, `membershipTier` và `vipExpiredAt`. Role hiện tại lấy từ database theo tên tăng dần, mảng rỗng trả `[]`. User không tồn tại trả 404 `USER_NOT_FOUND`. ID không dương trả 400 `VALIDATION_ERROR` với `OUT_OF_RANGE`. ID sai kiểu hoặc vượt int32 dùng `TYPE_MISMATCH`.
 
@@ -43,6 +45,8 @@ Chain stateless riêng khớp đúng mẫu /api/v1/internal/users/{id}, bỏ qua
 `InternalUserServiceTests` kiểm tra hạng hiệu lực tại biên hết hạn, 404 và lỗi repository. `InternalUserHttpTests` kiểm tra response, filter, validation và header. `InternalUserIntegrationTests` dùng `UserDB_test` và khóa RSA tạm để xác nhận transaction đọc thật, role hiện tại, tài khoản `ACTIVE` và `BANNED`, ngày hết hạn UTC và dữ liệu trước/sau GET. [Kết quả kiểm thử](../guides/development.md#kiểm-thử-hiện-có)
 
 API trả cả user BANNED để service gọi tự kiểm tra nghiệp vụ. HTTP 200 chỉ xác nhận tra cứu thành công, không bảo đảm đủ điều kiện mượn. Borrow Service chịu trách nhiệm kiểm tra điều kiện nghiệp vụ từ status/roles và dữ liệu thuộc phạm vi của mình.
+
+[Book Service phụ trách đọc sách điện tử](../decisions/confirmed-decisions.md#book-service-reading). Book Service đối chiếu `status` và `membershipTier` với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. Luồng này không cần số dư ví. [Quyền Service JWT của Book Service](../decisions/open-decisions.md#internal-membership-pending) còn chờ chốt.
 
 [Quy tắc tra cứu hội viên và thiết kế API quản trị ví/hội viên](internal-membership.md) được duy trì tại tài liệu hội viên nội bộ.
 

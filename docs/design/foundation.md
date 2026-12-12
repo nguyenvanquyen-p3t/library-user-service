@@ -22,7 +22,7 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `auth.service`, `auth.web` | UC01–UC05 và UC08; OTP/SMTP, Local/Google, cấp phiên/token, rotation và logout |
 | `security` | Argon2id, user JWT RS256, Bearer, xác thực user/phiên và actor Admin |
 | `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và thiết lập mật khẩu UC09; tính hạng hội viên hiệu lực |
-| `internal.service`, `internal.web` | GET user nội bộ, GET ví Admin, PATCH trạng thái/hội viên, introspection và audit sau commit |
+| `internal.service`, `internal.web` | GET user nội bộ, GET ví nội bộ, PATCH trạng thái/hội viên, introspection và audit sau commit |
 | `wallet.persistence`, `wallet.service`, `wallet.web`, `wallet.dto` | Repository JDBC, service/controller và DTO cho lịch sử ví, cọc và nạp tiền; adapter VNPAY trong `wallet.payment`, tác vụ hết hạn và điều phối IPN ngoài transaction |
 | `membership` | Controller, client Admin, repository JDBC, service và tác vụ hết hạn đơn VIP |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |
@@ -81,6 +81,6 @@ Kiểm thử dữ liệu tải context thực và Flyway. **Database `UserDB_tes
 
 `PersistenceFoundationTests` chỉ bật khi system property `spring.datasource.url` chỉ rõ database có tên `UserDB_test`; dữ liệu fixture nằm trong transaction rollback. Việc Flyway tạo schema và identity sequence tăng không được rollback cùng fixture. `contextLoads` hiện hữu vẫn cần chỉ định database test khi chạy toàn bộ test.
 
-Nhóm test nền tảng kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity lõi, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Các nhóm test nghiệp vụ riêng kiểm tra 20 API V1, hai phần mở rộng GET, lịch sử ví, GET ví Admin và ba API cọc; xem [hướng dẫn kiểm thử](../guides/development.md#kiểm-thử-hiện-có). Gateway và Service JWT chưa có implementation hoặc kiểm thử tích hợp tương ứng.
+Nhóm test nền tảng kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity lõi, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Các nhóm test nghiệp vụ riêng kiểm tra 20 API V1, hai phần mở rộng GET, lịch sử ví, GET ví nội bộ và ba API cọc; xem [hướng dẫn kiểm thử](../guides/development.md#kiểm-thử-hiện-có). Gateway và Service JWT chưa có implementation hoặc kiểm thử tích hợp tương ứng.
 
 Kết quả kiểm tra thực tế được ghi trong [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có); không dùng kết quả SQL lịch sử thay cho test nền tảng hiện tại.

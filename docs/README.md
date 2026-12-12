@@ -1,8 +1,8 @@
 # Tài liệu Library User Service
 
-Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/E-Reading/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
+Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/Book/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-12)
+## Hiện trạng tổng quan (2026-12-13)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | **Migration V10** | Đã áp dụng vào DB dự án. V10 mở rộng `WalletTopUps` và chỉ chạy khi bảng này rỗng. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
 | **VIP / Migration V11** | Hai API VIP và IPN chung đã triển khai theo P01–P05. V11 đã áp dụng vào DB dự án. | [Hợp đồng VIP](api/user-membership-purchases.md) · [Thiết kế V11](design/data-model.md#membership-purchase-v11-design) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai**, đưa tổng số lên **31 operation**. Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai**, đưa tổng số lên **31 operation**. Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. Admin và Borrow dùng chung [API tra cứu số dư ví](api/internal-membership.md#internal-admin-wallet-get). IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Demo VNPAY Sandbox** | Đã cấu hình merchant trên máy demo và kiểm tra đường dẫn IPN công khai qua ngrok. IPN ký bằng khóa thử nghiệm qua proxy cục bộ đã ghi có đúng một lần. Chưa thử giao dịch bằng thẻ NCB trên Sandbox. | [Thiết lập demo](guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả và giới hạn](guides/development.md#wallet-topup-verification) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
 
@@ -50,7 +50,7 @@ Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IP
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví Admin, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, nạp VNPAY Sandbox, mua/gia hạn VIP, IPN chung, tác vụ hết hạn và nền tảng backend và migration V1–V11 trong repo. Chủ dự án đã xác nhận schema V1–V11 trên database dự án.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví nội bộ, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, nạp VNPAY Sandbox, mua/gia hạn VIP, IPN chung, tác vụ hết hạn và nền tảng backend và migration V1–V11 trong repo. Chủ dự án đã xác nhận schema V1–V11 trên database dự án.
 - **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.

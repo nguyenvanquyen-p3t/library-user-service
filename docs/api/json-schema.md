@@ -121,7 +121,7 @@ Dùng chung cho đăng ký Local, PATCH hồ sơ và `data.user` khi hoàn tất
 
 Áp dụng kiểu dữ liệu/validation đã chốt khi tương ứng. `phoneNumber` luôn xuất hiện, chưa có hoặc đã xóa thì trả null. `roles` và `linkedProviders` không có phần tử thì trả `[]`; hỗ trợ nhiều role, không thêm API quản lý role. Không tự thêm timestamp hoặc trường hồ sơ mới.
 
-[Schema `UserProfileWithWallet` dành cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) và [schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) đã triển khai. [GET ví Admin](internal-membership.md#internal-admin-wallet-get) trả riêng hai số dư VND dạng chuỗi. [Hợp đồng cọc](user-wallet-deposits.md) duy trì request/response của ba API giữ, hoàn và khấu trừ cọc đã triển khai.
+[Schema `UserProfileWithWallet` dành cho GET hồ sơ](user-wallet-reads.md#wallet-profile-get) và [schema lịch sử ví](user-wallet-reads.md#wallet-transactions-get) đã triển khai. [GET số dư ví cho Admin và Borrow](internal-membership.md#internal-admin-wallet-get) trả riêng hai số dư VND dạng chuỗi. [Hợp đồng cọc](user-wallet-deposits.md) duy trì request/response của ba API giữ, hoàn và khấu trừ cọc đã triển khai.
 
 ### TokenPair
 

@@ -4,6 +4,22 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="book-service-reading"></a>
+
+## Book Service phụ trách đọc sách điện tử — chốt ngày 2026-12-13
+
+Chủ dự án xác nhận nhóm tích hợp chức năng đọc sách điện tử vào **Book Service**. Tên E-Reading trong [thiết kế hội viên ban đầu](#internal-membership-decision) chỉ chức năng này. Nhóm không triển khai một service riêng cho E-Reading.
+
+Book Service gọi [GET /api/v1/internal/users/{id}](../api/internal-membership.md#internal-membership-get) để lấy trạng thái tài khoản và hạng hội viên hiệu lực, rồi đối chiếu với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. [Phạm vi tra cứu số dư ví](#internal-wallet-callers) vẫn chỉ gồm Admin Service và Borrow Service. [Quyền của Book Service khi triển khai Service JWT](open-decisions.md#internal-membership-pending) còn chờ xác nhận.
+
+<a id="internal-wallet-callers"></a>
+
+## Admin và Borrow dùng chung API tra cứu số dư ví — chốt ngày 2026-12-13
+
+Chủ dự án xác nhận **Admin Service và Borrow Service** cùng sử dụng [GET /api/v1/internal/users/{id}/wallet](../api/internal-membership.md#internal-admin-wallet-get). Quyết định này mở rộng phạm vi bên gọi của [hợp đồng ngày 2026-12-05](#internal-admin-wallet-read). Giữ nguyên hai trường `availableBalance` và `heldBalance`, các mã phản hồi và tổng số 31 API.
+
+[GET user nội bộ](../api/internal-membership.md#internal-membership-get) tiếp tục phục vụ Borrow, E-Reading và Admin, không kèm số dư ví. E-Reading nằm ngoài phạm vi đọc ví. Khi triển khai Service JWT, quyền đọc ví sẽ dành cho Admin và Borrow. [Tên quyền và cấu hình xác thực](open-decisions.md#internal-membership-pending) còn chờ chốt. Giai đoạn hiện tại vẫn [mặc định tin tưởng service gọi](#deferred-service-auth).
+
 <a id="session-cleanup"></a>
 
 ## Dọn phiên và refresh token định kỳ — Q15 và P01–P09 chốt ngày 2026-12-12
