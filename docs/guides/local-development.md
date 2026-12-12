@@ -58,19 +58,59 @@ Cũng có thể cung cấp các biến trên bằng biến môi trường của 
 
 `.gitignore` bỏ qua `.env` và các file `.env.*`, đồng thời cho phép chia sẻ `.env.example`. Chỉ điền giá trị mẫu vào `.env.example`. Quy tắc ignore không loại bỏ file đã được Git theo dõi; trong trường hợp đó cần bỏ theo dõi bằng `git rm --cached backend/.env` từ thư mục gốc dự án.
 
+### Khóa HMAC cho OTP và đăng ký Google
+
+Trong `backend/.env`, dùng hai khóa độc lập, mỗi khóa gồm 32 byte ngẫu nhiên mã hóa Base64. Các instance cùng môi trường dùng chung giá trị của từng khóa. Giữ khóa qua các lần khởi động vì thay khóa sẽ làm mất hiệu lực OTP hoặc `registrationToken` đang lưu hành. Không đưa khóa, App Password, OTP hoặc token vào Git, log hay chat.
+
+Nếu file chỉ có cấu hình DB hoặc các dòng mẫu còn ở dạng chú thích, chạy đoạn sau từ `backend/` để bổ sung khóa còn thiếu. Đoạn lệnh giữ nguyên khóa đã có và dừng nếu gặp dòng khai báo trống. Khi đó, chuyển dòng trống thành chú thích trước khi chạy lại.
+
+```powershell
+$path = (Resolve-Path -LiteralPath .env -ErrorAction Stop).Path
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    foreach ($name in 'OTP_HMAC_KEY', 'GOOGLE_REGISTRATION_HMAC_KEY') {
+        $line = Select-String -LiteralPath $path -Pattern "^\s*$name\s*[=:]"
+        if ($line) {
+            if ($line.Line -match "^\s*$name\s*[=:]\s*$") { throw "Chưa có giá trị cho $name" }
+            continue
+        }
+        $bytes = [byte[]]::new(32)
+        $rng.GetBytes($bytes)
+        [IO.File]::AppendAllText($path, "`r`n$name=$([Convert]::ToBase64String($bytes))`r`n")
+    }
+} finally { $rng.Dispose() }
+```
+
 <a id="cau-hinh-otp-smtp"></a>
 
 ### Cấu hình OTP và SMTP cho UC01, UC05 và UC09
 
-`OTP_HMAC_KEY` nhận khóa ngẫu nhiên 32 byte mã hóa Base64. Dùng chung khóa giữa các instance cùng môi trường. `OTP_MAIL_FROM` là địa chỉ gửi đã cấu hình với nhà cung cấp. Trong `backend/.env`, cấu hình SMTP bằng `spring.mail.host`, `spring.mail.port`, `spring.mail.username`, `spring.mail.password` và các thuộc tính TLS/xác thực theo môi trường. Mẫu tên thuộc tính có trong [backend/.env.example](../../backend/.env.example).
+1. Bật xác minh hai bước cho Gmail dùng gửi OTP. [Tạo App Password](https://myaccount.google.com/apppasswords) riêng cho LibHub local. Nếu mật khẩu đã được chia sẻ, thu hồi và tạo lại theo [hướng dẫn Google](https://support.google.com/accounts/answer/185833?hl=vi).
+2. Dùng các dòng SMTP trong [mẫu môi trường](../../backend/.env.example). Điền Gmail gửi thư vào `OTP_MAIL_FROM`, giữ `spring.mail.username=${OTP_MAIL_FROM}` để dùng cùng tài khoản. Điền App Password mới gồm 16 ký tự viết liền vào `spring.mail.password` trên máy.
+3. Bật `spring.mail.port=587` và đặt ba thuộc tính `mail.smtp.auth`, `mail.smtp.starttls.enable`, `mail.smtp.starttls.required` trong `spring.mail.properties[...]` thành `true`. Sau khi có đủ thông tin, bỏ dấu `#` ở dòng `spring.mail.host=smtp.gmail.com` rồi khởi động lại. [Gmail SMTP với STARTTLS](https://developers.google.com/workspace/gmail/imap/imap-smtp)
 
-Spring Mail mặc định đặt timeout kết nối, đọc và ghi là 5.000 ms mỗi loại. Có thể đặt lại bằng `spring.mail.properties[mail.smtp.connectiontimeout]`, `spring.mail.properties[mail.smtp.timeout]` và `spring.mail.properties[mail.smtp.writetimeout]`. Chốt nhà cung cấp, địa chỉ gửi, TLS và timeout môi trường đích theo [Q06](../decisions/open-decisions.md#q06) trước khi gửi thư thật.
+Local giữ timeout kết nối, đọc và ghi mặc định 5.000 ms mỗi loại. Có thể đặt lại bằng `spring.mail.properties[mail.smtp.connectiontimeout]`, `spring.mail.properties[mail.smtp.timeout]` và `spring.mail.properties[mail.smtp.writetimeout]`. Cấu hình các môi trường khác theo [Q06](../decisions/open-decisions.md#q06).
 
 Ứng dụng có thể khởi động khi chưa cấu hình OTP/SMTP. Khi cấp mã cho tài khoản đủ điều kiện, thiếu khóa HMAC hợp lệ, địa chỉ gửi hoặc cấu hình máy chủ thư trả `503 SERVICE_UNAVAILABLE` trước khi lưu OTP. Sau commit, lỗi SMTP hoặc timeout trả 503 ở UC01 và UC09. UC05 vẫn trả 200 với thông báo chung, kể cả khi email không tồn tại. Cấp khóa và thông tin xác thực qua môi trường hoặc `backend/.env` cục bộ. [Triển khai UC05](../features/user-password-reset.md) · [Triển khai UC09](../features/user-password-setup.md)
 
-## Chạy ứng dụng
+<a id="cau-hinh-google"></a>
 
-Muốn bật hai API Google UC08, đặt `GOOGLE_ALLOWED_CLIENT_IDS` và `GOOGLE_REGISTRATION_HMAC_KEY` trong môi trường hoặc `backend/.env`. Với client có `azp` khác `aud`, thêm client ID tương ứng vào `GOOGLE_ALLOWED_PRESENTER_CLIENT_IDS`. [Định dạng cấu hình UC08](../features/user-google-auth.md#xác-minh-và-cấu-hình)
+### Đăng nhập Google cho Web và Android (UC08)
+
+1. Chọn project LibHub dành cho phát triển trong [Google Cloud Console](https://console.cloud.google.com/) hoặc tạo nếu chưa có. Trong Google Auth Platform, đặt tên LibHub, email hỗ trợ và liên hệ, chọn External và Testing cho thử nghiệm bằng Gmail. Thêm tài khoản thử nghiệm, chỉ dùng phạm vi nhận dạng `openid`, `email`, `profile`.
+2. Trong Clients, tạo hoặc chọn OAuth client loại Web application. Khai báo Authorized JavaScript origins cho `http://localhost` và `http://localhost:<cổng-frontend>` theo cổng Web thực tế. Dùng callback JavaScript nhận `credential` rồi gửi giá trị đó trong trường JSON `idToken` của `POST /api/v1/auth/google` qua proxy cùng origin. [Thiết lập Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+3. Điền Web Client ID vào `GOOGLE_ALLOWED_CLIENT_IDS`. Dùng cùng giá trị cho `setServerClientId` của [Credential Manager Android](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation). Trong cùng project, [tạo Android client](https://developers.google.com/workspace/guides/create-credentials#android) với package name và SHA-1 chứng chỉ ký đúng bản build. Từ project Android, chạy `.\gradlew.bat signingReport` để lấy SHA-1 của biến thể cần thử.
+4. Nếu Android dùng `azp` khác `aud`, điền Android Client ID đã đăng ký vào `GOOGLE_ALLOWED_PRESENTER_CLIENT_IDS`. Khi chỉ dùng Web với `azp` trùng `aud` hoặc vắng mặt, để trống danh sách presenter. Các danh sách ID phân cách bằng dấu phẩy. Backend cần `GOOGLE_REGISTRATION_HMAC_KEY` riêng cho bước hoàn tất đăng ký. Không đưa OAuth Client Secret hoặc App Password vào các biến Google này. [Cách xác minh UC08](../features/user-google-auth.md#xác-minh-và-cấu-hình)
+
+### Kiểm tra kết nối thật
+
+Khởi động lại từ `backend/` với database thử nghiệm riêng. Chỉ gửi thư tới hộp thư kiểm thử được phép. Dùng SMTP và Google giả lập cho các bài test tự động.
+
+- **SMTP** — Gọi [xin OTP đăng ký](../api/current-contract.md#register-request-code) bằng username và email chưa đăng ký. Kiểm tra `200 REGISTER_CODE_SENT` và thư đến, kể cả thư rác. Hoàn tất UC01 với mã trong vòng 10 phút. Thử UC05 với tài khoản Local đó. Phản hồi 200 của UC05 có thể xuất hiện cả khi SMTP lỗi sau commit, cần kiểm tra hộp thư. Lần cấp đã commit vẫn tính vào hạn mức.
+- **Google** — Thử trên từng client với tài khoản thử nghiệm mới. Khi nhận `GOOGLE_REGISTRATION_REQUIRED`, hoàn tất [đăng ký Google](../api/current-contract.md#google-register) rồi đăng nhập lại để kiểm tra `GOOGLE_LOGIN_SUCCESS`. Với tài khoản Google chưa có mật khẩu, thử UC09 và xác nhận phải đăng nhập lại. Thử tự liên kết với tài khoản Local đủ điều kiện riêng biệt.
+- **Chẩn đoán** — Với `503`, kiểm tra cấu hình, kết nối SMTP hoặc khả năng tải JWKS. Với `401 GOOGLE_TOKEN_INVALID`, đối chiếu client ID, audience, presenter và hạn token. Giữ nguyên kiểm tra chữ ký và danh sách ID được phép.
+
+## Chạy ứng dụng
 
 Từ `backend/`:
 
