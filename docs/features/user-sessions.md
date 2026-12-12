@@ -48,4 +48,4 @@ Chạy từ backend/ bằng Java 25 và Maven Wrapper; database test/credentials
 .\mvnw.cmd "-Dspring.datasource.url=jdbc:postgresql://localhost:5432/UserDB_test" test
 ```
 
-Lệnh nhóm không database và kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có). Không thêm Service JWT, introspection/Gateway, cleanup hoặc cập nhật LastSeenAt; các quyết định còn mở ngoài UC10–UC12 giữ nguyên.
+Lệnh nhóm không database và kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có). [Tác vụ dọn phiên và token](../design/requirements.md#session-cleanup) chạy độc lập với UC10–UC12. Sau khi xóa bản ghi phiên đích, UC11 trả `404 SESSION_NOT_FOUND` cho phiên gọi hợp lệ. Tác vụ không cập nhật `LastSeenAt`.

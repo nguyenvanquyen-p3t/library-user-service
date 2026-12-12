@@ -37,7 +37,8 @@
 | Reuse refresh token khác logout bằng token cũ | [UC03](../decisions/confirmed-decisions.md#refresh-reuse), [UC04](../decisions/confirmed-decisions.md#logout) |
 | UC11 không chọn phiên hiện tại; UC12 giữ phiên hiện tại | [Thu hồi phiên](../decisions/confirmed-decisions.md#session-revocation), [API phiên](../api/sessions.md) |
 | Google tự liên kết và chống đăng ký lặp có giới hạn đã được chấp nhận | [Liên kết Google](../decisions/confirmed-decisions.md#google-linking), [registrationToken](../decisions/confirmed-decisions.md#google-registration-ttl), [Chống lặp](../decisions/confirmed-decisions.md#google-replay) |
-| Không tự thêm chính sách OTP, mật khẩu hoặc thời gian dọn dữ liệu | [OTP/mật khẩu](../decisions/confirmed-decisions.md#otp-password-policy), [Retention](../decisions/confirmed-decisions.md#refresh-retention) |
+| Không tự thêm chính sách OTP hoặc mật khẩu | [OTP/mật khẩu](../decisions/confirmed-decisions.md#otp-password-policy) |
+| Dọn token sau 7 ngày và phiên sau 30 ngày kể từ khi phiên kết thúc. Tác vụ mặc định chạy lúc 03:00 giờ Việt Nam. | [P01–P09](../decisions/confirmed-decisions.md#session-cleanup) · [Transaction](../design/requirements.md#session-cleanup) · [Vận hành](local-development.md#session-cleanup) · [Kiểm thử](development.md#session-cleanup-tests) |
 
 ## Khi bắt đầu phát triển
 

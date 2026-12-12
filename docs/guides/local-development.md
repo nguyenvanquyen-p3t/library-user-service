@@ -128,6 +128,25 @@ Sau khi cấu hình OTP/SMTP, có thể tạo tài khoản ACTIVE qua [đăng k�
 
 Flyway tự áp dụng các migration còn thiếu trong repo (hiện V1–V11). Chủ dự án [xác nhận ngày 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11) rằng DB dự án đã áp dụng V10 và V11. Điều kiện bên dưới áp dụng với DB còn thiếu các migration tương ứng. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. V11 đã có SQL mở rộng MembershipPurchases và chỉ chạy khi bảng hoàn toàn rỗng; có bất kỳ đơn nào phải dừng, không xóa/backfill giả. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
 
+<a id="session-cleanup"></a>
+
+### Dọn phiên và refresh token định kỳ
+
+**Tác vụ mặc định bật và xóa dữ liệu đủ hạn trên DB đang kết nối.** Trước khi chạy backend, kiểm tra đúng DB đích. Nếu cần tạm dừng tác vụ, đặt `app.session.cleanup.enabled=false` trong `backend/.env` và khởi động lại từng instance. Bỏ cấu hình này rồi khởi động lại để dùng lịch mặc định.
+
+Các thuộc tính trong `application.yml` dùng tiền tố `app.session.cleanup`.
+
+| Thuộc tính | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `enabled` | `true` | Bật lịch dọn phiên và token, độc lập với hai tác vụ hết hạn thanh toán |
+| `cron` | `0 0 3 * * *` | Chạy hằng ngày lúc 03:00 |
+| `zone` | `Asia/Ho_Chi_Minh` | Múi giờ của lịch |
+| `batch-size` | `100` | Số phiên mỗi lô, từ 1 đến 100. Giá trị ngoài khoảng này làm ứng dụng dừng khi khởi động. |
+
+Theo [P01–P09](../decisions/confirmed-decisions.md#session-cleanup), tính từ khi phiên kết thúc, tác vụ xóa toàn bộ chuỗi refresh token sau 7 ngày, rồi xóa bản ghi phiên sau 30 ngày nếu không còn token tham chiếu. Nếu ứng dụng dừng lúc 03:00, dữ liệu tồn đọng được xét ở lượt theo lịch tiếp theo.
+
+Theo dõi `SESSION_CLEANUP_COMPLETED` với `deletedRefreshTokens`, `deletedSessions` và `durationMs` cho từng instance. Lượt hoàn tất vẫn có thể bỏ qua dữ liệu đang bị khóa. Khi thấy `SESSION_CLEANUP_FAILED`, kiểm tra giai đoạn `phase`, loại lỗi `type` và tình trạng PostgreSQL. Số liệu chỉ tính các lô đã commit. Lô lỗi rollback, lượt sau tự xét lại dữ liệu còn đủ điều kiện.
+
 <a id="wallet-topup-sandbox-setup"></a>
 
 ## Nạp tiền VNPAY Sandbox — backend đã triển khai

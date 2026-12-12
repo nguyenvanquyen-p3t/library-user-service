@@ -25,7 +25,7 @@ erDiagram
 
 VerificationCodes liên hệ theo email và purpose ở tầng ứng dụng, không có quan hệ FK trong sơ đồ.
 
-**Cập nhật implementation ngày 2026-11-10:** [login UC02](../features/user-security.md) đã ghi UserSessions/RefreshTokens trong transaction có khóa user; Bearer đã kiểm tra hiệu lực user/phiên. V1–V6 giữ nguyên, không thay database dự án. Ngày 2026-11-11 đã bổ sung rotation UC03 và logout/thu hồi phiên UC04, khóa cùng user và giữ nguyên lịch sử token. Tại mốc UC03–UC04 chưa có API quản lý phiên; ngày 2026-11-14 đã thêm [UC10–UC12](../features/user-sessions.md), không đổi schema. LastSeenAt theo request và cleanup vẫn chưa triển khai. Mô tả constraint/schema trong tài liệu không đồng nghĩa các luồng nghiệp vụ còn lại đã được triển khai.
+**Cập nhật implementation ngày 2026-11-10:** [login UC02](../features/user-security.md) đã ghi UserSessions/RefreshTokens trong transaction có khóa user; Bearer đã kiểm tra hiệu lực user/phiên. V1–V6 giữ nguyên, không thay database dự án. Ngày 2026-11-11 đã bổ sung rotation UC03 và logout/thu hồi phiên UC04, khóa cùng user và giữ nguyên lịch sử token. Tại mốc UC03–UC04 chưa có API quản lý phiên; ngày 2026-11-14 đã thêm [UC10–UC12](../features/user-sessions.md), không đổi schema. Thời điểm đó chưa có tác vụ dọn phiên và token. Mô tả constraint/schema trong tài liệu không đồng nghĩa các luồng nghiệp vụ còn lại đã được triển khai.
 
 **Bổ sung implementation ngày 2026-11-12:** [UC06](../features/user-profile.md) đã đọc/cập nhật hồ sơ qua repository hiện có; PATCH khóa user và kiểm tra lại phiên. Giữ trigger UpdatedAt, V1–V6 và dữ liệu ngoài hai trường hồ sơ.
 
@@ -45,7 +45,7 @@ RefreshTokens thêm **SessionId UUID NOT NULL**. FK `(SessionId, UserId)` trỏ 
 
 Xóa một session còn refresh token tham chiếu bị FK chặn; thu hồi phải UPDATE phiên/token, không DELETE phiên. Xóa user có cascade theo các FK đã định nghĩa. Có index theo UserId/CreatedAt/Id, ExpiresAt của phiên và SessionId của token. Không có bảng Devices riêng hoặc cột IP trong V6.
 
-Kiểm tra trạng thái user/phiên và thu hồi token khi khóa user thuộc tầng ứng dụng, không phải hành vi tự động của schema. [Nền tảng Bearer](../features/user-security.md), [introspection](../api/sessions.md#introspect) và [PATCH trạng thái](../api/internal-integration.md#cap-nhat-trang-thai-implementation) đã triển khai các kiểm tra/thao tác tương ứng. Cập nhật LastSeenAt theo request và cleanup vẫn chưa triển khai.
+Kiểm tra trạng thái user/phiên và thu hồi token khi khóa user thuộc tầng ứng dụng, không phải hành vi tự động của schema. [Nền tảng Bearer](../features/user-security.md), [introspection](../api/sessions.md#introspect) và [PATCH trạng thái](../api/internal-integration.md#cap-nhat-trang-thai-implementation) đã triển khai các kiểm tra/thao tác tương ứng. [Tác vụ dọn phiên và token](requirements.md#session-cleanup) đã triển khai. Cập nhật LastSeenAt theo request vẫn chưa triển khai.
 
 Backend đã áp dụng [thời hạn session/token đã chốt](../decisions/confirmed-decisions.md#session-lifetime) và từ chối dùng token khi phiên hết hiệu lực. Đây là quy tắc ứng dụng, không phải constraint/default TTL trong migration; không cần sửa V6.
 
@@ -85,7 +85,7 @@ Với ô đăng nhập chung, backend phân loại dữ liệu có `@` là email
 
 Sau V4, backend cần tạo token mới bằng identity tăng dần và cập nhật đồng thời `RevokedAt`, `ReplacedByTokenId` của token cũ trong cùng transaction, kèm khóa bản ghi hoặc cập nhật có điều kiện để chống hai yêu cầu đổi cùng một token. Không reset sequence xuống thấp hơn các token hiện có hoặc dùng lại token có `Id` nhỏ hơn làm token thay thế. Điều kiện `Id` tăng dần chặn vòng trong chuỗi mà không cần trigger duyệt đệ quy.
 
-Khi triển khai dọn token, áp dụng [công thức retention và transaction đã chốt](../decisions/confirmed-decisions.md#refresh-retention). Không chọn xóa riêng theo RefreshTokens.ExpiresAt: xóa một token làm mất liên kết rotation tới nó, ảnh hưởng nhận diện token cũ ở UC03/UC04. Dọn toàn bộ token cùng phiên khi đủ điều kiện; không tự xóa UserSessions, vì [Q15](../decisions/open-decisions.md#q15) còn mở. Chưa có tác vụ thực thi; không sửa migration để thay thế quy tắc ứng dụng.
+Theo [Q15 và P01–P09](../decisions/confirmed-decisions.md#session-cleanup), tính từ khi phiên kết thúc, dọn toàn bộ chuỗi `RefreshTokens` sau 7 ngày và chỉ xóa `UserSessions` sau 30 ngày khi không còn token tham chiếu. Xóa từng token theo `RefreshTokens.ExpiresAt` có thể làm mất liên kết rotation và ảnh hưởng UC03/UC04. [Tác vụ theo lô](requirements.md#session-cleanup) đã triển khai. Giữ nguyên FK và migration V1–V11, chưa thêm V12.
 
 <a id="user-wallet-schema"></a>
 

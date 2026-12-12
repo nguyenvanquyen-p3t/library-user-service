@@ -274,9 +274,13 @@ Các thay đổi đã được đưa vào từng operation của [16 API hiện 
 
 ## Lưu giữ refresh token đã chốt
 
-Áp dụng [retention đã chốt](../decisions/confirmed-decisions.md#refresh-retention): giữ toàn bộ lịch sử token của phiên đến khi phiên kết thúc cộng 7 ngày; không xóa riêng token cũ khi phiên còn hiệu lực. Công thức, lịch chạy và ranh giới dọn được duy trì tại sổ quyết định, chưa có tác vụ thực thi.
+Theo [Q15 và P01–P09](../decisions/confirmed-decisions.md#session-cleanup), giữ toàn bộ lịch sử refresh token đến 7 ngày sau khi phiên kết thúc và giữ bản ghi phiên đến 30 ngày sau khi kết thúc. Thời gian lưu không kéo dài hiệu lực token hoặc phiên.
 
-Sau khi dọn, UC03 từ chối token không tìm thấy; UC04 trả kết quả chung, không khẳng định vừa thu hồi được phiên server. Retention không gia hạn token/session hoặc quyết định việc xóa UserSessions; phần xóa phiên còn [Q15](../decisions/open-decisions.md#q15).
+[Tác vụ dọn theo lô](../design/requirements.md#session-cleanup) giữ nguyên các quy tắc phản hồi sau.
+
+- Sau khi xóa token, UC03 trả `401 REFRESH_TOKEN_INVALID`. UC04 trả HTTP 200 với kết quả chung, không khẳng định vừa thu hồi phiên trên server.
+- Với phiên gọi hợp lệ, UC11 trả HTTP 200 nếu phiên đích của mình đã kết thúc và vẫn còn bản ghi, kể cả khi đã dọn token. Sau khi xóa bản ghi phiên, UC11 trả `404 SESSION_NOT_FOUND`.
+- UC10 chỉ liệt kê phiên còn hiệu lực. Introspection trả `active: false` khi phiên không còn tồn tại.
 
 ## Migration và kế hoạch kiểm thử
 

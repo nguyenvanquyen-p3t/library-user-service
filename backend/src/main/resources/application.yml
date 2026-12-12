@@ -47,6 +47,12 @@ springdoc:
     persist-authorization: false
 
 app:
+  session:
+    cleanup:
+      enabled: true
+      cron: "0 0 3 * * *"
+      zone: Asia/Ho_Chi_Minh
+      batch-size: 100
   membership:
     purchase:
       admin-base-url: ${ADMIN_SERVICE_BASE_URL:}

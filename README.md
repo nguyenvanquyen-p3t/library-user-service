@@ -14,9 +14,10 @@ Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mụ
 - **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](docs/decisions/confirmed-decisions.md#project-db-v10-v11). [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
 - **Wallet.** Trong **31 API** của User Service có 11 API mở rộng cho lịch sử ví, cọc, nạp tiền và hội viên. GET hồ sơ và GET user nội bộ trả hạng hội viên hiệu lực. Nạp ví có thể thử độc lập. Mua hoặc gia hạn VIP cần thêm API lấy gói từ Admin Service. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Tích hợp VIP](docs/api/user-membership-purchases.md)
 - **Nạp tiền qua VNPAY Sandbox.** Đã triển khai hai API người dùng, IPN chung và tác vụ hết hạn. Đã kiểm tra kết nối HTTPS qua ngrok và ghi có một lần với IPN giả lập. Còn thử thanh toán bằng thẻ NCB trên Sandbox. [Hướng dẫn demo](docs/guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả kiểm thử](docs/guides/development.md#wallet-topup-verification)
+- **[Dọn phiên và refresh token](docs/guides/local-development.md#session-cleanup).** Tác vụ mặc định chạy lúc 03:00 giờ Việt Nam. Tính từ khi phiên kết thúc, token được dọn sau 7 ngày và bản ghi phiên sau 30 ngày.
 - **Phần chưa triển khai / chờ giai đoạn sau:**
   - **Xác thực service (Service JWT):** theo [quyết định ngày 2026-11-10](docs/decisions/confirmed-decisions.md#deferred-service-auth), các service mặc định tin tưởng nhau trong giai đoạn code chức năng và bổ sung Service JWT sau. Xác thực user JWT, phiên, ownership và `X-Admin-Access-Token` vẫn bắt buộc.
-  - **Gateway và tác vụ dọn dẹp phiên/token định kỳ.**
+  - **API Gateway.**
 
 Xem đầy đủ mốc triển khai theo ngày tại [docs/changelog.md](docs/changelog.md).
 
