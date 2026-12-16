@@ -18,6 +18,14 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+<a id="admin-statistics-tests"></a>
+
+**Thống kê tài khoản và doanh thu VIP cho Admin**
+
+**2026-12-16 — 419/419 test đạt** trong 58 lớp, 0 lỗi, 0 bỏ qua. Bốn lớp [thống kê](#admin-read-tests) đạt 16/16, `MembershipPurchaseIntegrationTests` đạt 10/10 và `ApiDocumentationTests` đạt 15/15. Lượt đầu gặp lỗi quyền truy cập khi JUnit dọn thư mục tạm Windows. Lượt đạt dùng `-DargLine=-Djava.io.tmpdir=<thư mục tạm trong backend/target>` cho JVM kiểm thử. Chạy Maven Wrapper ngoại tuyến, Java 25, bỏ import `.env`, pool tối đa 5 kết nối mỗi context, PostgreSQL 18.4 UTF-8 biệt lập trên loopback với `UserDB_test` và Flyway V1–V11. Dùng IPN giả lập.
+
+Đã chạy `EXPLAIN (ANALYZE, BUFFERS)` cho ba truy vấn với bảng tạm chứa 10.000 tài khoản, 11.000 liên kết vai trò và 20.000 đơn giả lập. Lần đo với `WEEK` tháng 12/2026 ghi nhận 25,72 ms cho tổng quan, 2,49 ms cho đăng ký mới và 2,98 ms cho doanh thu. Các truy vấn quét tuần tự trên bảng tạm, transaction đã rollback. Đây là số đo cục bộ trên dữ liệu giả lập, không dùng làm cam kết độ trễ. Không thêm index hoặc migration.
+
 <a id="admin-user-list-tests"></a>
 
 **Danh sách tài khoản cho Admin**
@@ -137,13 +145,18 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 
 ### Hai GET thống kê cho Admin
 
-Các ca dưới đây thuộc [thiết kế 33–34](../api/README.md#admin-reads), chưa chạy. Khi triển khai từng API, kiểm tra HTTP, truy vấn trên PostgreSQL biệt lập, OpenAPI và hồi quy các API hiện có.
+`StatisticsPeriodTests`, `InternalStatisticsServiceTests`, `InternalStatisticsHttpTests` và `InternalStatisticsIntegrationTests` kiểm tra [API 33–34](../api/README.md#admin-reads). Dùng PostgreSQL biệt lập với `UserDB_test`, không có dữ liệu khác trong kỳ thử. Kiểm tra snapshot bằng cách commit một user mới giữa hai truy vấn. `MembershipPurchaseIntegrationTests` đối chiếu doanh thu sau IPN lặp và IPN đến muộn qua nửa đêm Việt Nam.
 
-| API | Trường hợp cần kiểm tra |
+Theo [P01–P07](../decisions/confirmed-decisions.md#admin-statistics-decisions), kiểm tra các trường hợp sau với thời điểm đọc cố định.
+
+| Phạm vi | Trường hợp cần kiểm tra |
 | --- | --- |
-| Thống kê người dùng | Đếm user độc lập với số role, kiểm tra `free + vipActive = totalReaders` và `vipExpired` nằm trong `free`. Đổi kỳ chỉ tác động tài khoản mới và chuỗi thời gian khi dữ liệu hiện tại giữ nguyên. |
-| Doanh thu VIP | Chỉ cộng một lần giá đã lưu của đơn thành công. Thử IPN lặp, đến muộn qua ranh giới kỳ, đổi giá gói, chỉnh hạng thủ công, nạp ví và giao dịch cọc. Tổng số đơn và doanh thu phải khớp tổng các khoảng. |
-| Hai API thống kê | Kiểm tra bốn mức thời gian, nửa đêm giờ Việt Nam, tuần giao tháng, khoảng rỗng, kỳ chưa kết thúc và query sai. Phân biệt không có dữ liệu với lỗi phụ thuộc. |
+| API 33–34 · P01–P03 | Thiếu từng tham số hoặc cả ba (`REQUIRED`), sai định dạng ngày, `from > to`, sai `granularity`, khoảng không khớp kỳ (`INVALID_VALUE`), kỳ hoàn toàn ở tương lai (`OUT_OF_RANGE` tại `from`). Chấp nhận kỳ hiện tại có `to` ở tương lai. |
+| API 33–34 · P04 | Kiểm tra đủ 24 giờ, 7 ngày, 4–6 khoảng tuần hoặc 12 tháng. Thử nửa đêm Việt Nam, tuần giao tháng và tháng 2 năm nhuận. Với `HOUR`, kiểm tra mốc UTC và bản ghi đúng cuối giờ chỉ được đếm ở giờ tiếp theo. Các mức khác tính cả ngày đầu và ngày cuối. |
+| API 33–34 · P05 | Kiểm tra thứ tự và đủ số khoảng. Khoảng hiện tại giữ nguyên mốc, chỉ tính đến lúc đọc. Khoảng đã bắt đầu nhưng trống trả `false` và 0 (tiền là `"0"`). Khoảng chưa bắt đầu trả `isFuture: true` và các chỉ số `null`. Đối chiếu tổng với các giá trị khác `null`. Phân biệt không có dữ liệu với lỗi phụ thuộc. |
+| API 33 · Tài khoản và hội viên | Đếm user độc lập với số role, kiểm tra `free + vipActive = totalReaders` và `vipExpired` nằm trong `free`. Đổi kỳ chỉ tác động tài khoản mới và chuỗi thời gian khi dữ liệu hiện tại giữ nguyên. |
+| API 33 · P06–P07 | Kiểm tra `vipPercentage` là số JSON. Không có độc giả trả `0`. Với 2/3 VIP trả `66.67`, 1/32 trả `3.13` theo `HALF_UP`, tất cả là VIP trả `100`. |
+| API 34 · Doanh thu VIP | Chỉ cộng một lần giá đã lưu của đơn thành công. Thử IPN lặp, đến muộn qua ranh giới kỳ, đổi giá gói, chỉnh hạng thủ công, nạp ví và giao dịch cọc. |
 
 ### Tích hợp và hồi quy
 

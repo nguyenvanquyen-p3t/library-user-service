@@ -4,6 +4,26 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="admin-statistics-decisions"></a>
+
+## Thống kê cho Admin — chốt P01–P07 ngày 2026-12-16
+
+Chủ dự án xác nhận các quy tắc bổ sung cho [thiết kế ngày 2026-12-14](#admin-read-apis). P01–P05 dùng chung cho [API 33 và 34](../api/internal-statistics.md#statistics-period). P06–P07 chỉ áp dụng cho [tỷ lệ VIP của API 33](../api/internal-statistics.md#internal-user-statistics).
+
+| Mã | Quyết định |
+| --- | --- |
+| P01 | Bắt buộc truyền đủ `from`, `to`, `granularity`. Thiếu tham số trả HTTP 400 `VALIDATION_ERROR` với mã con `REQUIRED` tại trường thiếu. |
+| P02 | Mỗi request chọn đúng một kỳ theo giờ Việt Nam. `HOUR` cho một ngày, `DAY` cho một tuần thứ Hai–Chủ Nhật, `WEEK` cho một tháng dương lịch, `MONTH` cho một năm dương lịch. Khoảng ngày không khớp kỳ trả 400 `VALIDATION_ERROR` với mã con `INVALID_VALUE`. |
+| P03 | Nếu `from` sau ngày hiện tại tại `Asia/Ho_Chi_Minh`, trả 400 `VALIDATION_ERROR` với mã con `OUT_OF_RANGE` tại `from`. Chấp nhận kỳ hiện tại có `to` ở tương lai và chỉ tính đến thời điểm đọc. |
+| P04 | Với `HOUR`, trả mốc `from`, `to` trong `series` dưới dạng ISO 8601 UTC, lấy cả đầu và loại cuối khoảng. Ba mức còn lại dùng ngày `YYYY-MM-DD` theo giờ Việt Nam, tính cả hai ngày. |
+| P05 | Trả đủ các khoảng theo thứ tự thời gian. Mỗi phần tử có `isFuture` kiểu boolean bắt buộc. Khoảng chưa bắt đầu trả `true` và các chỉ số bằng `null`. Khoảng đã bắt đầu trả `false`, giữ nguyên ranh giới và trả 0 nếu chưa có dữ liệu (tiền là `"0"`). Tổng theo kỳ chỉ cộng các giá trị khác `null`. |
+| P06 | `membership.vipPercentage` bằng `0` khi `totalReaders = 0`. |
+| P07 | Khi có độc giả, tính `100 × vipActive / totalReaders` bằng `BigDecimal`, làm tròn kết quả đến hai chữ số thập phân theo `RoundingMode.HALF_UP`. Trả số JSON, không gắn ký hiệu phần trăm. |
+
+Hai API vẫn là `DESIGN_ONLY`. Đợt này chỉ cập nhật tài liệu. [Kế hoạch kiểm thử](../guides/development.md#admin-read-tests)
+
+Bổ sung khi duyệt triển khai ngày 2026-12-16. Chủ dự án xác nhận `from > to` và khoảng không khớp kỳ cùng trả `INVALID_VALUE` tại `to`. Ngày rỗng trả `INVALID_FORMAT`. `granularity` rỗng và tham số bắt buộc bị lặp trả `INVALID_VALUE` tại trường tương ứng. [Hai API đã triển khai](../api/internal-statistics.md).
+
 <a id="admin-user-search"></a>
 
 ## Tìm kiếm tài khoản cho Admin — chốt P01–P04 ngày 2026-12-16
@@ -33,7 +53,7 @@ Chủ dự án chỉ duyệt ba API đọc trong đề xuất quản trị. [B�
 
 Hai báo cáo dùng chung [quy tắc thời gian](../api/internal-statistics.md#statistics-period) theo giờ Việt Nam. Giữ [lộ trình Service JWT](#deferred-service-auth) và [phạm vi truy cập nội bộ](../api/internal-integration.md#admin-read-access). Dùng bảng hiện có, chỉ cân nhắc index mới sau khi đo hiệu năng. Giữ nguyên chín User Story của User & Wallet trong hồ sơ LibHub.
 
-**Loại `PATCH /api/v1/internal/users/{id}/role` khỏi phạm vi.** Không thêm API thay thế, không đổi mô hình nhiều role hay cơ chế thu hồi phiên. Quyết định này thay đề xuất bốn API trong hồ sơ nguồn. Xóa mềm `DELETED` là việc riêng chưa được duyệt. Hai PATCH trạng thái và hội viên hiện có giữ nguyên hợp đồng. [Các chi tiết còn mở](open-decisions.md#admin-read-details)
+**Loại `PATCH /api/v1/internal/users/{id}/role` khỏi phạm vi.** Không thêm API thay thế, không đổi mô hình nhiều role hay cơ chế thu hồi phiên. Quyết định này thay đề xuất bốn API trong hồ sơ nguồn. Xóa mềm `DELETED` là việc riêng chưa được duyệt. Hai PATCH trạng thái và hội viên hiện có giữ nguyên hợp đồng. [Các quyết định bổ sung ngày 2026-12-16](open-decisions.md#admin-read-details)
 
 <a id="book-service-reading"></a>
 

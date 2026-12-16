@@ -6,7 +6,7 @@ Read [docs/README.md](docs/README.md), [handoff](docs/guides/handoff.md), [confi
 
 Ngày 2026-12-07 đã chốt [P01–P06 cho adapter/IPN VNPAY Sandbox](docs/decisions/confirmed-decisions.md#wallet-topup-adapter-decision), gồm chữ ký/tham chiếu, bằng chứng `vnp_PayDate`, mapping kết quả/`RspCode`, đối soát thủ công với giới hạn log, cấu hình và tác vụ hết hạn. Không mở lại các lựa chọn này; ba API nạp được triển khai theo yêu cầu tiếp theo. EXPIRED nhận IPN thất bại/hủy hợp lệ giữ EXPIRED và trả 00 theo xác nhận bổ sung khi lập kế hoạch. Đọc [hợp đồng chi tiết](docs/api/user-wallet-topups.md#wallet-topup-adapter) trước khi triển khai.
 
-Ngày 2026-12-16 đã triển khai [API 32 danh sách tài khoản](docs/api/internal-user-management.md) theo [P01–P04](docs/decisions/confirmed-decisions.md#admin-user-search). Runtime có 32/34 API, [hai GET thống kê](docs/api/internal-statistics.md) vẫn là `DESIGN_ONLY`.
+Ngày 2026-12-16 đã triển khai [API 32 danh sách tài khoản](docs/api/internal-user-management.md) theo [P01–P04](docs/decisions/confirmed-decisions.md#admin-user-search). Đã triển khai [hai GET thống kê](docs/api/internal-statistics.md) theo [P01–P07](docs/decisions/confirmed-decisions.md#admin-statistics-decisions), đủ 34/34 API.
 
 Tra cứu thiết kế hiện hành của từng operation tại [bản đồ API](docs/api/README.md); danh mục nguồn giữ ví dụ Excel lịch sử. Nơi duy trì chính và nhãn trạng thái được ghi tại [quy ước tài liệu](docs/guides/documentation.md). Lịch sử các mốc triển khai nằm tại [changelog](docs/changelog.md).
 

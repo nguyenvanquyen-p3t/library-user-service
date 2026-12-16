@@ -6,6 +6,8 @@ import com.library.userservice.common.exception.ApplicationException;
 import com.library.userservice.config.ApiSecurityConfiguration;
 import com.library.userservice.config.JsonConfiguration;
 import com.library.userservice.internal.dto.InternalUserSummary;
+import com.library.userservice.internal.service.InternalStatisticsService;
+import com.library.userservice.internal.web.InternalStatisticsController;
 import com.library.userservice.internal.service.InternalUserListService;
 import com.library.userservice.internal.service.InternalUserService;
 import com.library.userservice.internal.web.InternalUserController;
@@ -43,11 +45,15 @@ class InternalUserHttpTests {
     @EnableAutoConfiguration(excludeName = {"org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
             "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration", "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"})
     @Import({ApiSecurityConfiguration.class, JsonConfiguration.class, SecurityErrorWriter.class,
-            ApiExceptionHandler.class, InternalUserController.class, InternalUserListController.class})
+            ApiExceptionHandler.class, InternalUserController.class, InternalUserListController.class, InternalStatisticsController.class})
     static class Application {
         @Bean com.library.userservice.security.AdminActorAuthenticator adminActors() { return org.mockito.Mockito.mock(com.library.userservice.security.AdminActorAuthenticator.class); }
         @Bean InternalUserService users() { return mock(InternalUserService.class); }
         @Bean InternalUserListService userList() { return mock(InternalUserListService.class); }
+        @Bean InternalStatisticsService statistics() { return mock(InternalStatisticsService.class); }
+        @Bean java.time.Clock clock() {
+            return java.time.Clock.fixed(java.time.Instant.parse("2026-12-15T17:00:00Z"), java.time.ZoneOffset.UTC);
+        }
         @Bean UserAccessTokenService tokens() { return mock(UserAccessTokenService.class); }
         @Bean UserSessionAuthenticator sessions() { return mock(UserSessionAuthenticator.class); }
     }
@@ -129,7 +135,7 @@ class InternalUserHttpTests {
     }
 
     @Test void neighboringPathsStillRequireUserAuthentication() throws Exception {
-        for (String path : List.of(PATH + "/status", PATH + "/extra", "/api/v1/internal/stats/users",
+        for (String path : List.of(PATH + "/status", PATH + "/extra", "/api/v1/internal/stats/users/extra",
                 "/api/v1/users/me", "/api/v1/internal/other/3")) {
             for (String method : List.of("GET", "PATCH")) {
                 var response = send(method, path);

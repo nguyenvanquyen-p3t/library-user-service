@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +134,7 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
                 jdbc.update("DELETE FROM \"MembershipPurchases\" WHERE \"UserId\"=?", id);
                 jdbc.update("DELETE FROM \"WalletTopUps\" WHERE \"UserId\"=?", id);
                 jdbc.update("DELETE FROM \"WalletTransactions\" WHERE \"UserId\"=?", id);
+                jdbc.update("DELETE FROM \"DepositHolds\" WHERE \"UserId\"=?", id);
                 jdbc.update("DELETE FROM \"Users\" WHERE \"Id\"=?", id);
             }
             jdbc.execute("ALTER TABLE \"WalletTransactions\" ENABLE TRIGGER \"TR_WalletTransactions_AppendOnly\"");
@@ -164,8 +166,13 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         assertThat(ADMIN_CALLS.get()).isEqualTo(1);
 
         String payment = payment(id, now, "12001");
+        var before = revenue(now);
         assertThat(ipn(payment)).isEqualTo("00");
         assertThat(ipn(payment)).isEqualTo("02");
+        var after = revenue(now);
+        assertThat(after.path("successfulOrders").asLong()).isEqualTo(before.path("successfulOrders").asLong() + 1);
+        assertThat(after.path("totalRevenue").asText()).isEqualTo(new java.math.BigInteger(
+                before.path("totalRevenue").asText()).add(java.math.BigInteger.valueOf(50000)).toString());
         assertThat(expiry(user)).isEqualTo(now.plus(30, ChronoUnit.DAYS));
         assertThat(ipn(payment(id, now, "12002"))).isEqualTo("99");
         var read = get(user, id);
@@ -265,7 +272,30 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
     }
 
     @Test
+    void excludesWalletTopUpsAndDepositsFromMembershipRevenue() throws Exception {
+        var user = user("READER");
+        var before = revenue(now);
+        var topUp = send("POST", "/api/v1/users/me/wallet/top-ups", user, UUID.randomUUID().toString(), "{\"amount\":\"50000\"}");
+        assertThat(topUp.statusCode()).isEqualTo(201);
+        var topUpId = UUID.fromString(data(topUp).path("topUpId").asText());
+        assertThat(ipn(signed(fields(topUpId, now, "12015", 50000)))).isEqualTo("00");
+        var reference = UUID.randomUUID().toString();
+        for (var action : List.of("hold", "deduct", "release")) {
+            var body = new java.util.HashMap<String, Object>();
+            body.put("userId", user.id());
+            body.put("borrowReference", reference);
+            body.put("operationKey", UUID.randomUUID().toString());
+            if (!action.equals("release")) body.put("amount", action.equals("hold") ? "30000" : "10000");
+            var result = send("POST", "/api/v1/internal/wallet/" + action, null, null, mapper.writeValueAsString(body));
+            assertThat(result.statusCode()).as(result.body()).isEqualTo(200);
+        }
+        assertThat(revenue(now)).isEqualTo(before);
+    }
+
+    @Test
     void expiresDueOrdersAndAppliesLatePaymentForBannedUser() throws Exception {
+        now = now.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).withHour(23).withMinute(45).withSecond(0).toInstant();
+        doReturn(now).when(clock).instant();
         var user = user("READER");
         var id = createOrder(user);
         var due = now.plusSeconds(900);
@@ -281,7 +311,11 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         assertThat(ipn(payment(id, due, "12007"))).isEqualTo("99");
         jdbc.update("UPDATE \"Users\" SET \"Status\"='BANNED', \"MembershipTier\"='VIP', \"VipExpiredAt\"=? WHERE \"Id\"=?",
                 java.sql.Timestamp.from(due.minusSeconds(1)), user.id());
+        var previousDay = revenue(now);
+        long orders = revenue(due).path("successfulOrders").asLong();
         assertThat(ipn(payment(id, due.minusSeconds(1), "12008"))).isEqualTo("00");
+        assertThat(revenue(now)).isEqualTo(previousDay);
+        assertThat(revenue(due).path("successfulOrders").asLong()).isEqualTo(orders + 1);
         assertThat(expiry(user)).isEqualTo(due.plus(30, ChronoUnit.DAYS));
         assertThat(jdbc.queryForObject("SELECT \"Status\" FROM \"Users\" WHERE \"Id\"=?", String.class, user.id())).isEqualTo("BANNED");
     }
@@ -424,6 +458,14 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
 
     private HttpResponse<String> get(Fixture user, UUID id) throws Exception {
         return send("GET", VIP + "/" + id, user, null, null);
+    }
+
+    private JsonNode revenue(Instant at) throws Exception {
+        var day = at.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
+        var response = send("GET", "/api/v1/internal/stats/membership-revenue?from=" + day + "&to=" + day
+                + "&granularity=HOUR", null, null, null);
+        code(response, 200, "MEMBERSHIP_REVENUE_STATISTICS_SUCCESS");
+        return data(response);
     }
 
     private String ipn(String query) throws Exception {

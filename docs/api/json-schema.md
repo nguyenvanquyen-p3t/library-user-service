@@ -8,7 +8,9 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-Đã triển khai 20 API V1, 11 API Wallet và [danh sách tài khoản cho Admin](internal-user-management.md#internal-user-list). Trong 32 operation, 30 dùng envelope chung, còn introspection và IPN VNPAY dùng JSON riêng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Hợp đồng VIP](user-membership-purchases.md)
+Đã triển khai 20 API V1, 11 API Wallet và [ba GET cho Admin](README.md#admin-reads). Trong 34 operation, 32 dùng envelope chung, còn introspection và IPN VNPAY dùng JSON riêng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Hợp đồng VIP](user-membership-purchases.md)
+
+Với [thống kê](internal-statistics.md), `series[].isFuture` luôn là boolean. Khi bằng `true`, các chỉ số của khoảng vẫn có mặt và bằng `null`. `vipPercentage` là số JSON. Doanh thu là chuỗi số nguyên VND khi có giá trị.
 
 Các API dùng envelope luôn trả đủ bốn trường:
 

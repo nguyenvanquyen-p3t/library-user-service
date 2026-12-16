@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 32 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, 11 API Wallet và danh sách tài khoản cho Admin. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 30 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 34 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, 11 API Wallet và 3 GET cho Admin. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 32 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662, IPN VNPAY dùng JSON RspCode/Message. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -851,6 +851,172 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/stats/users:
+    get:
+      tags: [Nội bộ]
+      operationId: getInternalUserStatistics
+      summary: Lấy thống kê người dùng cho Admin Service
+      description: |-
+        Tổng tài khoản, vai trò và hội viên tại thời điểm đọc. Chỉ newUsers và series lọc theo CreatedAt trong kỳ.
+        Đọc trong transaction REPEATABLE_READ. Trả đủ kỳ theo giờ Việt Nam, chỉ tính đến thời điểm đọc.
+        Khoảng chưa bắt đầu có isFuture=true và chỉ số null. Khoảng đã bắt đầu nhưng trống trả số 0.
+        Giai đoạn chức năng mặc định tin tưởng service gọi, không cần token actor Admin.
+        Service JWT và lỗi 401/403 thuộc bước xác thực service sau.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/internal-statistics.md#internal-user-statistics
+      security:
+      - ServiceJwt: []
+      x-required-service-permission: stats:users:read
+      parameters:
+      - $ref: '#/components/parameters/StatisticsFrom'
+      - $ref: '#/components/parameters/StatisticsTo'
+      - $ref: '#/components/parameters/StatisticsGranularity'
+      responses:
+        '200':
+          description: USER_STATISTICS_SUCCESS
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStatisticsResponse'
+              examples:
+                CompletedWeek:
+                  summary: Tuần 14–20/12/2026 đã kết thúc
+                  value:
+                    success: true
+                    messageCode: USER_STATISTICS_SUCCESS
+                    message: Lấy thống kê người dùng thành công
+                    data:
+                      totalUsers: 100
+                      activeUsers: 95
+                      bannedUsers: 5
+                      newUsers: 7
+                      usersByRole: {READER: 90, LIBRARIAN: 10, ADMIN: 3}
+                      membership: {totalReaders: 90, free: 60, vipActive: 30, vipExpired: 5, vipPercentage: 33.33}
+                      series:
+                      - {from: '2026-12-14', to: '2026-12-14', newUsers: 1, isFuture: false}
+                      - {from: '2026-12-15', to: '2026-12-15', newUsers: 2, isFuture: false}
+                      - {from: '2026-12-16', to: '2026-12-16', newUsers: 0, isFuture: false}
+                      - {from: '2026-12-17', to: '2026-12-17', newUsers: 1, isFuture: false}
+                      - {from: '2026-12-18', to: '2026-12-18', newUsers: 1, isFuture: false}
+                      - {from: '2026-12-19', to: '2026-12-19', newUsers: 1, isFuture: false}
+                      - {from: '2026-12-20', to: '2026-12-20', newUsers: 1, isFuture: false}
+                CurrentWeek:
+                  summary: Tuần 14–20/12/2026 tại ngày 16/12
+                  value:
+                    success: true
+                    messageCode: USER_STATISTICS_SUCCESS
+                    message: Lấy thống kê người dùng thành công
+                    data:
+                      totalUsers: 100
+                      activeUsers: 95
+                      bannedUsers: 5
+                      newUsers: 3
+                      usersByRole: {READER: 90, LIBRARIAN: 10, ADMIN: 3}
+                      membership: {totalReaders: 90, free: 60, vipActive: 30, vipExpired: 5, vipPercentage: 33.33}
+                      series:
+                      - {from: '2026-12-14', to: '2026-12-14', newUsers: 1, isFuture: false}
+                      - {from: '2026-12-15', to: '2026-12-15', newUsers: 2, isFuture: false}
+                      - {from: '2026-12-16', to: '2026-12-16', newUsers: 0, isFuture: false}
+                      - {from: '2026-12-17', to: '2026-12-17', newUsers: null, isFuture: true}
+                      - {from: '2026-12-18', to: '2026-12-18', newUsers: null, isFuture: true}
+                      - {from: '2026-12-19', to: '2026-12-19', newUsers: null, isFuture: true}
+                      - {from: '2026-12-20', to: '2026-12-20', newUsers: null, isFuture: true}
+        '400':
+          $ref: '#/components/responses/StatisticsValidationError'
+        '401':
+          $ref: '#/components/responses/GetInternalUserError401'
+        '403':
+          $ref: '#/components/responses/GetInternalUserError403'
+        '405':
+          $ref: '#/components/responses/StatisticsMethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/StatisticsInternalError'
+        '503':
+          $ref: '#/components/responses/StatisticsUnavailable'
+  /api/v1/internal/stats/membership-revenue:
+    get:
+      tags: [Nội bộ]
+      operationId: getInternalMembershipRevenueStatistics
+      summary: Lấy thống kê doanh thu hội viên cho Admin Service
+      description: |-
+        Chỉ tính đơn SUCCEEDED theo AppliedAt, dùng Price đã lưu. Loại trừ ví cọc và chỉnh hạng thủ công.
+        Đọc trong transaction REPEATABLE_READ. Trả đủ kỳ theo giờ Việt Nam, chỉ tính đến thời điểm đọc.
+        Khoảng chưa bắt đầu có isFuture=true và chỉ số null. Khoảng đã bắt đầu nhưng trống trả số 0.
+        Giai đoạn chức năng mặc định tin tưởng service gọi, không cần token actor Admin.
+        Service JWT và lỗi 401/403 thuộc bước xác thực service sau.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/internal-statistics.md#internal-membership-revenue
+      security:
+      - ServiceJwt: []
+      x-required-service-permission: stats:membership-revenue:read
+      parameters:
+      - $ref: '#/components/parameters/StatisticsFrom'
+      - $ref: '#/components/parameters/StatisticsTo'
+      - $ref: '#/components/parameters/StatisticsGranularity'
+      responses:
+        '200':
+          description: MEMBERSHIP_REVENUE_STATISTICS_SUCCESS
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipRevenueStatisticsResponse'
+              examples:
+                CompletedWeek:
+                  summary: Tuần 14–20/12/2026 đã kết thúc
+                  value:
+                    success: true
+                    messageCode: MEMBERSHIP_REVENUE_STATISTICS_SUCCESS
+                    message: Lấy thống kê doanh thu hội viên thành công
+                    data:
+                      currency: VND
+                      totalRevenue: '350000'
+                      successfulOrders: 7
+                      revenueByTier: {FREE: '0', VIP: '350000'}
+                      series:
+                      - {from: '2026-12-14', to: '2026-12-14', revenue: '50000', successfulOrders: 1, isFuture: false}
+                      - {from: '2026-12-15', to: '2026-12-15', revenue: '100000', successfulOrders: 2, isFuture: false}
+                      - {from: '2026-12-16', to: '2026-12-16', revenue: '0', successfulOrders: 0, isFuture: false}
+                      - {from: '2026-12-17', to: '2026-12-17', revenue: '50000', successfulOrders: 1, isFuture: false}
+                      - {from: '2026-12-18', to: '2026-12-18', revenue: '50000', successfulOrders: 1, isFuture: false}
+                      - {from: '2026-12-19', to: '2026-12-19', revenue: '50000', successfulOrders: 1, isFuture: false}
+                      - {from: '2026-12-20', to: '2026-12-20', revenue: '50000', successfulOrders: 1, isFuture: false}
+                CurrentWeek:
+                  summary: Tuần 14–20/12/2026 tại ngày 16/12
+                  value:
+                    success: true
+                    messageCode: MEMBERSHIP_REVENUE_STATISTICS_SUCCESS
+                    message: Lấy thống kê doanh thu hội viên thành công
+                    data:
+                      currency: VND
+                      totalRevenue: '150000'
+                      successfulOrders: 3
+                      revenueByTier: {FREE: '0', VIP: '150000'}
+                      series:
+                      - {from: '2026-12-14', to: '2026-12-14', revenue: '50000', successfulOrders: 1, isFuture: false}
+                      - {from: '2026-12-15', to: '2026-12-15', revenue: '100000', successfulOrders: 2, isFuture: false}
+                      - {from: '2026-12-16', to: '2026-12-16', revenue: '0', successfulOrders: 0, isFuture: false}
+                      - {from: '2026-12-17', to: '2026-12-17', revenue: null, successfulOrders: null, isFuture: true}
+                      - {from: '2026-12-18', to: '2026-12-18', revenue: null, successfulOrders: null, isFuture: true}
+                      - {from: '2026-12-19', to: '2026-12-19', revenue: null, successfulOrders: null, isFuture: true}
+                      - {from: '2026-12-20', to: '2026-12-20', revenue: null, successfulOrders: null, isFuture: true}
+        '400':
+          $ref: '#/components/responses/StatisticsValidationError'
+        '401':
+          $ref: '#/components/responses/GetInternalUserError401'
+        '403':
+          $ref: '#/components/responses/GetInternalUserError403'
+        '405':
+          $ref: '#/components/responses/StatisticsMethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/StatisticsInternalError'
+        '503':
+          $ref: '#/components/responses/StatisticsUnavailable'
   /api/v1/internal/users:
     get:
       tags: [Nội bộ]
@@ -3237,7 +3403,125 @@ components:
       description: JWT nguyên giá trị của actor Admin, không có tiền tố Bearer, không trim. Runtime vẫn bắt buộc header này
         khi hoãn Service JWT; dùng đồng thời ServiceJwt (AND) ở bước bảo mật service sau. Xác minh token/phiên, user
         ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role do client tự khai.
+  parameters:
+    StatisticsFrom:
+      name: from
+      in: query
+      required: true
+      description: Ngày đầu kỳ theo Asia/Ho_Chi_Minh, không sau ngày hiện tại.
+      schema: {type: string, format: date}
+      example: '2026-12-14'
+    StatisticsTo:
+      name: to
+      in: query
+      required: true
+      description: Ngày cuối kỳ (tính cả ngày này). Gửi trọn kỳ kể cả khi chưa kết thúc.
+      schema: {type: string, format: date}
+      example: '2026-12-20'
+    StatisticsGranularity:
+      name: granularity
+      in: query
+      required: true
+      description: >-
+        HOUR cho một ngày, DAY cho tuần thứ Hai đến Chủ Nhật, WEEK cho tháng dương lịch
+        (cắt tuần theo đầu và cuối tháng), MONTH cho năm dương lịch.
+      schema: {type: string, enum: [HOUR, DAY, WEEK, MONTH]}
+      example: DAY
   schemas:
+    StatisticsBoundary:
+      type: string
+      description: HOUR dùng ISO 8601 UTC [from, to). Các mức khác dùng YYYY-MM-DD tại Việt Nam, tính cả hai ngày.
+      anyOf:
+      - {type: string, format: date}
+      - {type: string, format: date-time}
+    UserStatisticsResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        messageCode: {type: string, enum: [USER_STATISTICS_SUCCESS]}
+        message: {type: string}
+        data:
+          $ref: '#/components/schemas/UserStatistics'
+    UserStatistics:
+      type: object
+      required: [totalUsers, activeUsers, bannedUsers, newUsers, usersByRole, membership, series]
+      properties:
+        totalUsers: {type: integer, format: int64, minimum: 0}
+        activeUsers: {type: integer, format: int64, minimum: 0}
+        bannedUsers: {type: integer, format: int64, minimum: 0}
+        newUsers: {type: integer, format: int64, minimum: 0}
+        usersByRole:
+          type: object
+          required: [READER, LIBRARIAN, ADMIN]
+          properties:
+            READER: {type: integer, format: int64, minimum: 0}
+            LIBRARIAN: {type: integer, format: int64, minimum: 0}
+            ADMIN: {type: integer, format: int64, minimum: 0}
+        membership:
+          type: object
+          required: [totalReaders, free, vipActive, vipExpired, vipPercentage]
+          properties:
+            totalReaders: {type: integer, format: int64, minimum: 0}
+            free: {type: integer, format: int64, minimum: 0}
+            vipActive: {type: integer, format: int64, minimum: 0}
+            vipExpired: {type: integer, format: int64, minimum: 0, description: Tập con của free.}
+            vipPercentage: {type: number, minimum: 0, maximum: 100, description: Làm tròn HALF_UP đến hai chữ số thập phân. Không có độc giả trả 0.}
+        series:
+          type: array
+          minItems: 4
+          maxItems: 24
+          items:
+            $ref: '#/components/schemas/UserStatisticsItem'
+    UserStatisticsItem:
+      type: object
+      required: [from, to, newUsers, isFuture]
+      properties:
+        from:
+          $ref: '#/components/schemas/StatisticsBoundary'
+        to:
+          $ref: '#/components/schemas/StatisticsBoundary'
+        newUsers: {type: integer, format: int64, minimum: 0, nullable: true}
+        isFuture: {type: boolean}
+    MembershipRevenueStatisticsResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        messageCode: {type: string, enum: [MEMBERSHIP_REVENUE_STATISTICS_SUCCESS]}
+        message: {type: string}
+        data:
+          $ref: '#/components/schemas/MembershipRevenueStatistics'
+    MembershipRevenueStatistics:
+      type: object
+      required: [currency, totalRevenue, successfulOrders, revenueByTier, series]
+      properties:
+        currency: {type: string, enum: [VND]}
+        totalRevenue: {type: string, pattern: '^[0-9]+$'}
+        successfulOrders: {type: integer, format: int64, minimum: 0}
+        revenueByTier:
+          type: object
+          required: [FREE, VIP]
+          properties:
+            FREE: {type: string, enum: ['0']}
+            VIP: {type: string, pattern: '^[0-9]+$'}
+        series:
+          type: array
+          minItems: 4
+          maxItems: 24
+          items:
+            $ref: '#/components/schemas/MembershipRevenueStatisticsItem'
+    MembershipRevenueStatisticsItem:
+      type: object
+      required: [from, to, revenue, successfulOrders, isFuture]
+      properties:
+        from:
+          $ref: '#/components/schemas/StatisticsBoundary'
+        to:
+          $ref: '#/components/schemas/StatisticsBoundary'
+        revenue: {type: string, pattern: '^[0-9]+$', nullable: true}
+        successfulOrders: {type: integer, format: int64, minimum: 0, nullable: true}
+        isFuture: {type: boolean}
     MembershipUpdateRequest:
       type: object
       additionalProperties: false
@@ -5440,6 +5724,51 @@ components:
           enum:
           - null
   responses:
+    StatisticsValidationError:
+      description: VALIDATION_ERROR
+      headers:
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            messageCode: VALIDATION_ERROR
+            message: Dữ liệu không hợp lệ
+            data:
+              errors:
+              - {field: to, code: INVALID_VALUE, message: Giá trị không được phép}
+    StatisticsMethodNotAllowed:
+      description: METHOD_NOT_ALLOWED
+      headers:
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+        Allow:
+          schema: {type: string}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error405'
+    StatisticsInternalError:
+      description: INTERNAL_ERROR
+      headers:
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error500'
+    StatisticsUnavailable:
+      description: SERVICE_UNAVAILABLE
+      headers:
+        Cache-Control:
+          schema: {type: string, enum: [no-store]}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error503'
     MembershipPurchaseBadRequest:
       description: INVALID_REQUEST hoặc VALIDATION_ERROR theo bộ mã hiện có.
       headers:

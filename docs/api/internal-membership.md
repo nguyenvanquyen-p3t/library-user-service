@@ -135,4 +135,4 @@ Các writer dùng cùng khóa user, xử lý tuần tự theo database. Timeout 
 
 OpenAPI mô tả Service JWT cho kiến trúc đích. Giai đoạn chức năng theo [quyết định hoãn Service JWT](../decisions/confirmed-decisions.md#deferred-service-auth). Phạm vi đọc ví đã chốt cho Admin và Borrow. Tên quyền đọc ví, quyền tra cứu user của Book Service và quyền gọi PATCH hội viên của Admin còn chờ chốt. API sửa hội viên vẫn cần actor `ADMIN` hợp lệ.
 
-Admin sẽ đọc [số hội viên theo hạng hiệu lực](internal-statistics.md#internal-user-statistics) và [doanh thu từ đơn VIP thành công](internal-statistics.md#internal-membership-revenue) qua hai GET đã duyệt ở mức `DESIGN_ONLY`. Cách báo cáo tổng tiền cọc đang giữ [vẫn còn mở](../decisions/open-decisions.md#internal-membership-pending).
+Admin đọc [số hội viên theo hạng hiệu lực](internal-statistics.md#internal-user-statistics) và [doanh thu từ đơn VIP thành công](internal-statistics.md#internal-membership-revenue) qua hai GET đã triển khai. Cách báo cáo tổng tiền cọc đang giữ [vẫn còn mở](../decisions/open-decisions.md#internal-membership-pending).

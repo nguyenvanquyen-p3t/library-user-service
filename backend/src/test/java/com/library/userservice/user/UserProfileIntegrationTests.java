@@ -246,12 +246,13 @@ class UserProfileIntegrationTests extends UserSecurityTestKeys {
             count++; String id = operation.path("operationId").asText(); assertThat(ids.add(id)).isTrue();
             if (operation.path("x-implementation-status").asText().equals("IMPLEMENTED")) implemented.add(id);
         }
-        assertThat(count).isEqualTo(32);
+        assertThat(count).isEqualTo(34);
         assertThat(implemented).containsExactlyInAnyOrder("requestRegistrationCode", "registerLocalUser", "login",
                 "refreshTokens", "logout", "requestPasswordResetCode", "resetPassword",
                 "authenticateWithGoogle", "completeGoogleRegistration",
                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken", "getInternalUser", "listInternalUsers",
+                "getInternalUserStatistics", "getInternalMembershipRevenueStatistics",
                 "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword", "listMyWalletTransactions",
                 "holdBorrowDeposit", "releaseBorrowDeposit", "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership",
                 "createMyWalletTopUp", "getMyWalletTopUp", "receiveVnpayPaymentIpn",

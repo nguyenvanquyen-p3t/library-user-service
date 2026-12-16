@@ -47,7 +47,7 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 
 Dùng bốn nhãn nhất quán: **Đã xác nhận**, **Theo nguồn/chưa xác nhận**, **Đề xuất**, **PENDING DECISION**. Phân biệt rõ các nhãn này với **Đã triển khai (`IMPLEMENTED`)**: chỉ gắn trạng thái triển khai khi đối chiếu được code và kiểm tra thực tế.
 
-- **32 API đã triển khai.** OpenAPI runtime gồm danh sách tài khoản cho Admin, 20 API V1 và 11 API Wallet. Đường dẫn IPN cũ được ghi ở metadata `x-replaces` để truy vết lần chuyển đổi. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Ảnh chụp thiết kế Wallet](../api/user-wallet-design.yaml)
+- **34 API đã triển khai.** OpenAPI runtime gồm ba GET cho Admin, 20 API V1 và 11 API Wallet. Đường dẫn IPN cũ được ghi ở metadata `x-replaces` để truy vết lần chuyển đổi. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Ảnh chụp thiết kế Wallet](../api/user-wallet-design.yaml)
 - [source-catalog.md](../api/source-catalog.md) giữ nguyên ví dụ Excel lịch sử để truy vết, không sửa mã hoặc nhãn theo quyết định mới.
 - Các quyết định về Service JWT (`Q03`/`Q11a`), cấu hình môi trường SMTP (`Q06`), Google Client ID (`Q07`) và các chi tiết còn mở của Wallet tiếp tục theo dõi tại [open-decisions.md](../decisions/open-decisions.md).
 

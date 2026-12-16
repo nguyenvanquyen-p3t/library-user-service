@@ -191,7 +191,7 @@ class LoginIntegrationTests extends UserSecurityTestKeys {
         assertThat(response.statusCode()).isEqualTo(200);
         var paths = mapper.readTree(response.body()).path("paths"); int count = 0;
         for (var path : paths) for (var operation : path) count++;
-        assertThat(count).isEqualTo(32);
+        assertThat(count).isEqualTo(34);
         assertThat(paths.path("/api/v1/internal/users").path("get").path("operationId").asText()).isEqualTo("listInternalUsers");
         assertThat(paths.path("/api/v1/internal/users/{id}/wallet").path("get").path("x-implementation-status").asText())
                 .isEqualTo("IMPLEMENTED");

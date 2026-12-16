@@ -20,7 +20,7 @@ Admin/Borrow/Book/Gateway vẫn có trách nhiệm nghiệp vụ như thiết k�
 
 ## Ba GET dành cho Admin Service
 
-[Danh sách tài khoản](internal-user-management.md#internal-user-list) đã triển khai. [Hai báo cáo thống kê](internal-statistics.md) vẫn là `DESIGN_ONLY`.
+[Danh sách tài khoản](internal-user-management.md#internal-user-list) đã triển khai. [Hai báo cáo thống kê](internal-statistics.md) đã triển khai. Mỗi GET đọc một snapshot riêng và trả `Cache-Control: no-store`.
 
 [Quyết định ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis) chỉ bổ sung API đọc. Web/Android truy cập chức năng quản trị qua Admin Service. Admin Service kiểm tra quyền quản trị của người dùng rồi gọi User Service trong mạng nội bộ. Không công khai ba đường dẫn này cho client hoặc cho Admin đọc trực tiếp UserDB.
 
