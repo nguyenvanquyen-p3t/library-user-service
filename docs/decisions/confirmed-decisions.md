@@ -4,6 +4,37 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="admin-user-search"></a>
+
+## Tìm kiếm tài khoản cho Admin — chốt P01–P04 ngày 2026-12-16
+
+Chủ dự án xác nhận cách xử lý `keyword` của [GET /api/v1/internal/users](../api/internal-user-management.md#internal-user-list) (API 32). Các quy tắc này bổ sung cho [thiết kế ngày 2026-12-14](#admin-read-apis).
+
+| Mã | Quyết định |
+| --- | --- |
+| P01 | Tìm theo chuỗi con. Tài khoản khớp khi ít nhất một trong ba trường `userName`, `email`, `fullName` chứa từ khóa. |
+| P02 | Dùng `strip()` để bỏ khoảng trắng ở hai đầu, giữ khoảng trắng bên trong. Nếu thiếu `keyword` hoặc kết quả rỗng, bỏ qua bộ lọc từ khóa và vẫn áp dụng các điều kiện còn lại. |
+| P03 | So sánh cả từ khóa và dữ liệu trên ba trường mà không phân biệt hoa thường hoặc dấu tiếng Việt. Ví dụ, `dang van` khớp `Đặng Văn An`. Giữ nguyên dữ liệu khi trả về. |
+| P04 | Tìm ký tự đặc biệt theo nghĩa đen. Ký tự `%` và `_` trong từ khóa không có tác dụng đại diện cho ký tự khác. |
+
+API 32 vẫn là `DESIGN_ONLY`. Quyết định này chỉ chốt hành vi tìm kiếm, chưa chọn cách triển khai trong PostgreSQL.
+
+<a id="admin-read-apis"></a>
+
+## Ba API GET nội bộ cho Admin Service — chốt ngày 2026-12-14
+
+Chủ dự án chỉ duyệt ba API đọc trong đề xuất quản trị. [Bản đồ API](../api/README.md#admin-reads) có **34 operation theo thiết kế**, gồm 31 `IMPLEMENTED` và 3 `DESIGN_ONLY`. Đợt này cập nhật tài liệu. Backend, OpenAPI runtime và Flyway V1–V11 giữ nguyên.
+
+| Thứ tự | Nội dung đã chốt |
+| --- | --- |
+| 32 · FR-14 / US-14 | [Danh sách tài khoản](../api/internal-user-management.md#internal-user-list) tìm theo tên đăng nhập, email, họ tên không phân biệt hoa thường, lọc hạng hiệu lực, sắp xếp `CreatedAt DESC, Id DESC`. Dùng `page` và `size` (0 và 20, tối đa 100), cùng snapshot `REPEATABLE_READ` chỉ đọc cho tổng và trang. |
+| 33 · FR-16 / US-16 | [Thống kê người dùng và hội viên](../api/internal-statistics.md#internal-user-statistics) tách số liệu hiện tại khỏi số tài khoản mới theo `CreatedAt` trong kỳ. Một user có thể có nhiều vai trò. VIP hết hạn thuộc FREE hiệu lực. |
+| 34 · FR-16 / US-16 | [Doanh thu VIP](../api/internal-statistics.md#internal-membership-revenue) cộng giá lưu trên đơn mua/gia hạn `SUCCEEDED` theo `AppliedAt`. Trả tiền VND dạng chuỗi, loại trừ ví cọc và chỉnh hạng thủ công. |
+
+Hai báo cáo dùng chung [quy tắc thời gian](../api/internal-statistics.md#statistics-period) theo giờ Việt Nam. Giữ [lộ trình Service JWT](#deferred-service-auth) và [phạm vi truy cập nội bộ](../api/internal-integration.md#admin-read-access). Dùng bảng hiện có, chỉ cân nhắc index mới sau khi đo hiệu năng. Giữ nguyên chín User Story của User & Wallet trong hồ sơ LibHub.
+
+**Loại `PATCH /api/v1/internal/users/{id}/role` khỏi phạm vi.** Không thêm API thay thế, không đổi mô hình nhiều role hay cơ chế thu hồi phiên. Quyết định này thay đề xuất bốn API trong hồ sơ nguồn. Xóa mềm `DELETED` là việc riêng chưa được duyệt. Hai PATCH trạng thái và hội viên hiện có giữ nguyên hợp đồng. [Các chi tiết còn mở](open-decisions.md#admin-read-details)
+
 <a id="book-service-reading"></a>
 
 ## Book Service phụ trách đọc sách điện tử — chốt ngày 2026-12-13

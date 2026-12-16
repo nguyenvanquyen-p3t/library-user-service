@@ -66,6 +66,38 @@ class ApiDocumentationTests {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Test void documentsInternalUserListAndDeferredServicePermission() throws Exception {
+        var document = mapper.readTree(get("/v3/api-docs").body());
+        var operation = document.at("/paths/~1api~1v1~1internal~1users/get");
+        assertThat(operation.path("operationId").asText()).isEqualTo("listInternalUsers");
+        assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
+        assertThat(operation.path("x-required-service-permission").asText()).isEqualTo("users:list");
+        assertThat(operation.at("/security/0").has("ServiceJwt")).isTrue();
+        assertThat(operation.at("/security/0").has("AdminAccessToken")).isFalse();
+        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "REPEATABLE_READ");
+        assertThat(operation.has("requestBody")).isFalse();
+        var params = operation.path("parameters");
+        assertThat(params.size()).isEqualTo(4);
+        assertThat(params.at("/0/name").asText()).isEqualTo("keyword");
+        assertThat(params.at("/1/name").asText()).isEqualTo("membershipTier");
+        assertThat(params.at("/1/schema/enum").toString()).isEqualTo("[\"FREE\",\"VIP\"]");
+        assertThat(params.at("/2/schema/default").asInt(-1)).isZero();
+        assertThat(params.at("/3/schema/default").asInt()).isEqualTo(20);
+        assertThat(params.at("/3/schema/maximum").asInt()).isEqualTo(100);
+        var schemas = document.at("/components/schemas");
+        assertThat(schemas.at("/ListInternalUsersResponse/properties/messageCode/enum/0").asText()).isEqualTo("USER_LIST_SUCCESS");
+        assertThat(mapper.treeToValue(schemas.at("/InternalUserPage/required"), String[].class))
+                .containsExactlyInAnyOrder("items", "page", "size", "totalElements");
+        assertThat(schemas.at("/InternalUserListItem/allOf/0/$ref").asText()).isEqualTo("#/components/schemas/InternalUserSummary");
+        assertThat(mapper.treeToValue(schemas.at("/InternalUserListItem/allOf/1/required"), String[].class))
+                .containsExactlyInAnyOrder("email", "createdAt");
+        for (String status : new String[]{"200", "400", "401", "403", "405", "500", "503"}) {
+            var response = operation.path("responses").path(status);
+            var resolved = response.has("$ref") ? document.at(response.path("$ref").asText().substring(1)) : response;
+            assertThat(resolved.at("/headers/Cache-Control/schema/enum/0").asText()).isEqualTo("no-store");
+        }
+    }
+
     @Test void documentsAdminMembershipUpdateAndConditionalExpiry() throws Exception {
         var document = mapper.readTree(get("/v3/api-docs").body());
         var operation = document.at("/paths/~1api~1v1~1internal~1users~1{id}~1membership/patch");
@@ -132,7 +164,7 @@ class ApiDocumentationTests {
                                 "requestPasswordResetCode", "resetPassword", "authenticateWithGoogle", "completeGoogleRegistration",
                                 "getMyProfile", "updateMyProfile", "changePassword", "listMySessions",
                                 "revokeMyOtherSession", "revokeMyOtherSessions", "introspectUserAccessToken",
-                                "getInternalUser", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
+                                "getInternalUser", "listInternalUsers", "updateUserStatus", "requestFirstPasswordCode", "setFirstPassword",
                                 "listMyWalletTransactions", "holdBorrowDeposit", "releaseBorrowDeposit",
                                 "deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership",
                                 "createMyWalletTopUp", "getMyWalletTopUp", "receiveVnpayPaymentIpn",
@@ -142,7 +174,7 @@ class ApiDocumentationTests {
                 assertThat(operationIds.add(operation.path("operationId").asText())).isTrue();
             }
         }
-        assertThat(count).isEqualTo(31);
+        assertThat(count).isEqualTo(32);
         var paths = document.path("paths");
         for (String publicPath : new String[]{"/auth/register/request-code", "/auth/register", "/auth/login",
                 "/auth/refresh", "/auth/logout", "/auth/forgot-password/request-code", "/auth/reset-password",

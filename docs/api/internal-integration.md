@@ -16,6 +16,22 @@ Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#defe
 
 Admin/Borrow/Book/Gateway vẫn có trách nhiệm nghiệp vụ như thiết kế; giai đoạn này chưa chứng minh danh tính service gọi hoặc thực thi quyền theo service. Thông tin service trong audit chỉ là ngữ cảnh chưa xác thực. Các kiểm tra actor, cấm khóa ADMIN, transaction/thu hồi phiên và lỗi nghiệp vụ/hạ tầng giữ nguyên. Đợt ghi nhận quyết định ban đầu chỉ đổi docs; ngày 2026-11-15 đã triển khai introspection và GET user nội bộ với chain riêng mặc định tin tưởng service.
 
+<a id="admin-read-access"></a>
+
+## Ba GET dành cho Admin Service
+
+[Danh sách tài khoản](internal-user-management.md#internal-user-list) đã triển khai. [Hai báo cáo thống kê](internal-statistics.md) vẫn là `DESIGN_ONLY`.
+
+[Quyết định ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis) chỉ bổ sung API đọc. Web/Android truy cập chức năng quản trị qua Admin Service. Admin Service kiểm tra quyền quản trị của người dùng rồi gọi User Service trong mạng nội bộ. Không công khai ba đường dẫn này cho client hoặc cho Admin đọc trực tiếp UserDB.
+
+Giai đoạn chức năng tiếp tục tin tưởng service gọi. Ba GET không yêu cầu User Bearer hoặc `X-Admin-Access-Token` ở User Service. Hai PATCH trạng thái và hội viên vẫn bắt buộc xác minh actor `ADMIN`. Khi triển khai Service JWT, áp dụng các quyền đích sau cho Admin Service.
+
+| API | Quyền đích, chưa thực thi |
+| --- | --- |
+| [Danh sách tài khoản](internal-user-management.md#internal-user-list) | `users:list` |
+| [Thống kê người dùng và hội viên](internal-statistics.md#internal-user-statistics) | `stats:users:read` |
+| [Doanh thu hội viên](internal-statistics.md#internal-membership-revenue) | `stats:membership-revenue:read` |
+
 ## Xác thực và phân quyền service
 
 Phần Service JWT/quyền service dưới đây là **thiết kế đích cho bước sau khi hoàn tất chức năng**. Trong giai đoạn chức năng, bỏ qua hai bước danh tính service/quyền service; kiểm tra actor Admin khi cần rồi xử lý nghiệp vụ. Giữ header X-Admin-Access-Token và xác minh actor ngay khi triển khai API trạng thái.
@@ -25,7 +41,7 @@ Admin/Borrow tự ký Service JWT bằng khóa riêng được User Service tin 
 | Service | Quyền đã xác nhận |
 | --- | --- |
 | Borrow | users:read |
-| Admin | users:read, users:status:write |
+| Admin | users:read, users:status:write và [quyền đích của ba GET cho Admin](#admin-read-access) |
 | Gateway | tokens:introspect |
 
 User Service giới hạn quyền theo service đã được tin cậy, không cho tự nâng quyền bằng scope trong JWT. Kiểm tra API nội bộ theo thứ tự danh tính service → quyền service → actor Admin khi cần → nghiệp vụ; trả lỗi ở bước đầu tiên không đạt. Cách biểu diễn claim quyền trong JWT vẫn chưa chốt. Introspection giữ lỗi/header riêng.
