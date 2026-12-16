@@ -19,6 +19,8 @@ public enum SuccessCode {
     PASSWORD_SET_SUCCESS(200, "Thiết lập mật khẩu thành công. Vui lòng đăng nhập lại"),
     USER_GET_SUCCESS(200, "Lấy thông tin người dùng thành công"),
     USER_LIST_SUCCESS(200, "Lấy danh sách người dùng thành công"),
+    USER_STATISTICS_SUCCESS(200, "Lấy thống kê người dùng thành công"),
+    MEMBERSHIP_REVENUE_STATISTICS_SUCCESS(200, "Lấy thống kê doanh thu hội viên thành công"),
     USER_STATUS_UPDATE_SUCCESS(200, "Cập nhật trạng thái thành công"),
     USER_MEMBERSHIP_UPDATE_SUCCESS(200, "Cập nhật hạng hội viên thành công"),
     SESSION_LIST_SUCCESS(200, "Lấy danh sách phiên thành công"),

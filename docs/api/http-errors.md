@@ -4,6 +4,10 @@ Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã ph�
 
 **Phạm vi áp dụng theo quyết định ngày 2026-11-10:** trong [giai đoạn mặc định tin tưởng service](../decisions/confirmed-decisions.md#deferred-service-auth), chưa phát sinh lỗi do thiếu/sai Service JWT hoặc thiếu quyền service: SERVICE_TOKEN_INVALID, AUTHENTICATION_REQUIRED do thiếu service token, ACCESS_DENIED do quyền service và ba lỗi 401 xác thực/quyền Gateway của introspection được dành cho bước bổ sung Service JWT sau khi hoàn tất chức năng. Danh mục dưới đây giữ hợp đồng đích. AUTHENTICATION_REQUIRED do thiếu user/actor token, ADMIN_ACTOR_INVALID, ACCESS_DENIED do actor/quy tắc cấm khóa ADMIN và các lỗi user/phiên/validation/hạ tầng vẫn áp dụng. Thứ tự giai đoạn chức năng là actor Admin khi cần → nghiệp vụ; introspection xử lý user token mà chưa xác thực service gọi.
 
+## Thống kê cho Admin
+
+[API 33 và 34](internal-statistics.md) trả HTTP 200 với `USER_STATISTICS_SUCCESS` hoặc `MEMBERSHIP_REVENUE_STATISTICS_SUCCESS`, kể cả khi kỳ trống. Lỗi query trả 400 `VALIDATION_ERROR` theo [bảng lỗi từng trường](internal-statistics.md#statistics-period). Sai phương thức ghi trả 405 kèm `Allow`. Lỗi phụ thuộc tạm thời trả 503, lỗi ngoài dự kiến trả 500. Tất cả phản hồi dùng `Cache-Control: no-store`.
+
 <a id="admin-user-list-errors"></a>
 
 ## Danh sách tài khoản cho Admin

@@ -1,10 +1,14 @@
 # Quyết định còn mở
 
-Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1, Wallet và tích hợp Admin. Runtime có 32 API, gồm [danh sách tài khoản](../api/internal-user-management.md). [Ba GET nội bộ cho Admin](confirmed-decisions.md#admin-read-apis) đã chốt thiết kế ngày 2026-12-14. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
+Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1, Wallet và tích hợp Admin. Runtime có 34 API, gồm [danh sách tài khoản](../api/internal-user-management.md) và [hai báo cáo thống kê](../api/internal-statistics.md). [Ba GET nội bộ cho Admin](confirmed-decisions.md#admin-read-apis) đã chốt thiết kế ngày 2026-12-14. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
 
 ## Các phần đã chốt
 
 Các mốc bên dưới ghi hiện trạng tại thời điểm xác nhận. Tiến độ hiện hành của VIP, IPN và V10–V11 được ghi tại [tổng quan dự án](../README.md) và [changelog](../changelog.md#moc-trien-khai).
+
+<a id="admin-read-details"></a>
+
+**2026-12-16 — Ba GET cho Admin.** Đã chốt [P01–P04 về tìm kiếm tài khoản của API 32](confirmed-decisions.md#admin-user-search) và [P01–P07 về thống kê](confirmed-decisions.md#admin-statistics-decisions). Kỳ thống kê chung của API 33–34 và cách tính tỷ lệ VIP của API 33 không còn chờ quyết định. [Hai API thống kê](../api/internal-statistics.md) đã triển khai.
 
 **2026-12-08 — triển khai V11 tiếp theo:** chủ dự án yêu cầu [tạo V11 theo thiết kế](confirmed-decisions.md#membership-purchase-v11-implementation). Đã có SQL/kiểm thử migration trên PostgreSQL biệt lập, chưa áp dụng DB dự án hoặc triển khai API VIP/IPN chung.
 
@@ -65,15 +69,6 @@ Q13–Q15 được tập hợp khi bàn giao docs ngày 2026-10-22 và đều đ
 Không coi RS256/TTL 5 phút, bảng định danh issuer/audience/subject mẫu, kid hoặc phương án public key/JWKS/rotation dành cho Service JWT trong đề xuất là đã xác nhận. Việc giữ Q03/Q11a mở không ảnh hưởng cấu hình user access token Q14 và introspection không cache đã chốt.
 
 Sau quyết định hoãn cấu hình JWT ban đầu, chủ dự án chốt riêng toàn bộ phần đề xuất user access token theo [Q14 bổ sung](confirmed-decisions.md#access-token-key-pair), điều chỉnh issuer thành urn:library:user-service dùng chung. Không mở lại Q14; phần user JWT đã triển khai theo yêu cầu 2026-11-10. Service JWT tiếp tục theo Q03/Q11a chưa chốt cấu hình.
-
-<a id="admin-read-details"></a>
-
-## PENDING DECISION về hai API thống kê cho Admin
-
-Phạm vi ba GET đã chốt [ngày 2026-12-14](confirmed-decisions.md#admin-read-apis). [P01–P04 về tìm kiếm tài khoản](confirmed-decisions.md#admin-user-search) của API 32 đã chốt ngày 2026-12-16. Các câu hỏi còn lại áp dụng cho API 33 và 34.
-
-- [Kỳ thống kê](../api/internal-statistics.md#statistics-period) xử lý thế nào khi thiếu tham số, khoảng ngày không khớp kỳ hoặc toàn bộ kỳ ở tương lai? Cần chốt định dạng mốc theo giờ và tên, kiểu của cờ phân biệt khoảng chưa diễn ra.
-- [Tỷ lệ VIP](../api/internal-statistics.md#internal-user-statistics) dùng giá trị nào khi chưa có độc giả và quy tắc làm tròn nào khi kết quả là số thập phân?
 
 <a id="user-wallet-pending"></a>
 
