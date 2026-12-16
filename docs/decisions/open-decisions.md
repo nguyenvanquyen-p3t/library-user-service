@@ -1,6 +1,6 @@
 # Quyết định còn mở
 
-Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1 và Wallet. Runtime có 31 API sau khi triển khai hai API VIP và IPN chung. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
+Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1, Wallet và tích hợp Admin. Runtime có 32 API, gồm [danh sách tài khoản](../api/internal-user-management.md). [Ba GET nội bộ cho Admin](confirmed-decisions.md#admin-read-apis) đã chốt thiết kế ngày 2026-12-14. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
 
 ## Các phần đã chốt
 
@@ -66,6 +66,15 @@ Không coi RS256/TTL 5 phút, bảng định danh issuer/audience/subject mẫu,
 
 Sau quyết định hoãn cấu hình JWT ban đầu, chủ dự án chốt riêng toàn bộ phần đề xuất user access token theo [Q14 bổ sung](confirmed-decisions.md#access-token-key-pair), điều chỉnh issuer thành urn:library:user-service dùng chung. Không mở lại Q14; phần user JWT đã triển khai theo yêu cầu 2026-11-10. Service JWT tiếp tục theo Q03/Q11a chưa chốt cấu hình.
 
+<a id="admin-read-details"></a>
+
+## PENDING DECISION về hai API thống kê cho Admin
+
+Phạm vi ba GET đã chốt [ngày 2026-12-14](confirmed-decisions.md#admin-read-apis). [P01–P04 về tìm kiếm tài khoản](confirmed-decisions.md#admin-user-search) của API 32 đã chốt ngày 2026-12-16. Các câu hỏi còn lại áp dụng cho API 33 và 34.
+
+- [Kỳ thống kê](../api/internal-statistics.md#statistics-period) xử lý thế nào khi thiếu tham số, khoảng ngày không khớp kỳ hoặc toàn bộ kỳ ở tương lai? Cần chốt định dạng mốc theo giờ và tên, kiểu của cờ phân biệt khoảng chưa diễn ra.
+- [Tỷ lệ VIP](../api/internal-statistics.md#internal-user-statistics) dùng giá trị nào khi chưa có độc giả và quy tắc làm tròn nào khi kết quả là số thập phân?
+
 <a id="user-wallet-pending"></a>
 
 ## PENDING DECISION cho Wallet
@@ -76,8 +85,8 @@ Chủ dự án đã [xác nhận phạm vi mở rộng](confirmed-decisions.md#u
 | --- | --- |
 | <a id="wallet-topup-pending"></a>Nạp tiền — nghiệm thu Sandbox và nâng cấp DB khác | [D01–D12](confirmed-decisions.md#wallet-topup-sandbox-decision) và [P01–P06](confirmed-decisions.md#wallet-topup-adapter-decision) đã chốt. Máy demo đã có cấu hình merchant, Return URL tạm và [kết quả kiểm tra IPN qua ngrok](../guides/development.md#wallet-topup-verification). Còn xác nhận DB demo riêng, đối chiếu IPN URL trên merchant và [thử thẻ NCB](../guides/local-development.md#wallet-topup-demo-check). Frontend cần hiển thị kết quả dựa trên GET trạng thái. Khi nâng cấp DB khác, [V10](../design/data-model.md#wallet-topup-v10-design) yêu cầu `WalletTopUps` rỗng. Nếu có dữ liệu thì dừng và thống nhất phương án chuyển đổi riêng. Production, QUERYDR tự động và kho đối soát bền vững nằm ngoài đợt Sandbox. |
 | <a id="membership-purchase-pending"></a>Mua và gia hạn VIP — phối hợp triển khai/môi trường | [P01–P05 đã chốt ngày 2026-12-08](confirmed-decisions.md#membership-purchase-contract-decision). Còn xác nhận phía Admin đã triển khai API lấy gói, cấu hình `ADMIN_SERVICE_BASE_URL` và thử mua/gia hạn qua [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn) trên DB demo. Kết quả kiểm tra nạp ví chưa xác nhận giao dịch VIP qua VNPAY. [V11](../design/data-model.md#membership-purchase-v11-design) đã áp dụng vào DB dự án. Khi nâng cấp DB khác từ V10, `MembershipPurchases` phải rỗng. Nếu có dữ liệu thì dừng và thống nhất phương án chuyển đổi riêng. |
-| <a id="internal-membership-pending"></a>Tích hợp hội viên nội bộ | PATCH hội viên đã [chốt và triển khai](confirmed-decisions.md#internal-admin-membership-update), gồm hạ FREE giữ hạn và mã phản hồi. [Admin và Borrow dùng chung GET số dư ví](confirmed-decisions.md#internal-wallet-callers). Còn chốt tên quyền đọc ví trong Service JWT, quyền của [Book Service](confirmed-decisions.md#book-service-reading) khi tra cứu user để xét quyền đọc sách điện tử, quyền của Admin khi chỉnh hạng và hợp đồng báo cáo (số VIP hiệu lực, doanh thu đơn `SUCCEEDED`, tổng cọc đang giữ). [Quyết định tích hợp](confirmed-decisions.md#internal-membership-decision) · [Hợp đồng nội bộ](../api/internal-membership.md). |
-| Phạm vi quản trị tài khoản | Cần xác nhận đợt mở rộng Wallet có bao gồm quản lý role, vô hiệu hóa và đặt lại mật khẩu bởi Admin hay không. Repo hiện có `ACTIVE`/`BANNED`, còn API quản lý role nằm ngoài phạm vi V1. |
+| <a id="internal-membership-pending"></a>Tích hợp hội viên nội bộ | PATCH hội viên đã [chốt và triển khai](confirmed-decisions.md#internal-admin-membership-update), gồm hạ FREE giữ hạn và mã phản hồi. [Admin và Borrow dùng chung GET số dư ví](confirmed-decisions.md#internal-wallet-callers). Còn chốt tên quyền đọc ví trong Service JWT, quyền của [Book Service](confirmed-decisions.md#book-service-reading) khi tra cứu user để xét quyền đọc sách điện tử, quyền của Admin khi chỉnh hạng và cách báo cáo tổng cọc đang giữ. [Thống kê hội viên và doanh thu VIP](../api/internal-statistics.md) đã có thiết kế riêng. |
+| Phạm vi quản trị tài khoản | [Đợt mở rộng ba GET](confirmed-decisions.md#admin-read-apis) loại API đổi role. Xóa mềm, vô hiệu hóa ngoài `ACTIVE`/`BANNED` và đặt lại mật khẩu bởi Admin cần quyết định riêng nếu mở rộng sau này. |
 
 ## Ngoài phạm vi V1
 

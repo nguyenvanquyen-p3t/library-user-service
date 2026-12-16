@@ -8,7 +8,7 @@ Chỉ các quy tắc nêu dưới đây và bộ [HTTP/lỗi](http-errors.md) đ
 
 ## Envelope
 
-Toàn bộ 20 API V1 và 11 API Wallet đã triển khai. Trong 31 operation, 29 dùng envelope chung, còn introspection và IPN VNPAY dùng JSON riêng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Hợp đồng VIP](user-membership-purchases.md)
+Đã triển khai 20 API V1, 11 API Wallet và [danh sách tài khoản cho Admin](internal-user-management.md#internal-user-list). Trong 32 operation, 30 dùng envelope chung, còn introspection và IPN VNPAY dùng JSON riêng. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Hợp đồng VIP](user-membership-purchases.md)
 
 Các API dùng envelope luôn trả đủ bốn trường:
 

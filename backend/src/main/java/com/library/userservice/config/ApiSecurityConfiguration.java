@@ -5,6 +5,7 @@ import com.library.userservice.security.SecurityErrorWriter;
 import com.library.userservice.security.IntrospectionProtocolFilter;
 import com.library.userservice.internal.web.IntrospectionController;
 import com.library.userservice.internal.web.InternalUserController;
+import com.library.userservice.internal.web.InternalUserListController;
 import com.library.userservice.internal.web.InternalUserStatusController;
 import com.library.userservice.internal.web.InternalUserMembershipController;
 import com.library.userservice.internal.web.InternalUserWalletController;
@@ -71,7 +72,8 @@ public class ApiSecurityConfiguration {
     @Order(4)
     SecurityFilterChain trustedInternalSecurityFilterChain(HttpSecurity http) throws Exception {
         // Giai đoạn chức năng tin tưởng service gọi trên từng path đã duyệt.
-        return stateless(http).securityMatcher(InternalUserController.PATH, InternalUserWalletController.PATH,
+        return stateless(http).securityMatcher(InternalUserListController.PATH, InternalUserController.PATH,
+                        InternalUserWalletController.PATH,
                         WalletDepositController.HOLD_PATH, WalletDepositController.RELEASE_PATH,
                         WalletDepositController.DEDUCT_PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))

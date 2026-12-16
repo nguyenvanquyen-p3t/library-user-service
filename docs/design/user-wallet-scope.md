@@ -34,6 +34,6 @@ Các API giữ, hoàn và khấu trừ cọc đã triển khai. [Hợp đồng A
 | --- | --- |
 | Borrow & Return | Dùng hạng hội viên từ User Service và quy định từ Admin để tính cọc và giới hạn mượn. Tài khoản `FREE` cọc 100% `DepositPrice` và mượn ít cuốn hơn. `VIP` được giảm hoặc miễn cọc và mượn nhiều cuốn hơn. |
 | Book Service | Khi xử lý yêu cầu đọc sách điện tử, Book Service lấy trạng thái và hạng hội viên hiệu lực qua [GET user nội bộ](../api/internal-membership.md#internal-membership-get) rồi đối chiếu với `AccessLevel`. Với sách dành cho VIP, tài khoản `FREE` hoặc đã hết hạn VIP chỉ được đọc thử theo giới hạn. |
-| System Admin & Analytics | Cần xem trạng thái VIP và số dư ví cọc của độc giả, hỗ trợ nâng/hạ hạng thủ công, và thống kê số hội viên VIP, doanh thu bán gói, tổng tiền cọc đang giữ. Cách lấy dữ liệu cần được thống nhất giữa các service. |
+| System Admin & Analytics | Tra cứu hội viên, xem số dư ví và nâng/hạ hạng thủ công. [Hai GET thống kê hội viên và doanh thu VIP](../api/internal-statistics.md) đã chốt thiết kế, chưa triển khai. Cách lấy tổng cọc đang giữ còn mở. |
 
-API tra cứu user nội bộ đã trả `membershipTier` và `vipExpiredAt` cùng các trường V1. Admin và Borrow dùng chung API xem số dư ví. Admin có thể chỉnh hạng thủ công qua PATCH. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo còn mở](../decisions/open-decisions.md#internal-membership-pending)
+API tra cứu user nội bộ đã trả `membershipTier` và `vipExpiredAt` cùng các trường V1. Admin và Borrow dùng chung API xem số dư ví. Admin có thể chỉnh hạng thủ công qua PATCH. [Hợp đồng hội viên nội bộ](../api/internal-membership.md) · [Quyền gọi và báo cáo tổng cọc còn mở](../decisions/open-decisions.md#internal-membership-pending)

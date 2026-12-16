@@ -4,13 +4,15 @@ Hướng dẫn sử dụng và bảo trì đặc tả OpenAPI 3.0.3 cùng Swagge
 
 ## Đặc tả và trạng thái
 
-[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả 31 operation có `x-implementation-status: IMPLEMENTED` theo [bản đồ API](README.md), gồm 20 API V1, GET lịch sử ví, GET ví nội bộ, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc cùng các API nạp, mua/gia hạn VIP và IPN chung. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có `Cache-Control: no-store`, gồm cả response lỗi của UC03–UC04. Controller mang `@Hidden` để YAML giữ vai trò nguồn hợp đồng. Kiểm thử trong context ứng dụng kiểm tra số lượng, trạng thái và operation ID.
+Trong [ba GET cho Admin](README.md#admin-reads), `listInternalUsers` đã công bố [danh sách tài khoản](internal-user-management.md) với quyền đích `users:list`. [Hai API thống kê](internal-statistics.md) vẫn là `DESIGN_ONLY`.
+
+[user-service.yaml](../../backend/src/main/resources/openapi/user-service.yaml) là bản OpenAPI **3.0.3**, phiên bản hợp đồng `0.1.0-design`. File mô tả 32 operation có `x-implementation-status: IMPLEMENTED` theo [bản đồ API](README.md), gồm 20 API V1, GET danh sách tài khoản, GET lịch sử ví, GET ví nội bộ, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc cùng các API nạp, mua/gia hạn VIP và IPN chung. `x-design-source` giữ liên kết Markdown. Response login/refresh/logout có `Cache-Control: no-store`, gồm cả response lỗi của UC03–UC04. Controller mang `@Hidden` để YAML giữ vai trò nguồn hợp đồng. Kiểm thử trong context ứng dụng kiểm tra số lượng, trạng thái và operation ID.
 
 [OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) là hợp đồng hiện hành cho toàn bộ 31 operation. Hai API VIP và IPN chung triển khai theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision). [OpenAPI thiết kế Wallet](user-wallet-design.yaml) lưu ảnh chụp hợp đồng trước triển khai. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) là hợp đồng hiện hành cho toàn bộ 32 operation. Hai API VIP và IPN chung triển khai theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision). [OpenAPI thiết kế Wallet](user-wallet-design.yaml) lưu ảnh chụp hợp đồng trước triển khai. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
-29 operation dùng envelope chung. IPN VNPAY dùng JSON riêng với `RspCode` và `Message`. Introspection nhận form `application/x-www-form-urlencoded` và trả JSON riêng theo RFC 7662. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
+30 operation dùng envelope chung. IPN VNPAY dùng JSON riêng với `RspCode` và `Message`. Introspection nhận form `application/x-www-form-urlencoded` và trả JSON riêng theo RFC 7662. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 
 ## Mở tài liệu
 
@@ -57,7 +59,7 @@ Chạy riêng kiểm thử hạ tầng tài liệu từ `backend/`:
 .\mvnw.cmd -Dtest=ApiDocumentationTests test
 ```
 
-[ApiDocumentationTests](../../backend/src/test/java/com/library/userservice/documentation/ApiDocumentationTests.java) dùng HTTP trên cổng ngẫu nhiên, nạp cấu hình Swagger UI thực tế, bỏ import `.env` và loại auto-configuration datasource/JPA/Flyway. Kiểm tra JSON/YAML, số lượng và security của các operation, schema lịch sử ví, introspection, tài nguyên UI và cấu hình tắt thực thi. Chạy bộ kiểm thử nghiệp vụ trên database kiểm thử riêng theo [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
+[ApiDocumentationTests](../../backend/src/test/java/com/library/userservice/documentation/ApiDocumentationTests.java) dùng HTTP trên cổng ngẫu nhiên, nạp cấu hình Swagger UI thực tế, bỏ import `.env` và loại auto-configuration datasource/JPA/Flyway. Kiểm tra JSON/YAML, số lượng và security của các operation, schema danh sách tài khoản, lịch sử ví, introspection, tài nguyên UI và cấu hình tắt thực thi. Chạy bộ kiểm thử nghiệp vụ trên database kiểm thử riêng theo [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
 Trong lần xây dựng 2026-11-01 đã build bằng Java 25/Maven Wrapper và kiểm tra cấu trúc/tham chiếu đặc tả bằng `openapi-spec-validator`. Công cụ Python phục vụ kiểm tra nằm trong `backend/target/`, không thêm vào dependency ứng dụng. Maven Wrapper có sửa kiểm tra `Target` rỗng của thư mục `.m2` để chạy được trên thư mục thường của Windows.
 

@@ -3,8 +3,8 @@ openapi: 3.0.3
 info:
   title: Library User Service
   version: 0.1.0-design
-  description: Hợp đồng của 31 operation đã triển khai (IMPLEMENTED), gồm 20 API V1 và 11 API Wallet. Swagger UI chỉ dùng đọc tài liệu,
-    tắt Try it out. 29 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
+  description: Hợp đồng của 32 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, 11 API Wallet và danh sách tài khoản cho Admin. Swagger UI chỉ dùng đọc tài liệu,
+    tắt Try it out. 30 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662, IPN VNPAY dùng JSON RspCode/Message. Refresh token trong JSON cho Web/Android. Cấu hình Service JWT Q03/Q11a PENDING DECISION;
     không suy ra thuật toán/issuer/audience/khóa Service JWT từ user access token. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
@@ -851,6 +851,132 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/internal/users:
+    get:
+      tags: [Nội bộ]
+      operationId: listInternalUsers
+      summary: Lấy danh sách tài khoản cho Admin Service
+      description: |-
+        Lấy cả ACTIVE và BANNED, mỗi tài khoản một lần. Kết hợp từ khóa và hạng hiệu lực.
+        Sắp xếp CreatedAt DESC, Id DESC. Đếm và đọc trang trong cùng snapshot REPEATABLE_READ chỉ đọc.
+        Trang vượt phạm vi trả items rỗng và giữ tổng số tài khoản khớp.
+        Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua Authorization, không yêu cầu token actor Admin.
+        Service JWT, quyền users:list và lỗi 401/403 thuộc bước xác thực service sau.
+      x-implementation-status: IMPLEMENTED
+      x-design-source: docs/api/internal-user-management.md#internal-user-list
+      security:
+      - ServiceJwt: []
+      x-required-service-permission: users:list
+      parameters:
+      - name: keyword
+        in: query
+        description: >-
+          Tìm chuỗi con trong userName, email hoặc fullName, không phân biệt hoa thường và dấu tiếng Việt
+          (kể cả đ/d). Bỏ khoảng trắng hai đầu, bỏ qua chuỗi rỗng. Tìm % và _ theo nghĩa đen.
+          Không nhận ký tự NUL.
+        schema: {type: string, pattern: '^[^\u0000]*$'}
+        example: VAN A
+      - name: membershipTier
+        in: query
+        description: Hạng hiệu lực tại thời điểm đọc. VIP hết hạn thuộc FREE.
+        schema: {type: string, enum: [FREE, VIP]}
+      - name: page
+        in: query
+        schema: {type: integer, format: int32, minimum: 0, default: 0}
+      - name: size
+        in: query
+        schema: {type: integer, format: int32, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: USER_LIST_SUCCESS
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListInternalUsersResponse'
+              examples:
+                USER_LIST_SUCCESS:
+                  value:
+                    success: true
+                    messageCode: USER_LIST_SUCCESS
+                    message: Lấy danh sách người dùng thành công
+                    data:
+                      items:
+                      - id: 12
+                        userName: nguyenvana
+                        email: nguyenvana@example.com
+                        fullName: Nguyễn Văn A
+                        roles: [LIBRARIAN, READER]
+                        status: ACTIVE
+                        membershipTier: VIP
+                        vipExpiredAt: '2027-01-14T10:00:00Z'
+                        createdAt: '2026-12-01T10:00:00Z'
+                      page: 0
+                      size: 20
+                      totalElements: 1
+        '400':
+          description: VALIDATION_ERROR
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    messageCode: VALIDATION_ERROR
+                    message: Dữ liệu không hợp lệ
+                    data:
+                      errors:
+                      - {field: size, code: OUT_OF_RANGE, message: Giá trị ngoài phạm vi cho phép}
+        '401':
+          $ref: '#/components/responses/GetInternalUserError401'
+        '403':
+          $ref: '#/components/responses/GetInternalUserError403'
+        '405':
+          description: METHOD_NOT_ALLOWED
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+            Allow:
+              schema: {type: string}
+              description: Các method MVC hỗ trợ cho path, gồm GET và HEAD.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error405'
+              examples:
+                METHOD_NOT_ALLOWED:
+                  value: {success: false, messageCode: METHOD_NOT_ALLOWED, message: Phương thức không được hỗ trợ, data: null}
+        '500':
+          description: INTERNAL_ERROR
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
+              examples:
+                INTERNAL_ERROR:
+                  value: {success: false, messageCode: INTERNAL_ERROR, message: Lỗi hệ thống, data: null}
+        '503':
+          description: SERVICE_UNAVAILABLE
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+              examples:
+                SERVICE_UNAVAILABLE:
+                  value: {success: false, messageCode: SERVICE_UNAVAILABLE, message: Dịch vụ tạm thời không khả dụng, data: null}
   /api/v1/internal/users/{id}:
     get:
       tags:
@@ -3100,7 +3226,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'Service JWT độc lập trong Authorization. Borrow users:read; Admin users:read/users:status:write;
+      description: 'Service JWT độc lập trong Authorization. Borrow users:read; Admin users:read/users:list/users:status:write;
         Gateway tokens:introspect. Quyền tra cứu người dùng của Book Service còn chờ xác nhận.
         PENDING DECISION Q03/Q11a: thuật toán, issuer/audience/subject, TTL, claim quyền,
         khóa; không tự áp user RS256/Q14.'
@@ -3560,6 +3686,34 @@ components:
           minimum: 0
           enum:
           - 600
+    ListInternalUsersResponse:
+      type: object
+      required: [success, messageCode, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        messageCode: {type: string, enum: [USER_LIST_SUCCESS]}
+        message: {type: string}
+        data:
+          $ref: '#/components/schemas/InternalUserPage'
+    InternalUserPage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalUserListItem'
+        page: {type: integer, format: int32, minimum: 0}
+        size: {type: integer, format: int32, minimum: 1, maximum: 100}
+        totalElements: {type: integer, format: int64, minimum: 0}
+    InternalUserListItem:
+      allOf:
+      - $ref: '#/components/schemas/InternalUserSummary'
+      - type: object
+        required: [email, createdAt]
+        properties:
+          email: {type: string, minLength: 1, maxLength: 255}
+          createdAt: {type: string, format: date-time, description: Thời điểm tạo tài khoản theo UTC.}
     InternalUserSummary:
       type: object
       required:

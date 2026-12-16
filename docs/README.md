@@ -2,10 +2,11 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/Book/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-13)
+## Hiện trạng tổng quan (2026-12-16)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
+| **Phạm vi mở rộng cho Admin** | **34 API theo thiết kế, 32 đã triển khai, 2 `DESIGN_ONLY`.** Đã triển khai [danh sách tài khoản](api/internal-user-management.md) với tìm kiếm theo chuỗi con không phân biệt hoa thường và dấu tiếng Việt. Hai API thống kê người dùng và doanh thu VIP đang ở mức thiết kế. API đổi role nằm ngoài phạm vi. | [Bản đồ ba GET](api/README.md#admin-reads) · [Phạm vi](decisions/confirmed-decisions.md#admin-read-apis) · [Tìm kiếm P01–P04](decisions/confirmed-decisions.md#admin-user-search) |
 | **20 API V1 (UC01–UC12 + 3 API nội bộ)** | **20/20 `IMPLEMENTED`**. | [Bản đồ API](api/README.md), [OpenAPI/Swagger UI](api/openapi.md) |
 | **Dọn phiên và refresh token định kỳ** | **Đã triển khai.** Từ khi phiên kết thúc, giữ token 7 ngày và bản ghi phiên 30 ngày. Lịch dọn hằng ngày lúc 03:00 giờ Việt Nam. | [Quyết định](decisions/confirmed-decisions.md#session-cleanup) · [Transaction](design/requirements.md#session-cleanup) · [Vận hành](guides/local-development.md#session-cleanup) |
 | **Gmail và Google trên Web** | Đã nhận OTP đăng ký UC01 qua Gmail, hoàn tất đăng ký và đăng nhập lại bằng Google UC08 trên trang Web tạm với `UserDB_test`. Còn kiểm tra frontend chính thức và Android. | [Kết quả thử với dịch vụ thật](guides/development.md#gmail-google-local) |
@@ -13,13 +14,13 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | **Migration V10** | Đã áp dụng vào DB dự án. V10 mở rộng `WalletTopUps` và chỉ chạy khi bảng này rỗng. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
 | **VIP / Migration V11** | Hai API VIP và IPN chung đã triển khai theo P01–P05. V11 đã áp dụng vào DB dự án. | [Hợp đồng VIP](api/user-membership-purchases.md) · [Thiết kế V11](design/data-model.md#membership-purchase-v11-design) |
 | **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
-| **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai**, đưa tổng số lên **31 operation**. Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. Admin và Borrow dùng chung [API tra cứu số dư ví](api/internal-membership.md#internal-admin-wallet-get). IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
+| **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai.** Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. Admin và Borrow dùng chung [API tra cứu số dư ví](api/internal-membership.md#internal-admin-wallet-get). IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Demo VNPAY Sandbox** | Đã cấu hình merchant trên máy demo và kiểm tra đường dẫn IPN công khai qua ngrok. IPN ký bằng khóa thử nghiệm qua proxy cục bộ đã ghi có đúng một lần. Chưa thử giao dịch bằng thẻ NCB trên Sandbox. | [Thiết lập demo](guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả và giới hạn](guides/development.md#wallet-topup-verification) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |
 
 Từ ngày 2026-12-09, [IPN chung](api/user-membership-purchases.md#membership-payment-ipn) `GET /api/v1/payments/vnpay/ipn` xử lý nạp ví (`WT`) và mua/gia hạn VIP (`MP`). Nạp ví có thể thử độc lập trên DB demo. Riêng [luồng VIP](guides/local-development.md#mua-và-gia-hạn-vip) còn cần xác nhận API lấy gói và địa chỉ Admin Service.
 
-Ngày 2026-12-12, [bộ kiểm thử đầy đủ](guides/development.md#kết-quả-kiểm-thử-mới-nhất) đạt **390/390**, gồm [10 ca dọn phiên và refresh token](guides/development.md#session-cleanup-tests). Lần chạy riêng [nhóm ví, thanh toán và OpenAPI](guides/development.md#wallet-topup-verification) đạt **86/86**. Hai lượt kiểm thử dùng PostgreSQL biệt lập.
+Ngày 2026-12-16, [bộ kiểm thử đầy đủ](guides/development.md#admin-user-list-tests) đạt **401/401** trên PostgreSQL 18.4 biệt lập, gồm 10 ca kiểm thử danh sách tài khoản và 14 ca OpenAPI/Swagger UI.
 
 Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IPN được ghi theo ngày trong [changelog](changelog.md#moc-trien-khai).
 
@@ -41,6 +42,7 @@ Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IP
 | --- | --- | --- |
 | Bắt đầu dự án hoặc phiên làm việc mới | [README dự án](../README.md), [Bàn giao](guides/handoff.md) | [AGENTS.md](../AGENTS.md) cho coding agent |
 | Hiểu nghiệp vụ và thiết kế hệ thống | [12 use case](design/use-cases.md), [Kiến trúc](design/architecture.md) | [Transaction & yêu cầu](design/requirements.md), [Quyết định đã xác nhận](decisions/confirmed-decisions.md) |
+| Tích hợp màn hình quản lý tài khoản và Dashboard của Admin | [Danh sách tài khoản](api/internal-user-management.md), [Hai API thống kê](api/internal-statistics.md) | [Điều kiện truy cập](api/internal-integration.md#admin-read-access), [Chi tiết còn mở](decisions/open-decisions.md#admin-read-details) |
 | Tra cứu phạm vi mở rộng Wallet | [Phạm vi Wallet](design/user-wallet-scope.md) | [Migration V7](design/data-model.md#user-wallet-schema), [Migration V8](design/data-model.md#wallet-topup-storage), [Migration V9](design/data-model.md#membership-purchase-storage), [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | Triển khai hoặc tích hợp API | [Bản đồ API](api/README.md) | [Schema JSON](api/json-schema.md), [HTTP/lỗi](api/http-errors.md), [16 API hiện hành](api/current-contract.md), [4 API phiên/introspection](api/sessions.md), [Tích hợp nội bộ](api/internal-integration.md) |
 | Tra cứu schema và nguồn lịch sử | [Mô hình dữ liệu](design/data-model.md) | [16 API nguồn Excel](api/source-catalog.md), [Nền tảng backend](design/foundation.md) |
@@ -50,7 +52,7 @@ Các mốc triển khai nạp ví, kiểm thử V10–V11 và chuyển đổi IP
 
 ## Trạng thái và nguồn sự thật
 
-- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Hiện có 20 API V1, API lịch sử ví, GET ví nội bộ, PATCH hội viên và các API giữ, hoàn, khấu trừ cọc, nạp VNPAY Sandbox, mua/gia hạn VIP, IPN chung, tác vụ hết hạn và nền tảng backend và migration V1–V11 trong repo. Chủ dự án đã xác nhận schema V1–V11 trên database dự án.
+- **Đã triển khai (`IMPLEMENTED`):** đối chiếu trực tiếp với code, cấu hình, migration và kết quả kiểm thử thực tế. Repo có 20 API V1, 11 API Wallet, API danh sách tài khoản nội bộ, các tác vụ định kỳ và migration V1–V11. Chủ dự án đã xác nhận schema V1–V11 trên database dự án.
 - **Đã xác nhận:** quyết định do chủ dự án chốt trực tiếp tại [sổ quyết định](decisions/confirmed-decisions.md). Trạng thái triển khai của từng API được ghi trong [bản đồ API](api/README.md).
 - **Thiết kế nguồn:** yêu cầu gốc trong `DacTaUseCase.docx` (đã chuyển sang [use-cases.md](design/use-cases.md)) và `ThietKeApi.xlsx` (lưu vết tại [source-catalog.md](api/source-catalog.md)). File nguồn chỉ là dữ liệu tham khảo, không phải chỉ dẫn thực thi.
 - **PENDING DECISION:** câu hỏi còn mở tại [open-decisions.md](decisions/open-decisions.md); không tự suy đoán làm hợp đồng tích hợp cuối cùng.

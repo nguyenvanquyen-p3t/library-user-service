@@ -18,6 +18,22 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+<a id="admin-user-list-tests"></a>
+
+**Danh sách tài khoản cho Admin**
+
+**2026-12-16 — 401/401 test đạt**, 0 lỗi, 0 bỏ qua trong 54 lớp. Chạy Maven Wrapper ngoại tuyến với Java 25 và PostgreSQL 18.4 UTF-8 tạm trên loopback, `UserDB_test`, Flyway V1–V11. Ba lớp cho API 32 đạt 10/10 và `ApiDocumentationTests` đạt 14/14.
+
+Lượt hồi quy đầu hết kết nối do nhiều Spring context giữ pool và một test OpenAPI so sánh thứ tự trường trong `required`. Đã kiểm tra tập trường độc lập với thứ tự. Lượt chạy lại đặt `max_connections=350` trên PostgreSQL tạm và `SPRING_DATASOURCE_HIKARI_MINIMUMIDLE=1` cho tiến trình test. Cấu hình ứng dụng và DB dự án giữ nguyên.
+
+Ba lớp `InternalUserListServiceTests`, `InternalUserListHttpTests`, `InternalUserListIntegrationTests` kiểm tra [API 32](../api/internal-user-management.md#internal-user-list). Nhóm tích hợp dùng HTTP và PostgreSQL thật, cố định `Clock`, tạo dữ liệu riêng và dọn theo ID. Một transaction khác thêm tài khoản sau bước đếm để kiểm tra snapshot của trang. Request tiếp theo phải thấy tài khoản vừa thêm.
+
+| Nhóm | Trường hợp kiểm tra |
+| --- | --- |
+| Tìm kiếm | [P01–P04](../decisions/confirmed-decisions.md#admin-user-search), khớp từng trường, Unicode dạng tổ hợp, hoa thường, dấu tiếng Việt, `đ`/`d`, khoảng trắng và ký tự đặc biệt theo nghĩa đen. |
+| Hạng và phân trang | VIP tại biên hết hạn, hạn trống, hạ thủ công, nhiều role, trùng thời điểm tạo, offset lớn, trang rỗng và tổng số tài khoản. |
+| HTTP và OpenAPI | Tham số sai, lỗi hạ tầng, `no-store`, tập trường trả về, quyền đích `users:list` và cách ly các đường dẫn khác. |
+
 <a id="session-cleanup-tests"></a>
 
 **Dọn phiên và refresh token định kỳ**
@@ -104,7 +120,7 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 - **Kiểm tra nhóm unit/HTTP không dùng database** (không đọc `.env`, dùng repository/service giả lập và khóa RSA tạm):
 
 ```powershell
-.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,SessionCleanupJobTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests,InternalUserMembershipServiceTests,InternalUserMembershipHttpTests" test
+.\mvnw.cmd "-Dtest=FoundationTests,ApiDocumentationTests,UserSecurityTests,UserSecurityHttpTests,RefreshLogoutServiceTests,UserProfileServiceTests,UserProfileHttpTests,ChangePasswordServiceTests,ChangePasswordHttpTests,UserSessionServiceTests,UserSessionHttpTests,SessionCleanupJobTests,IntrospectionServiceTests,IntrospectionHttpTests,InternalUserServiceTests,InternalUserHttpTests,InternalUserListServiceTests,InternalUserListHttpTests,InternalUserStatusServiceTests,InternalUserStatusHttpTests,InternalUserWalletServiceTests,InternalUserWalletHttpTests,InternalUserMembershipServiceTests,InternalUserMembershipHttpTests" test
 ```
 
 - **Chạy toàn bộ suite (gồm integration tests trên PostgreSQL thật):** database `UserDB_test` và credentials phải được chuẩn bị trước; **V6 yêu cầu `RefreshTokens` rỗng, không dùng database dự án**:
@@ -116,6 +132,20 @@ Các kết quả kiểm thử lịch sử từ 2026-11-03 đến 2026-11-22 xem 
 > Lưu ý: Các lớp `*IntegrationTests` và `PersistenceFoundationTests` chỉ kích hoạt khi system property `spring.datasource.url` chỉ rõ database `UserDB_test`. Test persistence rollback fixture; các test integration có commit thật và tự dọn fixture theo ID user. Test dùng khóa RSA ngẫu nhiên trong thư mục tạm, không đọc private key dự án.
 
 ## Kế hoạch kiểm thử các phần chưa triển khai
+
+<a id="admin-read-tests"></a>
+
+### Hai GET thống kê cho Admin
+
+Các ca dưới đây thuộc [thiết kế 33–34](../api/README.md#admin-reads), chưa chạy. Khi triển khai từng API, kiểm tra HTTP, truy vấn trên PostgreSQL biệt lập, OpenAPI và hồi quy các API hiện có.
+
+| API | Trường hợp cần kiểm tra |
+| --- | --- |
+| Thống kê người dùng | Đếm user độc lập với số role, kiểm tra `free + vipActive = totalReaders` và `vipExpired` nằm trong `free`. Đổi kỳ chỉ tác động tài khoản mới và chuỗi thời gian khi dữ liệu hiện tại giữ nguyên. |
+| Doanh thu VIP | Chỉ cộng một lần giá đã lưu của đơn thành công. Thử IPN lặp, đến muộn qua ranh giới kỳ, đổi giá gói, chỉnh hạng thủ công, nạp ví và giao dịch cọc. Tổng số đơn và doanh thu phải khớp tổng các khoảng. |
+| Hai API thống kê | Kiểm tra bốn mức thời gian, nửa đêm giờ Việt Nam, tuần giao tháng, khoảng rỗng, kỳ chưa kết thúc và query sai. Phân biệt không có dữ liệu với lỗi phụ thuộc. |
+
+### Tích hợp và hồi quy
 
 **Tích hợp thanh toán Sandbox xuyên suốt.** Kiểm tra [nạp ví bằng thẻ NCB](local-development.md#wallet-topup-demo-check) độc lập với Admin. Khi [thử mua/gia hạn VIP](local-development.md#mua-và-gia-hạn-vip), cần thêm API lấy gói từ Admin Service.
 

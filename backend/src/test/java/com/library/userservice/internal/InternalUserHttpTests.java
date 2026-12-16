@@ -6,8 +6,10 @@ import com.library.userservice.common.exception.ApplicationException;
 import com.library.userservice.config.ApiSecurityConfiguration;
 import com.library.userservice.config.JsonConfiguration;
 import com.library.userservice.internal.dto.InternalUserSummary;
+import com.library.userservice.internal.service.InternalUserListService;
 import com.library.userservice.internal.service.InternalUserService;
 import com.library.userservice.internal.web.InternalUserController;
+import com.library.userservice.internal.web.InternalUserListController;
 import com.library.userservice.security.SecurityErrorWriter;
 import com.library.userservice.security.UserAccessTokenService;
 import com.library.userservice.security.UserSessionAuthenticator;
@@ -41,10 +43,11 @@ class InternalUserHttpTests {
     @EnableAutoConfiguration(excludeName = {"org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
             "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration", "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"})
     @Import({ApiSecurityConfiguration.class, JsonConfiguration.class, SecurityErrorWriter.class,
-            ApiExceptionHandler.class, InternalUserController.class})
+            ApiExceptionHandler.class, InternalUserController.class, InternalUserListController.class})
     static class Application {
         @Bean com.library.userservice.security.AdminActorAuthenticator adminActors() { return org.mockito.Mockito.mock(com.library.userservice.security.AdminActorAuthenticator.class); }
         @Bean InternalUserService users() { return mock(InternalUserService.class); }
+        @Bean InternalUserListService userList() { return mock(InternalUserListService.class); }
         @Bean UserAccessTokenService tokens() { return mock(UserAccessTokenService.class); }
         @Bean UserSessionAuthenticator sessions() { return mock(UserSessionAuthenticator.class); }
     }
@@ -126,7 +129,7 @@ class InternalUserHttpTests {
     }
 
     @Test void neighboringPathsStillRequireUserAuthentication() throws Exception {
-        for (String path : List.of(PATH + "/status", PATH + "/extra", "/api/v1/internal/users",
+        for (String path : List.of(PATH + "/status", PATH + "/extra", "/api/v1/internal/stats/users",
                 "/api/v1/users/me", "/api/v1/internal/other/3")) {
             for (String method : List.of("GET", "PATCH")) {
                 var response = send(method, path);

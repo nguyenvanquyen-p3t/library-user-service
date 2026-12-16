@@ -1,6 +1,6 @@
 # Nền tảng backend dùng chung
 
-Tài liệu mô tả cấu trúc package, repository, DTO, envelope, validation và xử lý exception. Runtime có 31 API đã triển khai, kể cả hai API mua/gia hạn VIP và IPN VNPAY chung. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ. Gateway và Service JWT thuộc giai đoạn sau. [Bản đồ API](../api/README.md) · [Changelog](../changelog.md)
+Tài liệu mô tả cấu trúc package, repository, DTO, envelope, validation và xử lý exception. Runtime có 32 API đã triển khai, gồm [danh sách tài khoản](../api/internal-user-management.md) cho Admin. DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ. Gateway và Service JWT thuộc giai đoạn sau. [Bản đồ API](../api/README.md) · [Changelog](../changelog.md)
 
 ## Package và trách nhiệm
 
@@ -16,13 +16,13 @@ Tất cả package nằm dưới `com.library.userservice`:
 | `common.api` | `ApiResponse<T>`, `SuccessCode`, `ErrorCode`, `FieldViolation`, `ValidationErrorData` |
 | `common.validation` | Chuẩn hóa, constraint dữ liệu đầu vào, xác nhận mật khẩu và PATCH |
 | `common.exception` | `ApplicationException`, `ApiExceptionHandler`, `IntrospectionErrorFormatter` |
-| `user.persistence` | `User` gồm hai cột hội viên, `Role`, `UserRole`, khóa ghép `UserRoleId`, repository, `UserStatus` và `ProfileWalletRepository` đọc hồ sơ/ví |
+| `user.persistence` | `User` gồm hai cột hội viên, `Role`, `UserRole`, khóa ghép `UserRoleId`, repository, `UserStatus` và `ProfileWalletRepository` đọc hồ sơ/ví và `InternalUserListRepository` truy vấn danh sách tài khoản bằng JDBC |
 | `auth.persistence` | `UserIdentity`, `VerificationCode`, `RefreshToken`, repository và `VerificationPurpose` |
 | `session.persistence` | `UserSession`, repository và `ClientType` |
 | `auth.service`, `auth.web` | UC01–UC05 và UC08; OTP/SMTP, Local/Google, cấp phiên/token, rotation và logout |
 | `security` | Argon2id, user JWT RS256, Bearer, xác thực user/phiên và actor Admin |
 | `user.service`, `user.web` | Service/controller GET/PATCH hồ sơ UC06, đổi mật khẩu UC07 và thiết lập mật khẩu UC09; tính hạng hội viên hiệu lực |
-| `internal.service`, `internal.web` | GET user nội bộ, GET ví nội bộ, PATCH trạng thái/hội viên, introspection và audit sau commit |
+| `internal.service`, `internal.web` | GET danh sách tài khoản, GET user nội bộ, GET ví nội bộ, PATCH trạng thái/hội viên, introspection và audit sau commit |
 | `wallet.persistence`, `wallet.service`, `wallet.web`, `wallet.dto` | Repository JDBC, service/controller và DTO cho lịch sử ví, cọc và nạp tiền; adapter VNPAY trong `wallet.payment`, tác vụ hết hạn và điều phối IPN ngoài transaction |
 | `membership` | Controller, client Admin, repository JDBC, service và tác vụ hết hạn đơn VIP |
 | `user.dto`, `auth.dto`, `session.dto`, `internal.dto` | Request/response theo [hợp đồng hiện hành](../api/README.md); không có request DTO rỗng cho operation không có body |

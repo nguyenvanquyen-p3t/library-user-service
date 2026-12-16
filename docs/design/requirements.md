@@ -31,6 +31,8 @@ Ví dụ HTTP hiện hành đã được tổng hợp tại [16 API gốc](../ap
 
 ## Ranh giới transaction
 
+**Danh sách tài khoản cho Admin.** [API 32](../api/internal-user-management.md#internal-user-list) dùng `REPEATABLE_READ` chỉ đọc. Tính hạng hiệu lực, lọc, đếm và lấy trang trong cùng snapshot với một mốc `now`. Tài khoản được thêm sau khi đếm chỉ xuất hiện từ lần đọc tiếp theo. Truy vấn lấy vai trò cho các tài khoản thuộc trang, không khóa ghi hoặc cập nhật user.
+
 **Luồng VIP đã triển khai ngày 2026-12-09.** lấy gói Admin ngoài transaction ghi; khi tạo đơn khóa user, kiểm tra lại user/phiên/READER và key. IPN xác minh rồi khóa nguồn/mã giao dịch chung với nạp → đơn → user, kiểm tra thanh toán chưa áp dụng ở cả hai luồng và cập nhật VIP/đơn cùng transaction; chỉ xác nhận sau commit. Admin chỉnh hạng và IPN tuần tự theo cùng khóa user. [Hợp đồng đầy đủ](../api/user-membership-purchases.md#membership-payment-ipn)
 
 **Nạp tiền demo chốt D01–D12/P01–P06, triển khai ngày 2026-12-07:** tạo yêu cầu khóa cùng user, kiểm tra lại user/phiên và tuần tự hóa theo key của user; không ghi số dư. IPN sau xác minh dùng READ_COMMITTED, khóa nguồn/mã giao dịch → yêu cầu → ví, cập nhật số dư/ledger/yêu cầu trong cùng transaction; không giữ khóa khi chờ cổng. Tác vụ hết hạn dùng khóa yêu cầu để tuần tự với IPN; GET chỉ đọc. [Hợp đồng và kết quả đến muộn](../api/user-wallet-topups.md#wallet-topup-ipn).

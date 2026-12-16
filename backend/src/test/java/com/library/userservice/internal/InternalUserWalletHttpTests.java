@@ -119,7 +119,7 @@ class InternalUserWalletHttpTests {
     }
 
     @Test void neighboringPathsStillRequireUserAuthentication() throws Exception {
-        for (String path : List.of("/api/v1/internal/users/3/status", PATH + "/extra", "/api/v1/internal/users/3/membership", "/api/v1/internal/users",
+        for (String path : List.of("/api/v1/internal/users/3/status", PATH + "/extra", "/api/v1/internal/users/3/membership", "/api/v1/internal/stats/membership-revenue",
                 "/api/v1/users/me", "/api/v1/internal/other/3")) {
             for (String method : List.of("GET", "PATCH")) {
                 var response = send(method, path);
