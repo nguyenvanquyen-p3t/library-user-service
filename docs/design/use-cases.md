@@ -6,9 +6,9 @@ Các mục kết quả mô tả nhánh thành công, không áp dụng cho nhán
 
 ## Quy tắc chung
 
-Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), khi triển khai các luồng dưới đây, các service mặc định tin tưởng nhau; xác thực/quyền service được bổ sung sau khi hoàn tất tất cả chức năng. Mô tả Service JWT trong quy tắc chung là thiết kế đích cho bước sau. Xác thực người dùng, kiểm tra phiên, quyền dữ liệu và actor ADMIN vẫn giữ nguyên.
+Runtime mặc định tin tưởng service gọi. [Thiết kế xác thực liên dịch vụ](../api/internal-integration.md#internal-key-access) chưa triển khai. Xác thực người dùng, kiểm tra phiên, quyền dữ liệu và actor ADMIN vẫn giữ nguyên.
 
-Request được bảo vệ cần JWT hợp lệ, user ACTIVE, phiên từ sid thuộc user từ sub, chưa hết hạn/chưa thu hồi. Gateway dùng Service JWT riêng gọi introspection; service nghiệp vụ tiếp tục kiểm tra quyền dữ liệu. UC03/UC04 dùng refresh token theo điều kiện riêng, không đòi access token còn hạn. Thu hồi phiên khiến access token bị từ chối ở lần kiểm tra tiếp theo dù JWT chưa hết hạn. Không cam kết hủy request đã vượt kiểm tra trước commit.
+Request được bảo vệ cần JWT hợp lệ, user ACTIVE, phiên từ sid thuộc user từ sub, chưa hết hạn/chưa thu hồi. Theo thiết kế đích, Gateway và Borrow/Book/Admin gọi introspection độc lập bằng khóa riêng; service nghiệp vụ tiếp tục kiểm tra quyền dữ liệu. UC03/UC04 dùng refresh token theo điều kiện riêng, không đòi access token còn hạn. Thu hồi phiên khiến access token bị từ chối ở lần kiểm tra tiếp theo dù JWT chưa hết hạn. Không cam kết hủy request đã vượt kiểm tra trước commit.
 
 OTP phải đúng email/purpose, còn hạn, chưa dùng/chưa bị thay thế và chưa vượt giới hạn thử. Mật khẩu áp dụng thống nhất chính sách đã chốt. Chi tiết thời gian, số lần thử, hash, transaction và lưu giữ dữ liệu nằm trong docs kỹ thuật, không phải bước tương tác bắt buộc phải lặp trong Word.
 

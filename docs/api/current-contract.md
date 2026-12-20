@@ -4,9 +4,9 @@ Tài liệu này tổng hợp thiết kế hiện hành của 16 API gốc (đã
 
 ## Cách đọc trạng thái
 
-**Quyết định ngày 2026-11-10:** [hoãn xác thực service đến sau khi hoàn tất chức năng](../decisions/confirmed-decisions.md#deferred-service-auth). Giai đoạn code chức năng mặc định tin tưởng service; Q03 chưa chốt cấu hình không chặn hai API nội bộ. Các yêu cầu/lỗi Service JWT trong tài liệu là thiết kế đích cho bước sau. Giữ xác thực user/phiên, ownership và actor ADMIN.
+**Q03/Q11a ngày 2026-12-20.** [Internal API Key](internal-integration.md#internal-key-access) là thiết kế đích. Runtime vẫn tin tưởng service gọi và giữ các kiểm tra user, phiên, quyền sở hữu, actor ADMIN.
 
-Bổ sung ngày 2026-10-31: [Q03](../decisions/confirmed-decisions.md#internal-service-auth) chốt Service JWT/quyền và actor Admin; [Q06](../decisions/confirmed-decisions.md#otp-email-delivery) chốt hành vi SMTP; [Q10](../decisions/confirmed-decisions.md#admin-status-contract) chốt trạng thái/retry/audit; [Q09](../decisions/confirmed-decisions.md#integration-error-contract) bổ sung lỗi tích hợp. [User access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair) đã chốt issuer chung urn:library:user-service, aud ["library-api"], kid user-access-v1 và quy trình cấp/phân phối/thay khóa. Nhãn Q03 còn mở chỉ cấu hình Service JWT, Q06 chỉ lựa chọn/cấu hình môi trường SMTP; Q11a vẫn hoãn, không áp cấu hình user token cho Service JWT.
+Bổ sung ngày 2026-10-31: [Q03](../decisions/confirmed-decisions.md#internal-service-auth) chốt kiểm tra actor Admin; [Q06](../decisions/confirmed-decisions.md#otp-email-delivery) chốt hành vi SMTP; [Q10](../decisions/confirmed-decisions.md#admin-status-contract) chốt trạng thái/retry/audit; [Q09](../decisions/confirmed-decisions.md#integration-error-contract) bổ sung lỗi tích hợp. [User access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair) đã chốt issuer chung urn:library:user-service, aud ["library-api"], kid user-access-v1 và quy trình cấp/phân phối/thay khóa.
 
 - **Đã xác nhận:** quy tắc do chủ dự án chốt, dẫn tới sổ quyết định hoặc luồng đã bàn giao; chưa đồng nghĩa có code.
 - **Theo nguồn/chưa xác nhận:** các tình huống/mã/chi tiết ngoài [bộ HTTP/lỗi đã chốt](http-errors.md) còn thuộc Q09. Các mã thành công của 16 API bên dưới đã chốt ngày 2026-10-26; required/null request/response, validation và biến thể Google theo [schema JSON đã chốt](json-schema.md). Không suy ra phần còn thiếu từ ví dụ.
@@ -735,17 +735,17 @@ Response dùng `UserProfileWithWallet`, gồm hồ sơ hiện hành và [hạng 
 
 ## GET /api/v1/internal/users/{id}
 
-**IMPLEMENTED ngày 2026-11-15:** [implementation](internal-integration.md#tra-cứu-user) dùng READ_COMMITTED/readOnly, roles hiện tại theo tên tăng dần, trả cả BANNED. Chain riêng bỏ qua Authorization trong giai đoạn tin tưởng service; mọi response có Cache-Control no-store. Service JWT/users:read và lỗi 401/403 bên dưới áp dụng ở bước bảo mật service sau.
+**IMPLEMENTED ngày 2026-11-15:** [implementation](internal-integration.md#tra-cứu-user) dùng READ_COMMITTED/readOnly, roles hiện tại theo tên tăng dần, trả cả BANNED. Chain riêng bỏ qua Authorization trong giai đoạn tin tưởng service; mọi response có Cache-Control no-store. Internal API Key, quyền users:read và lỗi 401/403 bên dưới áp dụng ở bước bảo mật service sau.
 
 [Phần mở rộng hạng hội viên và hạn VIP](internal-membership.md#internal-membership-get) đã triển khai ngày 2026-12-03. `InternalUserSummary` trả hạng hiệu lực theo cùng quy tắc với GET hồ sơ và ngày hết hạn đã lưu theo UTC hoặc `null`.
 
 **Luồng:** Borrow Service, Book Service và Admin Service. **Nguồn V1:** [Sheet1, hàng 18](source-catalog.md#get-apiv1internalusersid).
 
-**Xác thực/đầu vào:** Giai đoạn chức năng mặc định tin tưởng service. Xác thực caller qua Service JWT và kiểm tra quyền `users:read` thuộc bước sau khi hoàn tất chức năng. Quyền cụ thể của Book Service còn chờ chốt. [Q03](../decisions/confirmed-decisions.md#internal-service-auth) · [Quyền hội viên nội bộ](../decisions/open-decisions.md#internal-membership-pending)
+**Xác thực/đầu vào.** Runtime mặc định tin tưởng service. [Thiết kế đích](internal-integration.md#internal-key-access) yêu cầu khóa của Borrow, Book hoặc Admin và kiểm tra quyền GET trên đường dẫn này.
 
 **Đã xác nhận — hành vi:** API trả cả tài khoản `BANNED`. HTTP 200 chỉ xác nhận tra cứu thành công. Borrow Service kiểm tra điều kiện mượn. Book Service đối chiếu `status` và `membershipTier` với `AccessLevel` của sách để xét quyền đọc điện tử. [Tích hợp nội bộ](internal-integration.md#tra-cứu-user)
 
-**PENDING DECISION:** [Q03](../decisions/open-decisions.md#q03), [Q09](../decisions/open-decisions.md#q09). Áp dụng [schema JSON](json-schema.md) và [HTTP/lỗi đã chốt](http-errors.md); Q09 còn mở cho tình huống/mã/chi tiết lỗi ngoài danh mục; schema data và mã thành công đã chốt.
+**Lỗi xác thực service theo thiết kế đích.** [Q09 P01–P04](http-errors.md#internal-key-errors) áp dụng cho khóa và quyền service.
 
 **Đã xác nhận — HTTP đã ánh xạ:** `200 / 400, 401, 403, 404, 500, 503`.
 
@@ -776,17 +776,17 @@ Response dùng `UserProfileWithWallet`, gồm hồ sơ hiện hành và [hạng 
 
 ## PATCH /api/v1/internal/users/{id}/status
 
-**IMPLEMENTED ngày 2026-11-17:** [implementation](internal-integration.md#cap-nhat-trang-thai-implementation) dùng READ_COMMITTED, khóa actor/đích theo ID tăng dần và kiểm tra lại JWT/actor/phiên/ADMIN sau khóa. X-Admin-Access-Token chứa JWT nguyên giá trị, không tiền tố Bearer. Khóa ghi ACCOUNT_BANNED, chỉ thu hồi phiên/token còn hiệu lực; cùng trạng thái không ghi lại. Audit sau commit; Cache-Control no-store cho mọi response. Service JWT vẫn hoãn.
+**IMPLEMENTED ngày 2026-11-17:** [implementation](internal-integration.md#cap-nhat-trang-thai-implementation) dùng READ_COMMITTED, khóa actor/đích theo ID tăng dần và kiểm tra lại JWT/actor/phiên/ADMIN sau khóa. X-Admin-Access-Token chứa JWT nguyên giá trị, không tiền tố Bearer. Khóa ghi ACCOUNT_BANNED, chỉ thu hồi phiên/token còn hiệu lực; cùng trạng thái không ghi lại. Audit sau commit; Cache-Control no-store cho mọi response. Chưa kiểm tra API Key.
 
 **Luồng:** Admin Service. **Nguồn:** [Sheet1, hàng 19](source-catalog.md#patch-apiv1internalusersidstatus).
 
-**Xác thực/đầu vào:** Giai đoạn chức năng mặc định tin tưởng service, chưa yêu cầu Service JWT hoặc kiểm tra quyền users:status:write. Vẫn bắt buộc access token quản trị viên trong X-Admin-Access-Token: User Service xác minh token/phiên, user ACTIVE và role ADMIN hiện tại từ database. Admin Service vẫn điều phối; xác thực danh tính/quyền Admin Service sẽ bổ sung sau khi hoàn tất chức năng theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth).
+**Xác thực/đầu vào.** Runtime tin tưởng service, vẫn xác minh JWT trong `X-Admin-Access-Token`, phiên, user ACTIVE và role ADMIN hiện tại. [Thiết kế đích](internal-integration.md#internal-key-access) kiểm tra thêm khóa của Admin Service và quyền `users:status:write` trước bước actor.
 
 **Đã xác nhận — hành vi:** Chỉ ACTIVE/BANNED. Khóa ghi status và thu hồi mọi phiên/refresh token còn hiệu lực liên quan cùng transaction; mở khóa không phục hồi phiên/token. Introspection từ chối phiên thu hồi ở lần kiểm tra sau commit. Không thêm API kích hoạt/role. id là User ID kiểu Integer theo nguồn; xem [vòng đời tài khoản](../decisions/confirmed-decisions.md#account-lifecycle).
 
 **Bổ sung đã xác nhận ngày 2026-10-31:** cùng trạng thái vẫn 200 USER_STATUS_UPDATE_SUCCESS, không ghi đè thời điểm/lý do thu hồi cũ. Lệnh cùng user khóa cùng bản ghi và xử lý tuần tự theo database. Cấm khóa đối tượng có ADMIN, kể cả tự khóa, trả 403 ACCESS_DENIED. Timeout cần Admin đọc lại để đối soát, không tự gửi lại lệnh cũ; audit theo [Q10](../decisions/confirmed-decisions.md#admin-status-contract).
 
-**PENDING DECISION:** [Q03](../decisions/open-decisions.md#q03) chỉ cấu hình Service JWT, [Q09](../decisions/open-decisions.md#q09) chỉ tình huống/mã ngoài danh mục. User JWT cho actor theo Q14 đã chốt; schema và lỗi tích hợp theo [HTTP/lỗi](http-errors.md).
+**Lỗi xác thực theo thiết kế đích.** [Q09 P01–P04](http-errors.md#internal-key-errors) phân biệt 401 do khóa service và 401 do JWT actor theo Q14.
 
 **Đã xác nhận — HTTP đã ánh xạ:** `200 / 400, 401, 403, 404, 500, 503`.
 

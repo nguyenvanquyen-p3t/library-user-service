@@ -8,6 +8,8 @@ Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật 
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-20 | [Chốt Q09 P01–P05](decisions/confirmed-decisions.md#internal-key-errors) về lỗi Internal API Key. | Cập nhật hợp đồng lỗi, thứ tự kiểm tra và cách Gateway xử lý kết quả introspection. `ApiDocumentationTests` đạt 16/16. Chưa thay đổi xử lý request. |
+| 2026-12-20 | [Chốt Internal API Key thay Service JWT](decisions/confirmed-decisions.md#internal-api-key) theo phương án xác thực LibHub. | Cập nhật tài liệu và hợp đồng OpenAPI cho 11 API nội bộ, gồm introspection cho bốn bên gọi. Giữ 34 operation. `ApiDocumentationTests` đạt 15/15, không dùng DB. Chưa triển khai kiểm tra khóa hoặc thay đổi DB. |
 | 2026-12-16 | Triển khai [API 33–34 cho Admin](api/internal-statistics.md). | Đủ 34/34 API. Hai báo cáo dùng chung kỳ theo giờ Việt Nam, đọc snapshot riêng và tính doanh thu VIP theo `AppliedAt`. Cập nhật OpenAPI, giữ nguyên V1–V11. [419/419 test đạt](guides/development.md#admin-statistics-tests) trên PostgreSQL 18.4 biệt lập. |
 | 2026-12-16 | [Chốt P01–P07 về thống kê cho Admin](decisions/confirmed-decisions.md#admin-statistics-decisions). | Cập nhật [kỳ thống kê và các ví dụ của API 33–34](api/internal-statistics.md#statistics-period), quy tắc tính tỷ lệ VIP của API 33 và kế hoạch kiểm thử. Chỉ cập nhật docs, giữ nguyên 32 API đã triển khai. |
 | 2026-12-16 | Triển khai [API 32 danh sách tài khoản cho Admin](api/internal-user-management.md#internal-user-list). | 32/34 API đã triển khai. Tìm kiếm không dấu, lọc hạng hiệu lực và phân trang trong cùng snapshot. Giữ V1–V11, không thêm extension. [401/401 test đạt](guides/development.md#admin-user-list-tests) trên PostgreSQL 18.4 biệt lập. |

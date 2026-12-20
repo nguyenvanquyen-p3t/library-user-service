@@ -69,7 +69,7 @@ Không có request body. `id` là integer dương/int32 theo GET user nội bộ
 
 ### Danh tính và user đích
 
-Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua `Authorization`; vẫn bắt buộc `X-Admin-Access-Token` chứa JWT nguyên giá trị, không có tiền tố Bearer. Actor phải `ACTIVE`, phiên hợp lệ và có `ADMIN` hiện tại, theo [PATCH trạng thái](internal-integration.md#cap-nhat-trang-thai-implementation). Query/cookie/User Bearer không thay thế header actor. Service JWT và quyền service mới tiếp tục hoãn.
+Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua `Authorization`; vẫn bắt buộc `X-Admin-Access-Token` chứa JWT nguyên giá trị, không có tiền tố Bearer. Actor phải `ACTIVE`, phiên hợp lệ và có `ADMIN` hiện tại, theo [PATCH trạng thái](internal-integration.md#cap-nhat-trang-thai-implementation). Query/cookie/User Bearer không thay thế header actor. Chưa kiểm tra khóa của Admin Service.
 
 User đích phải có `READER`; cho phép nhiều role, user `BANNED`, Admin tự chỉnh hoặc chỉnh Admin khác có `READER`. Không yêu cầu user có ví. `id` là integer dương/int32, dùng quy tắc validation như GET user nội bộ.
 
@@ -133,6 +133,6 @@ Các writer dùng cùng khóa user, xử lý tuần tự theo database. Timeout 
 
 ## Xác thực service và báo cáo
 
-OpenAPI mô tả Service JWT cho kiến trúc đích. Giai đoạn chức năng theo [quyết định hoãn Service JWT](../decisions/confirmed-decisions.md#deferred-service-auth). Phạm vi đọc ví đã chốt cho Admin và Borrow. Tên quyền đọc ví, quyền tra cứu user của Book Service và quyền gọi PATCH hội viên của Admin còn chờ chốt. API sửa hội viên vẫn cần actor `ADMIN` hợp lệ.
+[Bảng quyền đích](internal-integration.md#internal-key-access) giới hạn GET ví cho Admin và Borrow, GET user cho Admin, Borrow và Book, PATCH hội viên cho Admin. Hai PATCH vẫn xác thực actor ADMIN. Runtime chưa kiểm tra API Key.
 
 Admin đọc [số hội viên theo hạng hiệu lực](internal-statistics.md#internal-user-statistics) và [doanh thu từ đơn VIP thành công](internal-statistics.md#internal-membership-revenue) qua hai GET đã triển khai. Cách báo cáo tổng tiền cọc đang giữ [vẫn còn mở](../decisions/open-decisions.md#internal-membership-pending).

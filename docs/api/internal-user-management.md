@@ -75,7 +75,7 @@ HTTP 200, `USER_LIST_SUCCESS`. Trong ví dụ này, `VAN A` khớp phần `Văn 
 
 ### Triển khai và tích hợp
 
-Admin Service kiểm tra quyền quản trị trước khi gọi trong mạng nội bộ. User Service dùng `trustedInternalSecurityFilterChain` cho đúng đường dẫn trên, bỏ qua `Authorization` và không yêu cầu `X-Admin-Access-Token`. Quyền `users:list` sẽ áp dụng cùng Service JWT. Mọi phản hồi có `Cache-Control: no-store`.
+Admin Service kiểm tra quyền quản trị trước khi gọi trong mạng nội bộ. User Service dùng `trustedInternalSecurityFilterChain` cho đúng đường dẫn trên, bỏ qua `Authorization` và không yêu cầu `X-Admin-Access-Token`. Quyền `users:list` sẽ áp dụng cùng Internal API Key. Mọi phản hồi có `Cache-Control: no-store`.
 
 `InternalUserListService` lấy thời điểm từ `Clock` một lần với độ chính xác microsecond của PostgreSQL. `InternalUserListRepository` dùng JDBC với tham số ràng buộc và cùng điều kiện cho truy vấn đếm và đọc trang. Truy vấn trang lấy vai trò theo tên tăng dần cho từng tài khoản đã phân trang. Tài khoản chưa có vai trò trả `roles: []`.
 

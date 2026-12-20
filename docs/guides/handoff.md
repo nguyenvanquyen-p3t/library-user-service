@@ -11,7 +11,7 @@
 5. [Quyết định còn mở](../decisions/open-decisions.md): xác định câu hỏi ảnh hưởng trực tiếp đến phần sắp làm; không tự chốt.
 6. [Chạy cục bộ](local-development.md), [Quy trình phát triển](development.md), [AGENTS.md](../../AGENTS.md).
 
-## Hiện trạng cần biết (2026-12-16)
+## Hiện trạng cần biết (2026-12-20)
 
 - **Admin Service.** Trong [ba GET nội bộ](../api/README.md#admin-reads), API 32–34 đã triển khai, đủ 34/34 API. API 32 dùng `size` thay `limit` và tìm chuỗi con không phân biệt hoa thường hoặc dấu tiếng Việt theo [P01–P04 ngày 2026-12-16](../decisions/confirmed-decisions.md#admin-user-search). [Quyết định thống kê ngày 2026-12-16](../decisions/confirmed-decisions.md#admin-statistics-decisions) chốt P01–P05 dùng chung cho API 33–34 và P06–P07 về tỷ lệ VIP của API 33. Khi tích hợp, dùng [hợp đồng thống kê](../api/internal-statistics.md#statistics-period). [Quyết định ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis) loại PATCH role khỏi phạm vi, giữ riêng vấn đề xóa mềm. [Kiểm thử API 32](development.md#admin-user-list-tests) · [Kiểm thử thống kê](development.md#admin-read-tests)
 
@@ -21,7 +21,7 @@
 - **Wallet và VIP.** Runtime có [11 API Wallet](../api/README.md#user-wallet-design). DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ theo xác nhận ngày 2026-12-09. Nạp ví và mua VIP dùng chung IPN. Chỉ [mua/gia hạn VIP](../api/user-membership-purchases.md) cần API lấy gói của Admin Service.
 - **Nạp ví.** [D01–D12](../decisions/confirmed-decisions.md#wallet-topup-sandbox-decision) và [P01–P06](../decisions/confirmed-decisions.md#wallet-topup-adapter-decision) đã chốt. Hai API người dùng, IPN và tác vụ hết hạn đã triển khai. Đã điền cấu hình merchant cục bộ, kiểm tra kết nối ngrok và thử ghi có qua proxy với IPN giả lập. [Kết quả 86 test và kiểm tra riêng](development.md#wallet-topup-verification).
 - **Việc tiếp theo.** Xác nhận DB demo riêng và URL IPN đã đăng ký với merchant, rồi [thử nạp bằng thẻ NCB](local-development.md#wallet-topup-demo-check). Return URL tạm mở trang giới thiệu LibHub. Dùng GET trạng thái, hồ sơ và lịch sử để đối chiếu. Khi chuyển máy, xem [hướng dẫn ngrok](local-development.md#demo-ipn-cục-bộ-bằng-ngrok). Nếu nâng cấp DB khác, [V10](../design/data-model.md#wallet-topup-v10-design) yêu cầu `WalletTopUps` hoàn toàn rỗng.
-- **Hoãn xác thực service (quyết định 2026-11-10):** các service mặc định tin tưởng nhau trong giai đoạn code chức năng; chưa yêu cầu Service JWT ở 3 API nội bộ/introspection. Service JWT (`Q03`/`Q11a`) bổ sung sau khi hoàn tất chức năng. User JWT, phiên, ownership và actor `ADMIN` vẫn bắt buộc.
+- **Xác thực liên dịch vụ.** [Q03/Q11a ngày 2026-12-20](../decisions/confirmed-decisions.md#internal-api-key) đã chọn API Key theo chiều gọi. Chưa triển khai. Xem [11 API nội bộ](../api/internal-integration.md#internal-key-access), [bàn giao khóa](local-development.md#internal-key-setup) và [P01–P05 về xử lý lỗi đã chốt](../decisions/confirmed-decisions.md#internal-key-errors). Giữ user JWT, phiên, quyền sở hữu và actor Admin.
 - **Lưu ý môi trường & migration:**
   - Lệnh backend chạy từ `backend/` vì `.env` được tìm theo thư mục làm việc; cổng mặc định là `5001`.
   - Ứng dụng cần cặp khóa RSA PEM hợp lệ trong `backend/.secrets/` khi khởi động; test dùng khóa RSA tạm tự sinh.

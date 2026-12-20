@@ -2,7 +2,7 @@
 
 Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích hợp Admin/Borrow/Book/Gateway, Web/Android và coding agent. Bộ docs đọc độc lập, không yêu cầu file Word/Excel hoặc lịch sử chat.
 
-## Hiện trạng tổng quan (2026-12-16)
+## Hiện trạng tổng quan (2026-12-20)
 
 | Hạng mục | Trạng thái hiện hành | Nơi tra cứu chi tiết |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Bộ tài liệu dành cho thành viên phát triển User Service, nhóm tích 
 | **Database & Migration** | Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](decisions/confirmed-decisions.md#project-db-v10-v11). Giữ nguyên các migration đã áp dụng. | [Schema V7](design/data-model.md#user-wallet-schema) · [Migration V8](design/data-model.md#wallet-topup-storage) · [Migration V9](design/data-model.md#membership-purchase-storage) |
 | **Migration V10** | Đã áp dụng vào DB dự án. V10 mở rộng `WalletTopUps` và chỉ chạy khi bảng này rỗng. | [Schema V10](design/data-model.md#wallet-topup-v10-design) · [Quyết định](decisions/confirmed-decisions.md#wallet-topup-v10-decision) |
 | **VIP / Migration V11** | Hai API VIP và IPN chung đã triển khai theo P01–P05. V11 đã áp dụng vào DB dự án. | [Hợp đồng VIP](api/user-membership-purchases.md) · [Thiết kế V11](design/data-model.md#membership-purchase-v11-design) |
-| **Xác thực giữa các service** | **Đang hoãn Service JWT** trong giai đoạn chức năng (mặc định tin tưởng service gọi); vẫn bắt buộc User JWT, phiên và actor `ADMIN` | [Hoãn xác thực service](decisions/confirmed-decisions.md#deferred-service-auth) |
+| **Xác thực giữa các service** | **Đã chốt, chưa triển khai.** Mỗi chiều gọi dùng `X-Internal-Api-Key` riêng. Runtime vẫn tin tưởng service gọi. User JWT, phiên và actor Admin vẫn được kiểm tra theo từng API. | [Quyết định Q03/Q11a](decisions/confirmed-decisions.md#internal-api-key) · [Bảng quyền](api/internal-integration.md#internal-key-access) · [Lỗi API Key Q09](api/http-errors.md#internal-key-errors) |
 | **Mở rộng Wallet (VIP & Ví cọc)** | **11 API Wallet đã triển khai.** Wallet gồm lịch sử ví, giữ/hoàn/khấu trừ cọc, nạp ví, mua/gia hạn VIP và các API hội viên nội bộ. Admin và Borrow dùng chung [API tra cứu số dư ví](api/internal-membership.md#internal-admin-wallet-get). IPN chung xử lý cả nạp ví và VIP. | [Bản đồ API Wallet](api/README.md#user-wallet-design) · [Quyết định còn mở](decisions/open-decisions.md#user-wallet-pending) |
 | **Demo VNPAY Sandbox** | Đã cấu hình merchant trên máy demo và kiểm tra đường dẫn IPN công khai qua ngrok. IPN ký bằng khóa thử nghiệm qua proxy cục bộ đã ghi có đúng một lần. Chưa thử giao dịch bằng thẻ NCB trên Sandbox. | [Thiết lập demo](guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả và giới hạn](guides/development.md#wallet-topup-verification) |
 | **Lịch sử triển khai & kiểm thử** | Lưu theo ngày các mốc triển khai, đồng bộ tài liệu và kết quả kiểm thử | [Changelog](changelog.md) |

@@ -1,12 +1,12 @@
 # Nền tảng backend dùng chung
 
-Tài liệu mô tả cấu trúc package, repository, DTO, envelope, validation và xử lý exception. Runtime có 34 API đã triển khai, gồm [ba GET cho Admin](../api/README.md#admin-reads). DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ. Gateway và Service JWT thuộc giai đoạn sau. [Bản đồ API](../api/README.md) · [Changelog](../changelog.md)
+Tài liệu mô tả cấu trúc package, repository, DTO, envelope, validation và xử lý exception. Runtime có 34 API đã triển khai, gồm [ba GET cho Admin](../api/README.md#admin-reads). DB dự án đã áp dụng Flyway V1–V11 với 12 bảng nghiệp vụ. Gateway và Internal API Key thuộc giai đoạn sau. [Bản đồ API](../api/README.md) · [Changelog](../changelog.md)
 
 ## Package và trách nhiệm
 
 Ngày 2026-11-17 thêm InternalUserStatusController/InternalUserStatusService/UserStatusAudit và AdminActor/Authenticator/AuthenticationFilter. Tái sử dụng DTO, khóa user và truy vấn revokeActiveByUser; không đổi migration. [Chi tiết implementation](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
 
-Ngày 2026-11-15 thêm internal.service.InternalUserService và internal.web.InternalUserController cho GET user nội bộ, tái sử dụng InternalUserSummary/UserRepository/RoleRepository. READ_COMMITTED/readOnly và chain riêng mặc định tin tưởng service; [chi tiết](../api/internal-integration.md#tra-cứu-user). Cùng ngày thêm internal.service.IntrospectionService và internal.web.IntrospectionController, dùng DTO/formatter hiện có. API lỗi 400/405/415/500/503 dùng JSON riêng; ba lỗi 401 service chỉ dành cho bước Service JWT sau. [Chi tiết](../api/sessions.md#introspect).
+Ngày 2026-11-15 thêm internal.service.InternalUserService và internal.web.InternalUserController cho GET user nội bộ, tái sử dụng InternalUserSummary/UserRepository/RoleRepository. READ_COMMITTED/readOnly và chain riêng mặc định tin tưởng service; [chi tiết](../api/internal-integration.md#tra-cứu-user). Cùng ngày thêm internal.service.IntrospectionService và internal.web.IntrospectionController, dùng DTO/formatter hiện có. API lỗi 400/405/415/500/503 dùng JSON riêng; lỗi 401/403 của API Key thuộc thiết kế đích. [Chi tiết](../api/sessions.md#introspect).
 
 Tất cả package nằm dưới `com.library.userservice`:
 
@@ -64,7 +64,7 @@ Response giữ đủ required/null theo hợp đồng, mảng không null. Ba nh
 
 Validation trả HTTP 400/`VALIDATION_ERROR`; JSON hỏng hoặc thiếu body bắt buộc dùng `INVALID_REQUEST`. Chỉ constraint UNIQUE đã biết được ánh xạ thành conflict nghiệp vụ; các vi phạm khác dùng `INTERNAL_ERROR`. Lỗi truy cập dữ liệu tạm thời dùng 503; lỗi ngoài dự kiến dùng 500. Log xử lý lỗi 5xx chỉ ghi loại exception, không ghi exception message, SQL hoặc rejected value. Không bật log chi tiết HTTP/SQL chứa thông tin xác thực.
 
-`ApplicationException` nhận mã lỗi đã chốt; `OTP_RATE_LIMITED` yêu cầu thêm số giây `Retry-After` do nghiệp vụ tính. `IntrospectionRequest.fromForm` kiểm tra danh sách trường, tham số lặp và token thiếu/rỗng; giai đoạn chức năng mặc định tin tưởng service gọi; xác thực/quyền Gateway bổ sung sau. `IntrospectionErrorFormatter` chuẩn bị đủ tám biến thể lỗi/header riêng; đã gắn formatter vào endpoint introspection ngày 2026-11-15; authentication entry point Service JWT chưa triển khai. Cấu hình Service JWT vẫn PENDING DECISION.
+`ApplicationException` nhận mã lỗi đã chốt; `OTP_RATE_LIMITED` yêu cầu thêm số giây `Retry-After` do nghiệp vụ tính. `IntrospectionRequest.fromForm` kiểm tra danh sách trường, tham số lặp và token thiếu/rỗng; giai đoạn chức năng mặc định tin tưởng service gọi; chưa kiểm tra khóa của bên gọi. Các biến thể 401 Bearer trong `IntrospectionErrorFormatter` thuộc thiết kế cũ, chưa áp dụng. Xem [lỗi introspection](../api/http-errors.md#introspection-errors).
 
 ## Kiểm thử
 
@@ -82,6 +82,6 @@ Kiểm thử dữ liệu tải context thực và Flyway. **Database `UserDB_tes
 
 `PersistenceFoundationTests` chỉ bật khi system property `spring.datasource.url` chỉ rõ database có tên `UserDB_test`; dữ liệu fixture nằm trong transaction rollback. Việc Flyway tạo schema và identity sequence tăng không được rollback cùng fixture. `contextLoads` hiện hữu vẫn cần chỉ định database test khi chạy toàn bộ test.
 
-Nhóm test nền tảng kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity lõi, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Các nhóm test nghiệp vụ riêng kiểm tra 20 API V1, hai phần mở rộng GET, lịch sử ví, GET ví nội bộ và ba API cọc; xem [hướng dẫn kiểm thử](../guides/development.md#kiểm-thử-hiện-có). Gateway và Service JWT chưa có implementation hoặc kiểm thử tích hợp tương ứng.
+Nhóm test nền tảng kiểm tra serialization, presence/null, validation, lỗi HTTP qua controller chỉ có trong test, formatter introspection, Hibernate validate đủ 7 entity lõi, repository, trigger, FK ownership/rotation, SessionId bất biến và phân trang phiên. Các nhóm test nghiệp vụ riêng kiểm tra 20 API V1, hai phần mở rộng GET, lịch sử ví, GET ví nội bộ và ba API cọc; xem [hướng dẫn kiểm thử](../guides/development.md#kiểm-thử-hiện-có). Gateway và Internal API Key chưa có implementation hoặc kiểm thử tích hợp tương ứng.
 
 Kết quả kiểm tra thực tế được ghi trong [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có); không dùng kết quả SQL lịch sử thay cho test nền tảng hiện tại.

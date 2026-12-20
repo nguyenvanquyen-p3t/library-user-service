@@ -10,7 +10,7 @@ Trong [ba GET cho Admin](README.md#admin-reads), `listInternalUsers` đã công 
 
 [OpenApiConfiguration](../../backend/src/main/java/com/library/userservice/config/OpenApiConfiguration.java) đọc YAML từ classpath thành bean `OpenAPI`. springdoc phục vụ hợp đồng dưới dạng JSON, YAML và Swagger UI.
 
-[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) là hợp đồng hiện hành cho toàn bộ 34 operation. Hai API VIP và IPN chung triển khai theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision). [OpenAPI thiết kế Wallet](user-wallet-design.yaml) lưu ảnh chụp hợp đồng trước triển khai. Service JWT trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
+[OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) là hợp đồng hiện hành cho toàn bộ 34 operation. Hai API VIP và IPN chung triển khai theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision). [OpenAPI thiết kế Wallet](user-wallet-design.yaml) lưu ảnh chụp hợp đồng trước triển khai. Internal API Key trên các API nội bộ mô tả kiến trúc đích. [Bản đồ Wallet](README.md#user-wallet-design)
 
 32 operation dùng envelope chung. IPN VNPAY dùng JSON riêng với `RspCode` và `Message`. Introspection nhận form `application/x-www-form-urlencoded` và trả JSON riêng theo RFC 7662. Ba response Google phân biệt bằng `oneOf`, hai cờ và `messageCode`, với `required` và `nullable` riêng. Schema request từ chối trường lạ, PATCH hồ sơ cần ít nhất một trường. Các giới hạn username/email/fullName áp dụng **sau chuẩn hóa** và được ghi trong `description`.
 
@@ -37,17 +37,17 @@ Tài liệu và tài nguyên `/swagger-ui/**` được phục vụ theo [Documen
 
 GET user nội bộ, GET ví nội bộ và ba API cọc mặc định tin tưởng service gọi trên các đường dẫn tương ứng. PATCH trạng thái và PATCH hội viên dùng `X-Admin-Access-Token` để xác minh tài khoản actor `ACTIVE`, phiên hợp lệ và role `ADMIN` hiện tại. Introspection xác minh user token trong form và phiên tương ứng. IPN chung `GET /api/v1/payments/vnpay/ipn` xác minh chữ ký VNPAY trước khi phân luồng nạp ví (`WT`) và mua/gia hạn VIP (`MP`). [Cấu hình bảo mật](../../backend/src/main/java/com/library/userservice/config/ApiSecurityConfiguration.java) · [Hợp đồng IPN](user-membership-purchases.md#membership-payment-ipn)
 
-Các scheme, quyền và lỗi liên quan đến Service JWT trong YAML mô tả kiến trúc đích. Khi bổ sung xác thực service, PATCH trạng thái sẽ yêu cầu `ServiceJwt` cùng `AdminAccessToken`. [Quyết định hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth)
+Theo [Q03/Q11a](../decisions/confirmed-decisions.md#internal-api-key), YAML mô tả **thiết kế đích** cho 11 API nội bộ. Trạng thái `IMPLEMENTED` áp dụng cho nghiệp vụ. Runtime chưa kiểm tra khóa.
 
 | Scheme | Ý nghĩa |
 | --- | --- |
 | `UserAccessToken` | User JWT RS256 trong Authorization Bearer, theo Q14; user ACTIVE và phiên hợp lệ |
-| `ServiceJwt` | Thuộc tính `x-required-service-permission` mô tả quyền đích của operation. [Quyền của Book Service](../decisions/open-decisions.md#internal-membership-pending) khi gọi GET user nội bộ còn chờ xác nhận. [GET ví nội bộ](internal-membership.md#internal-admin-wallet-get) dành cho Admin và Borrow, tên quyền còn chờ chốt |
-| `AdminAccessToken` | Header `X-Admin-Access-Token` chứa JWT nguyên giá trị, không tiền tố Bearer; runtime vẫn bắt buộc actor ACTIVE, phiên hợp lệ và ADMIN hiện tại. Dùng **đồng thời** ServiceJwt ở bước bảo mật service sau |
+| `InternalApiKey` | Scheme `apiKey` tại header `X-Internal-Api-Key`. [Giới hạn bên gọi theo method và path](internal-integration.md#internal-key-access). `x-required-service-permission` giữ các tên quyền đã có. |
+| `AdminAccessToken` | Header `X-Admin-Access-Token` chứa JWT nguyên giá trị, không tiền tố Bearer; runtime vẫn bắt buộc actor ACTIVE, phiên hợp lệ và ADMIN hiện tại. Dùng **đồng thời** `InternalApiKey` trên cả hai PATCH ở bước bảo mật service sau |
 
-Refresh/logout dùng refresh token trong JSON, không yêu cầu user access token. Hợp đồng đích introspection dùng Service JWT ở Authorization và user access token ở trường form `token`; runtime ngày 2026-11-15 chỉ xác minh user token trong form, chưa xác thực service; không dùng chung hai danh tính. Các quyền service đã chốt không được mô hình hóa thành OAuth2 scopes vì dự án chưa chọn OAuth2 flow hoặc claim quyền.
+Refresh/logout dùng refresh token trong JSON, không yêu cầu access token. Introspection giữ token người dùng trong form và xác thực riêng bên gọi bằng API Key ở thiết kế đích.
 
-Cấu hình Service JWT **PENDING DECISION Q03/Q11a**: thuật toán, issuer/audience/subject, TTL, tập claim/cách biểu diễn quyền và khóa, cùng bên phát token Gateway. OpenAPI không điền các giá trị mẫu thành quyết định. [Sổ câu hỏi](../decisions/open-decisions.md) tiếp tục duy trì các mục mở; không cần chốt chúng chỉ để hiển thị hợp đồng.
+[Q09 P01–P05](../decisions/confirmed-decisions.md#internal-key-errors) đã chốt. OpenAPI mô tả phản hồi của User Service, gồm [mã lỗi và challenge cho từng loại xác thực](http-errors.md#internal-key-errors). Khi gọi introspection, Gateway và các service áp dụng [quy tắc P05](sessions.md#introspection-caller-errors) trước khi phản hồi frontend.
 
 ## Bảo trì và kiểm tra
 

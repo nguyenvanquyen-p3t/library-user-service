@@ -6,7 +6,7 @@ Trong thiết kế, Admin Service điều phối khóa/mở khóa qua API nội 
 
 Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mục lục docs](docs/README.md) và [bàn giao phát triển](docs/guides/handoff.md). Toàn bộ nghiệp vụ đã có trong Markdown; không cần file Word hoặc lịch sử chat.
 
-## Trạng thái dự án (2026-12-16)
+## Trạng thái dự án (2026-12-20)
 
 Đã nhận OTP đăng ký qua Gmail và đăng nhập Google thành công trên trang Web thử nghiệm cục bộ. Còn kiểm tra trên frontend chính thức và Android. [Kết quả kiểm thử](docs/guides/development.md#gmail-google-local)
 
@@ -17,7 +17,7 @@ Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mụ
 - **Nạp tiền qua VNPAY Sandbox.** Đã triển khai hai API người dùng, IPN chung và tác vụ hết hạn. Đã kiểm tra kết nối HTTPS qua ngrok và ghi có một lần với IPN giả lập. Còn thử thanh toán bằng thẻ NCB trên Sandbox. [Hướng dẫn demo](docs/guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả kiểm thử](docs/guides/development.md#wallet-topup-verification)
 - **[Dọn phiên và refresh token](docs/guides/local-development.md#session-cleanup).** Tác vụ mặc định chạy lúc 03:00 giờ Việt Nam. Tính từ khi phiên kết thúc, token được dọn sau 7 ngày và bản ghi phiên sau 30 ngày.
 - **Phần chưa triển khai / chờ giai đoạn sau:**
-  - **Xác thực service (Service JWT):** theo [quyết định ngày 2026-11-10](docs/decisions/confirmed-decisions.md#deferred-service-auth), các service mặc định tin tưởng nhau trong giai đoạn code chức năng và bổ sung Service JWT sau. Xác thực user JWT, phiên, ownership và `X-Admin-Access-Token` vẫn bắt buộc.
+  - **Xác thực service.** [Quyết định 2026-12-20](docs/decisions/confirmed-decisions.md#internal-api-key) chọn `X-Internal-Api-Key` riêng theo chiều gọi. [Bảng quyền đích](docs/api/internal-integration.md#internal-key-access) chưa được thực thi. Runtime vẫn kiểm tra user, phiên, quyền sở hữu và actor Admin theo từng API.
   - **API Gateway.**
 
 Xem đầy đủ mốc triển khai theo ngày tại [docs/changelog.md](docs/changelog.md).

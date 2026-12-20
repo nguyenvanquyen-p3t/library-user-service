@@ -1,8 +1,37 @@
 # HTTP status và phản hồi lỗi đã xác nhận
 
-Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã phản hồi và introspection ngày 2026-10-26; chốt lỗi tích hợp, SMTP và trạng thái ngày 2026-10-31. **Cả 20 API V1 đã triển khai cùng [OpenAPI/Swagger UI](openapi.md); xem tổng quan tại [docs/README.md](../README.md).** Quyết định duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#http-error-contract), [API phiên](../decisions/confirmed-decisions.md#session-response-contract), [danh mục mã phản hồi](../decisions/confirmed-decisions.md#response-code-contract), [introspection](../decisions/confirmed-decisions.md#introspection-contract) và [lỗi tích hợp bổ sung](../decisions/confirmed-decisions.md#integration-error-contract); schema chung tại [schema JSON](json-schema.md). Cấu hình Service JWT Q03/Q11a vẫn mở; Q06 chỉ còn lựa chọn/cấu hình môi trường SMTP.
+Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã phản hồi và introspection ngày 2026-10-26; chốt lỗi tích hợp, SMTP và trạng thái ngày 2026-10-31. **Cả 20 API V1 đã triển khai cùng [OpenAPI/Swagger UI](openapi.md); xem tổng quan tại [docs/README.md](../README.md).** Quyết định duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#http-error-contract), [API phiên](../decisions/confirmed-decisions.md#session-response-contract), [danh mục mã phản hồi](../decisions/confirmed-decisions.md#response-code-contract), [introspection](../decisions/confirmed-decisions.md#introspection-contract) và [lỗi tích hợp bổ sung](../decisions/confirmed-decisions.md#integration-error-contract); schema chung tại [schema JSON](json-schema.md).
 
-**Phạm vi áp dụng theo quyết định ngày 2026-11-10:** trong [giai đoạn mặc định tin tưởng service](../decisions/confirmed-decisions.md#deferred-service-auth), chưa phát sinh lỗi do thiếu/sai Service JWT hoặc thiếu quyền service: SERVICE_TOKEN_INVALID, AUTHENTICATION_REQUIRED do thiếu service token, ACCESS_DENIED do quyền service và ba lỗi 401 xác thực/quyền Gateway của introspection được dành cho bước bổ sung Service JWT sau khi hoàn tất chức năng. Danh mục dưới đây giữ hợp đồng đích. AUTHENTICATION_REQUIRED do thiếu user/actor token, ADMIN_ACTOR_INVALID, ACCESS_DENIED do actor/quy tắc cấm khóa ADMIN và các lỗi user/phiên/validation/hạ tầng vẫn áp dụng. Thứ tự giai đoạn chức năng là actor Admin khi cần → nghiệp vụ; introspection xử lý user token mà chưa xác thực service gọi.
+**Thay đổi ngày 2026-12-20.** [Internal API Key](internal-integration.md#internal-key-access) thay phương án Service JWT. Runtime chưa xác thực service nên chưa phát sinh 401/403 do khóa. Lỗi user, phiên và actor vẫn áp dụng. Trong thiết kế đích, thiếu/sai khóa trả 401, khóa hợp lệ thiếu quyền trả 403 và phụ thuộc xác thực tạm không khả dụng trả 503. Giữ envelope chung trừ [introspection](#introspection-errors) và [IPN](user-wallet-topups.md#wallet-topup-ipn-responses).
+
+<a id="internal-key-errors"></a>
+
+## Xác thực trên 10 API nội bộ dùng envelope
+
+**[Q09 P01 và P03](../decisions/confirmed-decisions.md#internal-key-errors) đã chốt, chưa triển khai kiểm tra API Key.** Áp dụng cho [các API nội bộ](internal-integration.md#internal-key-access) trừ [introspection](#introspection-errors). Xét [lỗi đầu tiên](internal-integration.md#internal-key-order) trên request đến đúng API.
+
+| Tình huống | HTTP | `messageCode` | `WWW-Authenticate` |
+| --- | --- | --- | --- |
+| Thiếu header `X-Internal-Api-Key` | 401 | `AUTHENTICATION_REQUIRED` | `ApiKey realm="libhub-internal"` |
+| Khóa sai, rỗng hoặc header lặp | 401 | `INTERNAL_API_KEY_INVALID` | `ApiKey realm="libhub-internal"` |
+| Khóa hợp lệ, service thiếu quyền theo method/path | 403 | `ACCESS_DENIED` | Không gửi |
+| Thiếu `X-Admin-Access-Token` trên một trong hai PATCH | 401 | `AUTHENTICATION_REQUIRED` | `Bearer` |
+| JWT actor sai, hết hạn hoặc phiên mất hiệu lực | 401 | `ADMIN_ACTOR_INVALID` | `Bearer` |
+| Actor không ACTIVE hoặc thiếu ADMIN | 403 | `ACCESS_DENIED` | Không gửi |
+| Phụ thuộc xác thực tạm thời không khả dụng | 503 | `SERVICE_UNAVAILABLE` | Không gửi |
+
+Các API nội bộ trả `Content-Type: application/json` và `Cache-Control: no-store`. Với 401 do User JWT hoặc JWT actor Admin, giữ `WWW-Authenticate: Bearer`. Khi thiếu cả hai header trên PATCH, trả challenge `ApiKey` vì kiểm tra khóa trước. Scheme `ApiKey` là quy ước nội bộ của LibHub. Request vẫn gửi khóa trong `X-Internal-Api-Key`.
+
+Ví dụ phản hồi khi header khóa bị lặp
+
+```json
+{
+  "success": false,
+  "messageCode": "INTERNAL_API_KEY_INVALID",
+  "message": "Khóa xác thực dịch vụ không hợp lệ",
+  "data": null
+}
+```
 
 ## Thống kê cho Admin
 
@@ -21,7 +50,7 @@ Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã ph�
 | `page`, `size` | Không chuyển được sang số nguyên int32 | `TYPE_MISMATCH` |
 | `page`, `size` | Trang âm hoặc kích thước ngoài 1–100 | `OUT_OF_RANGE` |
 
-Các method ghi trả 405 `METHOD_NOT_ALLOWED`. Lỗi kết nối tạm thời trả 503 `SERVICE_UNAVAILABLE`, lỗi ngoài dự kiến trả 500 `INTERNAL_ERROR`. Lỗi 401/403 do xác thực và quyền service chỉ áp dụng khi triển khai Service JWT.
+Các method ghi trả 405 `METHOD_NOT_ALLOWED`. Lỗi kết nối tạm thời trả 503 `SERVICE_UNAVAILABLE`, lỗi ngoài dự kiến trả 500 `INTERNAL_ERROR`. Lỗi 401/403 do xác thực và quyền service chỉ áp dụng khi triển khai Internal API Key.
 
 ## Hợp đồng VIP đã triển khai
 
@@ -50,7 +79,7 @@ IPN VNPAY dùng JSON riêng RspCode/Message, không áp envelope hoặc bộ l�
 | 500 | Lỗi server ngoài dự kiến |
 | 503 | Tạm thời không xử lý được vì dịch vụ phụ thuộc/hạ tầng không khả dụng |
 
-V1 dùng 400 cho lỗi định dạng và validation, không dùng 422. Sai HTTP method dùng 405; sai media type dùng 415, không gộp vào validation. Admin/Borrow đã chọn Service JWT riêng theo Q03; bảng status không tự chốt cấu hình JWT.
+V1 dùng 400 cho lỗi định dạng và validation, không dùng 422. Sai HTTP method dùng 405; sai media type dùng 415, không gộp vào validation.
 
 <a id="error-body"></a>
 
@@ -141,7 +170,7 @@ Ví dụ query `page=-1` của danh sách phiên (message minh họa):
 | JSON không đọc được hoặc thiếu body bắt buộc | 400 | `INVALID_REQUEST` |
 | Thiếu trường, sai kiểu, trường lạ hoặc không đạt validation | 400 | `VALIDATION_ERROR` |
 | Không cung cấp thông tin xác thực cho API được bảo vệ | 401 | `AUTHENTICATION_REQUIRED` |
-| Service JWT Admin/Borrow đã cung cấp nhưng sai/hết hạn | 401 | `SERVICE_TOKEN_INVALID` |
+| `X-Internal-Api-Key` sai, rỗng hoặc lặp trên API dùng envelope (thiết kế đích) | 401 | `INTERNAL_API_KEY_INVALID` |
 | Token actor Admin đã cung cấp nhưng sai/hết hạn/phiên mất hiệu lực | 401 | `ADMIN_ACTOR_INVALID` |
 | Không có tài khoản hoặc sai mật khẩu đăng nhập | 401 | `INVALID_CREDENTIALS` |
 | Access token hết hạn/không hợp lệ | 401 | `ACCESS_TOKEN_INVALID` |
@@ -168,7 +197,7 @@ Ví dụ query `page=-1` của danh sách phiên (message minh họa):
 | Phụ thuộc tạm thời không khả dụng | 503 | `SERVICE_UNAVAILABLE` |
 | Lỗi ngoài dự kiến | 500 | `INTERNAL_ERROR` |
 
-Mã dùng `UPPER_SNAKE_CASE`, không đổi ý nghĩa sau công bố. Client dựa HTTP status và messageCode, không so sánh nội dung message. Ba mã AUTHENTICATION_REQUIRED/METHOD_NOT_ALLOWED/UNSUPPORTED_MEDIA_TYPE chốt ngày 2026-10-26; SERVICE_TOKEN_INVALID/ADMIN_ACTOR_INVALID chốt ngày 2026-10-31. Các mã này dùng envelope lỗi với data null. AUTHENTICATION_REQUIRED áp dụng khi thiếu Service JWT hoặc thiếu token actor bắt buộc, không thay validation trường password thiếu trong JSON login. Actor đã xác minh nhưng không ACTIVE hoặc không có ADMIN, service thiếu quyền, hoặc yêu cầu khóa đối tượng ADMIN bị cấm dùng 403 ACCESS_DENIED. Introspection giữ body lỗi riêng, không dùng các mã envelope này. Các trường hợp ngoài danh mục vẫn thuộc Q09.
+Mã dùng `UPPER_SNAKE_CASE`. Client dựa vào HTTP status và messageCode. Thiếu token actor trả 401 `AUTHENTICATION_REQUIRED`, token actor sai trả 401 `ADMIN_ACTOR_INVALID`. Actor không ACTIVE, thiếu ADMIN hoặc yêu cầu khóa ADMIN trả 403 `ACCESS_DENIED`. Mã `SERVICE_TOKEN_INVALID` thuộc thiết kế cũ. Xem [lỗi API Key đã chốt](#internal-key-errors).
 
 <a id="success-codes"></a>
 
@@ -219,7 +248,7 @@ Giữ ngoại lệ nghiệp vụ: LOGOUT_SUCCESS là kết quả chung kể cả
 
 **UC03 đã chốt và triển khai ngày 2026-11-11:** ưu tiên token → user → phiên. Token không tồn tại/hết hạn/đã thu hồi trả 401 REFRESH_TOKEN_INVALID kể cả khi user BANNED hoặc phiên kết thúc. Token còn hợp lệ mới xét BANNED (403 ACCOUNT_BANNED), user không còn/phiên thiếu, sai owner, hết hạn/thu hồi (401 SESSION_INACTIVE). UC04 không yêu cầu user ACTIVE; token cũ còn xác định được phiên vẫn logout. Mọi response UC03–UC04 có Cache-Control no-store.
 
-Bảng liệt kê lỗi nghiệp vụ/token đặc thù đã ánh xạ; mã thành công tra hai bảng ở trên. Request JSON/path/query áp dụng 400 INVALID_REQUEST/VALIDATION_ERROR khi tương ứng. API dùng envelope được bảo vệ có 401 AUTHENTICATION_REQUIRED khi thiếu xác thực, ACCESS_TOKEN_INVALID/SESSION_INACTIVE khi đúng nguyên nhân; riêng API nội bộ dùng SERVICE_TOKEN_INVALID và ADMIN_ACTOR_INVALID theo bảng trên. User access token không thay Service JWT. 405/415 dùng METHOD_NOT_ALLOWED/UNSUPPORTED_MEDIA_TYPE. Tất cả operation có 500/503 khi đúng nhóm lỗi, ngoại trừ bước gửi SMTP của xin mã quên mật khẩu giữ 200; lỗi database/phụ thuộc ngoài SMTP vẫn áp dụng 500/503. Introspection giữ body riêng. Không coi mọi lỗi hạ tầng là 503 nếu nguyên nhân là lỗi server ngoài dự kiến.
+Bảng liệt kê lỗi nghiệp vụ/token đặc thù đã ánh xạ; mã thành công tra hai bảng ở trên. Request JSON/path/query áp dụng 400 INVALID_REQUEST/VALIDATION_ERROR khi tương ứng. API dùng envelope được bảo vệ có 401 AUTHENTICATION_REQUIRED khi thiếu xác thực, ACCESS_TOKEN_INVALID/SESSION_INACTIVE khi đúng nguyên nhân; lỗi API nội bộ theo bảng trên. User access token không thay API Key. 405/415 dùng METHOD_NOT_ALLOWED/UNSUPPORTED_MEDIA_TYPE. Tất cả operation có 500/503 khi đúng nhóm lỗi, ngoại trừ bước gửi SMTP của xin mã quên mật khẩu giữ 200; lỗi database/phụ thuộc ngoài SMTP vẫn áp dụng 500/503. Introspection giữ body riêng. Không coi mọi lỗi hạ tầng là 503 nếu nguyên nhân là lỗi server ngoài dự kiến.
 
 | # | Operation | Thành công | Lỗi đặc thù đã chốt |
 | --- | --- | --- | --- |
@@ -237,14 +266,14 @@ Bảng liệt kê lỗi nghiệp vụ/token đặc thù đã ánh xạ; mã thà
 | 12 | `POST /api/v1/auth/google/register` | 201 | 401 `REGISTRATION_TOKEN_INVALID`; 409 `USERNAME_ALREADY_EXISTS`/`GOOGLE_IDENTITY_ALREADY_REGISTERED`/`EMAIL_ALREADY_EXISTS` |
 | 13 | `POST /api/v1/users/me/password/request-code` | 200 | 409 `PASSWORD_ALREADY_CONFIGURED`; 429 `OTP_RATE_LIMITED`; SMTP lỗi/timeout sau commit dùng 503 `SERVICE_UNAVAILABLE` |
 | 14 | `POST /api/v1/users/me/password/set` | 200 | 400 `OTP_INVALID`/`OTP_ATTEMPTS_EXCEEDED`; 409 `PASSWORD_ALREADY_CONFIGURED` |
-| 15 | `GET /api/v1/internal/users/{id}` | 200 | 401 `AUTHENTICATION_REQUIRED`/`SERVICE_TOKEN_INVALID`; 403 `ACCESS_DENIED`; 404 `USER_NOT_FOUND`; user BANNED vẫn được trả khi đủ quyền |
-| 16 | `PATCH /api/v1/internal/users/{id}/status` | 200 | 401 `AUTHENTICATION_REQUIRED`/`SERVICE_TOKEN_INVALID`/`ADMIN_ACTOR_INVALID`; 403 `ACCESS_DENIED` gồm actor thiếu quyền hoặc khóa đối tượng ADMIN bị cấm; 404 `USER_NOT_FOUND`; cùng trạng thái vẫn 200 |
+| 15 | `GET /api/v1/internal/users/{id}` | 200 | 401 `AUTHENTICATION_REQUIRED`/`INTERNAL_API_KEY_INVALID`; 403 `ACCESS_DENIED`; 404 `USER_NOT_FOUND`; user BANNED vẫn được trả khi đủ quyền |
+| 16 | `PATCH /api/v1/internal/users/{id}/status` | 200 | 401 `AUTHENTICATION_REQUIRED`/`INTERNAL_API_KEY_INVALID`/`ADMIN_ACTOR_INVALID`; 403 `ACCESS_DENIED` gồm actor thiếu quyền hoặc khóa đối tượng ADMIN bị cấm; 404 `USER_NOT_FOUND`; cùng trạng thái vẫn 200 |
 | 17 | `GET /api/v1/users/me/sessions` | 200 `SESSION_LIST_SUCCESS` | Query sai kiểu/giới hạn dùng 400; trang vượt kết quả vẫn 200/items rỗng |
 | 18 | `DELETE /api/v1/users/me/sessions/{sessionId}` | 200 `SESSION_REVOKE_SUCCESS` | 400 `CURRENT_SESSION_REVOKE_NOT_ALLOWED`; 404 `SESSION_NOT_FOUND`; phiên đích của mình đã thu hồi/hết hạn vẫn thành công nếu phiên gọi hợp lệ |
 | 19 | `POST /api/v1/users/me/sessions/revoke-others` | 200 `OTHER_SESSIONS_REVOKED` | Giữ phiên hiện tại; không có phiên cần thu hồi trả revokedCount 0; transaction lỗi không trả số đếm một phần |
-| 20 | `POST /api/v1/internal/oauth2/introspect` | 200 active true/false | Bộ lỗi 400/401/405/415/500/503 và header riêng theo bảng introspection, không dùng messageCode/envelope chung |
+| 20 | `POST /api/v1/internal/oauth2/introspect` | 200 active true/false | 400/405/415/500/503 hiện có. Thiết kế đích bổ sung 401/403 cho API Key. [JSON riêng](#introspection-errors) |
 
-Ngày 2026-10-31 chốt thứ tự kiểm tra API nội bộ: danh tính service → quyền service → actor Admin khi cần → nghiệp vụ; trả lỗi của bước đầu tiên không đạt. Q10 đã chốt retry/đối soát timeout; không tự đặt thứ tự ưu tiên cho mọi tổ hợp validation. Introspection kiểm tra danh tính/quyền Gateway trước token người dùng theo xác nhận riêng. Các tình huống/mã ngoài danh mục tiếp tục thuộc Q09.
+Áp dụng [thứ tự kiểm tra P04](internal-integration.md#internal-key-order) cho API nội bộ và [Q10](../decisions/confirmed-decisions.md#admin-status-contract) cho retry, đối soát timeout. Các tình huống ngoài danh mục vẫn thuộc Q09.
 
 <a id="exceptions"></a>
 
@@ -265,21 +294,20 @@ Ngày 2026-10-31 chốt thứ tự kiểm tra API nội bộ: danh tính service
 
 ## Introspection tách khỏi envelope chung
 
-**Đã xác nhận ngày 2026-10-26:** [request/response introspection](sessions.md#introspect) dùng form request và JSON riêng, không dùng envelope/messageCode chung hoặc data.errors. Token người dùng không còn hiệu lực trả HTTP 200 với `{"active": false}`, không tiết lộ nguyên nhân. Lỗi danh tính/quyền Gateway tách khỏi inactive; kiểm tra danh tính/quyền Gateway trước xử lý token người dùng.
+Introspection nhận form, trả JSON riêng. Theo thiết kế đích, kiểm tra danh tính và quyền của service trước khi xử lý form. Token người dùng không hợp lệ hoặc phiên mất hiệu lực trả HTTP 200 với `{"active": false}`.
 
 | Tình huống | HTTP | JSON body | Header bổ sung |
 | --- | --- | --- | --- |
-| Thiếu thông tin xác thực Gateway | 401 | `{}` | `WWW-Authenticate: Bearer` |
-| Service JWT sai/hết hạn | 401 | `{"error":"invalid_token"}` | `WWW-Authenticate: Bearer error="invalid_token"` |
-| Service JWT hợp lệ nhưng thiếu quyền gọi introspection | 401 | `{"error":"insufficient_scope"}` | `WWW-Authenticate: Bearer error="insufficient_scope"` |
+| Thiếu khóa, khóa sai, rỗng hoặc header lặp (thiết kế đích) | 401 | `{"error":"invalid_client"}` | `WWW-Authenticate: ApiKey realm="libhub-internal"` |
+| Khóa hợp lệ nhưng thiếu quyền introspection (thiết kế đích) | 403 | `{"error":"insufficient_scope"}` | Không gửi `WWW-Authenticate` |
 | Form thiếu/sai tham số | 400 | `{"error":"invalid_request"}` | Không thêm header riêng theo hợp đồng này |
 | Sai HTTP method | 405 | `{"error":"invalid_request"}` | `Allow: POST` |
 | Sai media type | 415 | `{"error":"invalid_request"}` | Không thêm header riêng theo hợp đồng này |
 | Database/phụ thuộc tạm không khả dụng | 503 | `{"error":"temporarily_unavailable"}` | Không thêm header riêng theo hợp đồng này |
 | Lỗi server ngoài dự kiến | 500 | `{"error":"server_error"}` | Không thêm header riêng theo hợp đồng này |
 
-Mọi response introspection có `Content-Type: application/json`, `Cache-Control: no-store`. Body thiếu xác thực là object rỗng, không phải null hoặc body vắng mặt. Các body lỗi còn lại chỉ có trường error kiểu string không null với giá trị tương ứng trong bảng; không trả thêm thông tin danh tính/token hoặc lỗi nội bộ.
+Mọi response introspection có `Content-Type: application/json`, `Cache-Control: no-store`. Không dùng envelope, không trả thông tin xác thực hoặc lỗi nội bộ.
 
-Không áp HTTP 403 ACCESS_DENIED của API thông thường để thay introspection 401 khi Gateway thiếu quyền. Không chuyển lỗi hạ tầng thành active false hoặc token hợp lệ. Bộ body lỗi trên là lựa chọn hợp đồng dự án đã chốt, không khẳng định toàn bộ đều do RFC bắt buộc. Bên phát/thuật toán/issuer/audience/subject/TTL/quyền cụ thể và phân phối/rotation khóa Service JWT vẫn thuộc Q11a.
+[Q09 P02–P03](../decisions/confirmed-decisions.md#internal-key-errors) thay quy tắc 401 thiếu quyền của thiết kế cũ. Các mã `invalid_client` và `insufficient_scope` cho API Key là quy ước riêng của LibHub. Không trả `active: false` khi xác thực service thất bại hoặc hạ tầng gặp lỗi. Xem [cách Gateway trả kết quả cho frontend](sessions.md#introspection-caller-errors).
 
 Tham chiếu ngữ nghĩa HTTP: [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html), [429 và Retry-After](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662.html). Các lựa chọn cụ thể cho dự án là quyết định của chủ dự án, không phải toàn bộ đều do RFC quy định.
