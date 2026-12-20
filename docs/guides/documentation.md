@@ -49,7 +49,7 @@ Dùng bốn nhãn nhất quán: **Đã xác nhận**, **Theo nguồn/chưa xác 
 
 - **34 API đã triển khai.** OpenAPI runtime gồm ba GET cho Admin, 20 API V1 và 11 API Wallet. Đường dẫn IPN cũ được ghi ở metadata `x-replaces` để truy vết lần chuyển đổi. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml) · [Ảnh chụp thiết kế Wallet](../api/user-wallet-design.yaml)
 - [source-catalog.md](../api/source-catalog.md) giữ nguyên ví dụ Excel lịch sử để truy vết, không sửa mã hoặc nhãn theo quyết định mới.
-- Các quyết định về Service JWT (`Q03`/`Q11a`), cấu hình môi trường SMTP (`Q06`), Google Client ID (`Q07`) và các chi tiết còn mở của Wallet tiếp tục theo dõi tại [open-decisions.md](../decisions/open-decisions.md).
+- [Q09 P01–P05](../decisions/confirmed-decisions.md#internal-key-errors) đã chốt lỗi API Key. Tình huống ngoài danh mục, cấu hình môi trường SMTP (`Q06`), Google Client ID (`Q07`) và các chi tiết còn mở của Wallet tiếp tục theo dõi tại [open-decisions.md](../decisions/open-decisions.md).
 
 ## Mức chi tiết của đặc tả Word và docs
 

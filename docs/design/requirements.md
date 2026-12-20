@@ -90,11 +90,11 @@ Trách nhiệm Admin/Borrow và quyền nội bộ nằm tại [tích hợp nộ
 
 ## Quyết định xác thực đã chốt
 
-**Cập nhật ngày 2026-11-10:** [giai đoạn chức năng mặc định tin tưởng service](../decisions/confirmed-decisions.md#deferred-service-auth). Bỏ qua bước danh tính/quyền service của Admin/Borrow/Gateway khi code chức năng; thứ tự API trạng thái là actor Admin → nghiệp vụ, còn introspection vẫn kiểm tra user token/phiên. Các yêu cầu Service JWT/thứ tự đầy đủ bên dưới là thiết kế đích sau khi hoàn tất tất cả chức năng. Không hoãn xác thực user/actor, ownership hoặc các yêu cầu transaction/cạnh tranh.
+**Runtime.** Các service mặc định tin tưởng nhau. Giữ kiểm tra user, phiên, quyền sở hữu, actor Admin và các quy tắc transaction, cạnh tranh.
 
-Đọc [token người dùng và Gateway](../decisions/confirmed-decisions.md#user-tokens), [thời hạn session](../decisions/confirmed-decisions.md#session-lifetime). [Bộ introspection chốt ngày 2026-10-26](../decisions/confirmed-decisions.md#introspection-contract) xác nhận request/response, lỗi/header và nguồn roles hiện tại từ UserRoles/Roles trong database; không chỉ dựa vào role trong JWT hoặc role Gateway. Kiểm tra danh tính/quyền Gateway trước khi xử lý user token; lỗi danh tính/hạ tầng không chuyển thành active false. [User access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair) đã chốt issuer chung, audience, kid và quy trình khóa ngày 2026-10-31. Cấu hình Service JWT còn [Q03](../decisions/open-decisions.md#q03)/[Q11a](../decisions/open-decisions.md#q11a), không áp cấu hình user JWT sang service. User JWT đã có cấu hình runtime từ đợt UC02; introspection đã triển khai ngày 2026-11-15, Service JWT vẫn hoãn và API quản lý role vẫn ngoài phạm vi.
+**Thiết kế đích.** [Q03/Q11a](../decisions/confirmed-decisions.md#internal-api-key) yêu cầu kiểm tra khóa của service và quyền theo method/path trước khi xử lý form introspection hoặc kiểm tra actor. Lỗi xác thực service và lỗi hạ tầng không chuyển thành `active: false`. Roles lấy từ UserRoles/Roles tại thời điểm kiểm tra. Giữ [Q14](../decisions/confirmed-decisions.md#access-token-key-pair) và [thời hạn phiên](../decisions/confirmed-decisions.md#session-lifetime).
 
-[Q03 chốt ngày 2026-10-31](../decisions/confirmed-decisions.md#internal-service-auth): Service JWT riêng cho Admin/Borrow, quyền users:read/users:status:write và tokens:introspect cho Gateway; actor Admin được chứng minh bằng access token trong X-Admin-Access-Token, kiểm tra phiên/ACTIVE/ADMIN hiện tại. Quyền đã chọn không tự chốt cách biểu diễn claim hoặc các cấu hình JWT bị hoãn. Thứ tự API nội bộ: danh tính service → quyền service → actor khi cần → nghiệp vụ.
+Hai PATCH quản trị vẫn yêu cầu `X-Admin-Access-Token` chứa JWT của actor, kiểm tra phiên/ACTIVE/ADMIN hiện tại. Xem [bảng quyền](../api/internal-integration.md#internal-key-access).
 
 ## Quản lý phiên và thiết bị
 

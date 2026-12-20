@@ -8,7 +8,7 @@ Package `security` chứa `PasswordService`, `RefreshTokenGenerator`, `UserAcces
 
 - `PasswordEncoder` dùng Argon2id, memory 19456 KiB, iterations 2, parallelism 1, salt 16 byte, hash 32 byte; định dạng lưu có prefix `{argon2id}`. Chỉ xác minh định dạng/tham số này; không hỗ trợ hash cũ, plaintext hoặc tự cập nhật hash. Password giữ nguyên Unicode/khoảng trắng, không cắt ngắn. Không tìm thấy user vẫn so sánh dummy hash ngẫu nhiên để giảm khác biệt thời gian.
 - Refresh token sinh từ 32 byte `SecureRandom`, Base64 URL không padding; database chỉ giữ SHA-256 hex. Đây là hash token ngẫu nhiên, không dùng SHA-256 để lưu mật khẩu. Rotation UC03 và logout UC04 đã triển khai. [Tác vụ định kỳ](../design/requirements.md#session-cleanup) dọn lịch sử sau khi phiên kết thúc.
-- JWT ký RS256 bằng Nimbus JOSE, xác minh bằng Spring Security `NimbusJwtDecoder`; chỉ nhận `typ=at+jwt`, `kid` tin cậy, issuer/audience đã cấu hình, `sub` string integer dương/int32, `sid` UUID chuẩn, `iat`/`exp` số nguyên. `aud` luôn được phát dạng mảng. Không có claim `roles`, email hoặc hồ sơ.
+- JWT ký RS256 bằng Nimbus JOSE, xác minh bằng Spring Security `NimbusJwtDecoder`; chỉ nhận `typ=at+jwt`, `kid` tin cậy, issuer/audience đã cấu hình, `sub` string integer dương/int32, `sid` UUID chuẩn, `iat`/`exp` số nguyên. `aud` được phát và xác minh dưới dạng mảng chuỗi không rỗng chứa `library-api`. Không có claim `roles`, email hoặc hồ sơ.
 - `Clock` UTC quyết định `iat`/`exp`; access token có hạn 3600 giây. Xác minh cho dung sai 30 giây: từ chối tại `now >= exp + 30 giây` hoặc `iat > now + 30 giây`; nếu có `nbf` thì cũng kiểm tra dung sai. Hạn phiên không có dung sai.
 - `UserSessionAuthenticator` nhận JWT đã xác minh, kiểm tra user tồn tại/ACTIVE và phiên đúng owner, chưa thu hồi, `now < expiresAt`; đọc role hiện tại từ database. Principal bất biến có `userId`, `sessionId`, roles; authorities là `ROLE_<Name>`. Không cập nhật `LastSeenAt` trong request.
 
@@ -34,9 +34,9 @@ Danh sách `public-keys` hỗ trợ giữ public key cũ trong lúc thay khóa c
 
 ## HTTP và transaction
 
-Ngày 2026-12-05, [PATCH hội viên Admin](../api/internal-membership.md#internal-admin-membership-patch) dùng chung chain actor Admin của PATCH trạng thái, khớp thêm đúng path membership. Bỏ qua Authorization khi hoãn Service JWT nhưng vẫn xác thực lại actor sau khóa; chỉnh hạng không thu hồi phiên/token.
+Ngày 2026-12-05, [PATCH hội viên Admin](../api/internal-membership.md#internal-admin-membership-patch) dùng chung chain actor Admin của PATCH trạng thái, khớp thêm đúng path membership. Bỏ qua Authorization trong giai đoạn tin tưởng service nhưng vẫn xác thực lại actor sau khóa; chỉnh hạng không thu hồi phiên/token.
 
-Runtime có bảy filter chain, gồm chain riêng cho đúng GET IPN VNPAY (xác minh thanh toán tại adapter, chặn method khác trước nghiệp vụ); sáu chain còn lại là: GET tài liệu công khai; các path auth công khai; introspection; GET user nội bộ, GET ví nội bộ cùng ba API cọc mặc định tin tưởng service; PATCH trạng thái/hội viên với actor Admin; và các request còn lại yêu cầu user Bearer. Chain trạng thái yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization khi hoãn Service JWT. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
+Runtime có bảy filter chain, gồm chain riêng cho đúng GET IPN VNPAY (xác minh thanh toán tại adapter, chặn method khác trước nghiệp vụ); sáu chain còn lại là: GET tài liệu công khai; các path auth công khai; introspection; GET user nội bộ, GET ví nội bộ cùng ba API cọc mặc định tin tưởng service; PATCH trạng thái/hội viên với actor Admin; và các request còn lại yêu cầu user Bearer. Chain trạng thái yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization trong giai đoạn tin tưởng service. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
 
 Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUCCESS` và `TokenPair` hiện hành, `Cache-Control: no-store`. Không seed user hoặc cấp mật khẩu mặc định; cần có tài khoản ACTIVE mang hash Argon2id đúng định dạng trước khi đăng nhập. Các fixture trong test không phải tài khoản ứng dụng.
 
@@ -71,7 +71,7 @@ Nếu refresh đã commit nhưng mất response, token cũ không được cấp
 | Database/phụ thuộc tạm không khả dụng, không mở được transaction | 503 `SERVICE_UNAVAILABLE` |
 | Lỗi ngoài dự kiến | 500 `INTERNAL_ERROR` |
 
-Lỗi filter dùng envelope hiện có, data null, `Cache-Control: no-store`; 401 có `WWW-Authenticate: Bearer`. Không biến lỗi database thành lỗi token. Các request không có controller nghiệp vụ vẫn chưa phải API hoạt động dù đã qua filter. GET user nội bộ, GET ví nội bộ, introspection và ba API cọc đã áp dụng chính sách tin tưởng service; PATCH trạng thái đã xác minh actor ADMIN. Service JWT tiếp tục hoãn theo quyết định hiện hành.
+Lỗi filter dùng envelope hiện có, data null, `Cache-Control: no-store`; 401 có `WWW-Authenticate: Bearer`. Không biến lỗi database thành lỗi token. Các request không có controller nghiệp vụ vẫn chưa phải API hoạt động dù đã qua filter. GET user nội bộ, GET ví nội bộ, introspection và ba API cọc đã áp dụng chính sách tin tưởng service; PATCH trạng thái đã xác minh actor ADMIN. [Xác thực API Key](../api/internal-integration.md#internal-key-access) chưa triển khai.
 
 Không log DTO/exception chứa thông tin xác thực. Đã tắt chi tiết request và log Hibernate JDBC error/bind/extract có thể chứa hash trong lỗi constraint; handler chỉ ghi loại exception. Không bật lại các log này hoặc log SQL/HTTP body có dữ liệu thật.
 
@@ -95,4 +95,4 @@ Toàn bộ test cần PostgreSQL riêng và credentials đã cấu hình, **ch�
 
 `RefreshLogoutServiceTests` dùng Clock kiểm soát để kiểm tra biên thời gian và thứ tự lỗi. `RefreshLogoutIntegrationTests` chỉ bật trên UserDB_test, kiểm tra HTTP/commit thật, lịch sử rotation, logout bằng token cũ, rollback lỗi lưu/ký/COMMIT, hai refresh và refresh/logout ở cả hai thứ tự có chờ khóa thực. Fixture được dọn theo ID user; khóa test tạm như UC02.
 
-Toàn bộ 20 API V1 (UC01–UC12 và 3 API nội bộ) đã triển khai; xem bảng tổng quan tại [docs/README.md](../README.md) và các mốc tại [changelog.md](../changelog.md). UC08 dùng chung phần cấp phiên và cặp token với Local login. GET lịch sử ví dùng cùng luồng Bearer. Gateway, Service JWT, CORS và rate limit login thuộc các phần chưa triển khai. Kết quả kiểm thử được ghi ở [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
+Toàn bộ 20 API V1 (UC01–UC12 và 3 API nội bộ) đã triển khai; xem bảng tổng quan tại [docs/README.md](../README.md) và các mốc tại [changelog.md](../changelog.md). UC08 dùng chung phần cấp phiên và cặp token với Local login. GET lịch sử ví dùng cùng luồng Bearer. Gateway, Internal API Key, CORS và rate limit login thuộc các phần chưa triển khai. Kết quả kiểm thử được ghi ở [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).

@@ -1,20 +1,64 @@
 # Tích hợp nội bộ
 
-Cả 3 API nội bộ V1 (**GET user nội bộ**, **PATCH trạng thái** và **introspection**) đều đã triển khai trong giai đoạn mặc định tin tưởng service; Gateway và Service JWT thuộc giai đoạn sau. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md). Nguồn: Excel Sheet1 hàng 18–19 và [quyết định đã xác nhận](../decisions/confirmed-decisions.md). Tài liệu này duy trì trách nhiệm và điều kiện tích hợp; request/response nằm tại [16 API hiện hành](current-contract.md) và [API phiên/introspection](sessions.md).
+**Hiện tại.** User Service đã triển khai 11 operation nội bộ. Runtime mặc định tin tưởng service gọi. Hai PATCH vẫn xác minh actor Admin và introspection vẫn kiểm tra JWT người dùng trong form. Audit hiện ghi bên gọi chưa xác thực. Xem [hiện trạng](../README.md) và [thứ tự cập nhật trạng thái](../decisions/confirmed-decisions.md#admin-status-contract).
 
-**Đã xác nhận bổ sung ngày 2026-10-31:** [Q03](../decisions/confirmed-decisions.md#internal-service-auth) dùng Service JWT riêng cho Admin/Borrow, quyền từng service và header chứng minh actor Admin; [Q10](../decisions/confirmed-decisions.md#admin-status-contract) chốt retry/cạnh tranh/audit trạng thái. Gateway dùng Service JWT gọi [introspection](sessions.md#introspection-endpoint-rfc-7662). Cấu hình Service JWT tiếp tục **PENDING DECISION** tại [Q03](../decisions/open-decisions.md#q03)/[Q11a](../decisions/open-decisions.md#q11a). [User access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair) đã chốt riêng; không dùng user token thay danh tính service.
+<a id="internal-key-access"></a>
 
-## Giai đoạn chức năng: mặc định tin tưởng service
+## Xác thực và phân quyền service
 
-Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), khi triển khai chức năng, Admin/Borrow/Book/Gateway mặc định tin tưởng nhau. Hai API nội bộ và introspection chưa yêu cầu Service JWT hoặc xác minh danh tính/quyền service; không cần token service giả hay cấu hình bật riêng dev/test. Xác thực service sẽ được bổ sung sau khi hoàn tất tất cả chức năng.
+**Thiết kế đã chốt ngày 2026-12-20, chưa triển khai.** Theo [Q03/Q11a](../decisions/confirmed-decisions.md#internal-api-key), bên cung cấp API cấp một khóa riêng cho từng bên gọi. Tên biến dưới đây là đề xuất, đọc từ bên gọi đến bên nhận request. Ví dụ, User cấp `BORROW_TO_USER_KEY` cho Borrow để Borrow gọi User.
 
-| Operation | Điều kiện trong giai đoạn chức năng |
-| --- | --- |
-| GET user nội bộ | Không yêu cầu thông tin xác thực service; vẫn kiểm tra request và xử lý user không tồn tại |
-| PATCH trạng thái | Không yêu cầu thông tin xác thực service; vẫn bắt buộc X-Admin-Access-Token, actor ACTIVE, phiên hợp lệ và role ADMIN hiện tại |
-| POST introspection | Không yêu cầu thông tin xác thực service; vẫn xác minh user access token từ form, trạng thái user/phiên và roles hiện tại |
+Bên gọi gửi `X-Internal-Api-Key` qua TLS 1.2 trở lên. Bên nhận so sánh khóa an toàn, xác định service, kiểm tra quyền theo method và path. Mặc định từ chối các cặp method/path ngoài danh sách. Quyền do bên nhận quản lý. Không nhận tên service, quyền hay danh tính người dùng do client tự khai.
 
-Admin/Borrow/Book/Gateway vẫn có trách nhiệm nghiệp vụ như thiết kế; giai đoạn này chưa chứng minh danh tính service gọi hoặc thực thi quyền theo service. Thông tin service trong audit chỉ là ngữ cảnh chưa xác thực. Các kiểm tra actor, cấm khóa ADMIN, transaction/thu hồi phiên và lỗi nghiệp vụ/hạ tầng giữ nguyên. Đợt ghi nhận quyết định ban đầu chỉ đổi docs; ngày 2026-11-15 đã triển khai introspection và GET user nội bộ với chain riêng mặc định tin tưởng service.
+<a id="internal-key-order"></a>
+
+### Thứ tự kiểm tra và ưu tiên lỗi
+
+Theo [Q09 P04](../decisions/confirmed-decisions.md#internal-key-errors), với request đến đúng API nội bộ, dừng ở bước đầu tiên không đạt.
+
+1. Xác minh `X-Internal-Api-Key`. Thiếu, sai, rỗng hoặc lặp header trả 401.
+2. Kiểm tra service được gọi đúng method và path. Thiếu quyền trả 403, kể cả khi request mang JWT ADMIN hợp lệ.
+3. Với hai PATCH, kiểm tra `X-Admin-Access-Token`, phiên và quyền ADMIN. Giữ kiểm tra lại actor sau khi khóa bản ghi.
+4. Kiểm tra dữ liệu đầu vào. Riêng introspection chỉ đọc và kiểm tra form sau khi xác thực và phân quyền service.
+5. Xử lý nghiệp vụ. Với introspection, bước này xác minh token người dùng, phiên và roles.
+
+Ví dụ, khóa sai kèm body sai trả 401. Borrow gọi PATCH trạng thái với khóa Borrow hợp lệ trả 403. Admin có khóa đúng quyền nhưng thiếu JWT actor nhận 401 với `WWW-Authenticate: Bearer`. Khi đã qua các bước xác thực và phân quyền, lỗi validation trả 400. [Bảng mã và header](http-errors.md#internal-key-errors)
+
+| Khóa đề xuất | Chiều gọi | Phạm vi tới User Service |
+| --- | --- | --- |
+| `GATEWAY_TO_USER_KEY` | Gateway → User | Introspection |
+| `BORROW_TO_USER_KEY` | Borrow → User | Introspection, tra cứu user và ví, giữ/hoàn/khấu trừ cọc |
+| `BOOK_TO_USER_KEY` | Book → User | Introspection và [tra cứu user để xét quyền đọc](../decisions/confirmed-decisions.md#book-service-reading) |
+| `ADMIN_TO_USER_KEY` | Admin → User | Introspection, tra cứu user và ví, quản trị và thống kê |
+
+### Danh sách 11 API nội bộ
+
+| Method và path | Service được gọi | Điều kiện bổ sung |
+| --- | --- | --- |
+| `POST /api/v1/internal/oauth2/introspect` | Gateway, Borrow, Book, Admin | [Form chứa token người dùng](sessions.md#introspect) sau bước xác thực service |
+| `GET /api/v1/internal/users/{id}` | Borrow, Book, Admin | [Thông tin tài khoản và hạng hiệu lực](#tra-cứu-user) |
+| `GET /api/v1/internal/users/{id}/wallet` | Borrow, Admin | [Hai số dư ví](internal-membership.md#internal-admin-wallet-get) |
+| `POST /api/v1/internal/wallet/hold` | Borrow | [Giữ cọc](user-wallet-deposits.md#deposit-hold) |
+| `POST /api/v1/internal/wallet/release` | Borrow | [Hoàn cọc](user-wallet-deposits.md#deposit-release) |
+| `POST /api/v1/internal/wallet/deduct` | Borrow | [Khấu trừ cọc](user-wallet-deposits.md#deposit-deduct) |
+| `GET /api/v1/internal/users` | Admin | [Danh sách tài khoản](#admin-read-access) |
+| `GET /api/v1/internal/stats/users` | Admin | [Thống kê người dùng](#admin-read-access) |
+| `GET /api/v1/internal/stats/membership-revenue` | Admin | [Doanh thu VIP](#admin-read-access) |
+| `PATCH /api/v1/internal/users/{id}/status` | Admin | [JWT actor Admin](#cập-nhật-trạng-thái) |
+| `PATCH /api/v1/internal/users/{id}/membership` | Admin | [JWT actor Admin](internal-membership.md#internal-admin-membership-patch) |
+
+Khi triển khai API Key, hai PATCH sẽ yêu cầu đồng thời hai header dưới đây. JWT actor gửi nguyên giá trị, không có tiền tố Bearer. Admin Service lấy JWT người quản trị đã xác minh để lập request nội bộ. User kiểm tra tài khoản ACTIVE, phiên còn hiệu lực, role ADMIN hiện tại và các điều kiện riêng của thao tác.
+
+```http
+X-Internal-Api-Key: <khoa_admin_goi_user>
+X-Admin-Access-Token: <jwt_nguoi_quan_tri>
+```
+
+### User gọi Admin và các chiều gọi khác
+
+Khi tạo đơn VIP, User gọi [GET /api/v1/internal/membership-packages/{packageId}](user-membership-purchases.md#membership-purchase-create) với `USER_TO_ADMIN_KEY` do Admin cấp. Đây là API của Admin. Client hiện chưa gửi khóa. Không chuyển khóa Admin gọi User sang chiều ngược lại.
+
+Ngoài phạm vi User Service, phương án LibHub đề xuất `BORROW_TO_BOOK_KEY` cho sách và tồn kho, `BORROW_TO_ADMIN_KEY` cho quy định mượn/phạt, `ADMIN_TO_BORROW_KEY` cho thống kê và tiền phạt, `ADMIN_TO_BOOK_KEY` cho thống kê nếu có. Mỗi bên cung cấp chỉ cấp khóa cho chiều gọi thực tế theo hợp đồng của mình. [Quản lý khóa](../guides/local-development.md#internal-key-setup)
 
 <a id="admin-read-access"></a>
 
@@ -24,7 +68,7 @@ Admin/Borrow/Book/Gateway vẫn có trách nhiệm nghiệp vụ như thiết k�
 
 [Quyết định ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis) chỉ bổ sung API đọc. Web/Android truy cập chức năng quản trị qua Admin Service. Admin Service kiểm tra quyền quản trị của người dùng rồi gọi User Service trong mạng nội bộ. Không công khai ba đường dẫn này cho client hoặc cho Admin đọc trực tiếp UserDB.
 
-Giai đoạn chức năng tiếp tục tin tưởng service gọi. Ba GET không yêu cầu User Bearer hoặc `X-Admin-Access-Token` ở User Service. Hai PATCH trạng thái và hội viên vẫn bắt buộc xác minh actor `ADMIN`. Khi triển khai Service JWT, áp dụng các quyền đích sau cho Admin Service.
+Giai đoạn chức năng tiếp tục tin tưởng service gọi. Ba GET không yêu cầu User Bearer hoặc `X-Admin-Access-Token` ở User Service. Hai PATCH trạng thái và hội viên vẫn bắt buộc xác minh actor `ADMIN`. Khi triển khai Internal API Key, áp dụng các quyền đích sau cho Admin Service.
 
 | API | Quyền đích, chưa thực thi |
 | --- | --- |
@@ -32,25 +76,9 @@ Giai đoạn chức năng tiếp tục tin tưởng service gọi. Ba GET không
 | [Thống kê người dùng và hội viên](internal-statistics.md#internal-user-statistics) | `stats:users:read` |
 | [Doanh thu hội viên](internal-statistics.md#internal-membership-revenue) | `stats:membership-revenue:read` |
 
-## Xác thực và phân quyền service
-
-Phần Service JWT/quyền service dưới đây là **thiết kế đích cho bước sau khi hoàn tất chức năng**. Trong giai đoạn chức năng, bỏ qua hai bước danh tính service/quyền service; kiểm tra actor Admin khi cần rồi xử lý nghiệp vụ. Giữ header X-Admin-Access-Token và xác minh actor ngay khi triển khai API trạng thái.
-
-Admin/Borrow tự ký Service JWT bằng khóa riêng được User Service tin cậy, gửi trong `Authorization: Bearer <service-jwt>`. Chưa chốt thuật toán, issuer/audience/subject, TTL, tập claim hoặc cách phân phối/rotation khóa; không mặc định RS256/5 phút hoặc các giá trị mẫu trong đề xuất đã hoãn.
-
-| Service | Quyền đã xác nhận |
-| --- | --- |
-| Borrow | users:read |
-| Admin | users:read, users:status:write và [quyền đích của ba GET cho Admin](#admin-read-access) |
-| Gateway | tokens:introspect |
-
-User Service giới hạn quyền theo service đã được tin cậy, không cho tự nâng quyền bằng scope trong JWT. Kiểm tra API nội bộ theo thứ tự danh tính service → quyền service → actor Admin khi cần → nghiệp vụ; trả lỗi ở bước đầu tiên không đạt. Cách biểu diễn claim quyền trong JWT vẫn chưa chốt. Introspection giữ lỗi/header riêng.
-
-[GET số dư ví](internal-membership.md#internal-admin-wallet-get) dành cho Admin và Borrow. GET user nội bộ vẫn trả thông tin tài khoản và hội viên, không kèm số dư. [Tên quyền đọc ví trong Service JWT](../decisions/open-decisions.md#internal-membership-pending) còn chờ xác nhận.
-
 ## Tra cứu user
 
-**IMPLEMENTED ngày 2026-11-15, mở rộng hội viên ngày 2026-12-03.** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow Service, Book Service và Admin Service. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. `ServiceJwt` và `users:read` trong OpenAPI mô tả hợp đồng đích của bước bảo mật service.
+**IMPLEMENTED ngày 2026-11-15, mở rộng hội viên ngày 2026-12-03.** [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) phục vụ Borrow Service, Book Service và Admin Service. Runtime mặc định tin tưởng service gọi theo quyết định ngày 2026-11-10. `InternalApiKey` và `users:read` trong OpenAPI mô tả hợp đồng đích của bước bảo mật service.
 
 `internal.web.InternalUserController` nhận ID integer dương/int32, trả `ApiResponse<InternalUserSummary>` với `USER_GET_SUCCESS`. DTO có `id`, `userName`, `fullName`, `status`, `roles`, `membershipTier` và `vipExpiredAt`. Role hiện tại lấy từ database theo tên tăng dần, mảng rỗng trả `[]`. User không tồn tại trả 404 `USER_NOT_FOUND`. ID không dương trả 400 `VALIDATION_ERROR` với `OUT_OF_RANGE`. ID sai kiểu hoặc vượt int32 dùng `TYPE_MISMATCH`.
 
@@ -62,7 +90,7 @@ Chain stateless riêng khớp đúng mẫu /api/v1/internal/users/{id}, bỏ qua
 
 API trả cả user BANNED để service gọi tự kiểm tra nghiệp vụ. HTTP 200 chỉ xác nhận tra cứu thành công, không bảo đảm đủ điều kiện mượn. Borrow Service chịu trách nhiệm kiểm tra điều kiện nghiệp vụ từ status/roles và dữ liệu thuộc phạm vi của mình.
 
-[Book Service phụ trách đọc sách điện tử](../decisions/confirmed-decisions.md#book-service-reading). Book Service đối chiếu `status` và `membershipTier` với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. Luồng này không cần số dư ví. [Quyền Service JWT của Book Service](../decisions/open-decisions.md#internal-membership-pending) còn chờ chốt.
+[Book Service phụ trách đọc sách điện tử](../decisions/confirmed-decisions.md#book-service-reading). Book Service đối chiếu `status` và `membershipTier` với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. Luồng này không cần số dư ví. [
 
 [Quy tắc tra cứu hội viên và thiết kế API quản trị ví/hội viên](internal-membership.md) được duy trì tại tài liệu hội viên nội bộ.
 
@@ -80,9 +108,9 @@ Trạng thái trùng trả 200 USER_STATUS_UPDATE_SUCCESS/data gồm id/status, 
 
 UserStatusAudit ghi log sau commit, kể cả thao tác cùng trạng thái: actor, target, before/after, thời gian UTC và requestId UUID server tạo. service=UNVERIFIED_INTERNAL_CALLER, serviceAuthenticated=false; không coi thông tin này là danh tính Admin Service đã xác thực. Không ghi JWT/hash/secret; lỗi log không thay kết quả commit. Không có outbox/bảng audit hoặc bảo đảm log nguyên tử/bền vững; Admin Service vẫn chịu trách nhiệm audit yêu cầu/kết quả và đối soát timeout.
 
-InternalUserStatusServiceTests/HttpTests/IntegrationTests kiểm tra hợp đồng, actor, rollback cả COMMIT, cạnh tranh khóa/login/refresh và actor mất hiệu lực lúc chờ khóa. Nhóm tích hợp chỉ chạy trên UserDB_test, RSA tạm, dọn fixture theo ID. Kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có). Giữ Service JWT/users:status:write trong hợp đồng đích cho bước bảo mật service sau.
+InternalUserStatusServiceTests/HttpTests/IntegrationTests kiểm tra hợp đồng, actor, rollback cả COMMIT, cạnh tranh khóa/login/refresh và actor mất hiệu lực lúc chờ khóa. Nhóm tích hợp chỉ chạy trên UserDB_test, RSA tạm, dọn fixture theo ID. Kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có).
 
-**Thiết kế đích sau khi bổ sung xác thực service:** [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) yêu cầu Service JWT của Admin Service với quyền users:status:write và access token quản trị viên trong `X-Admin-Access-Token`. User Service xác minh user token, phiên, user ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role tự khai thay bằng chứng này. Admin Service khởi xướng và điều phối.
+**Thiết kế đích sau khi bổ sung xác thực service:** [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) yêu cầu `X-Internal-Api-Key` của Admin Service với quyền users:status:write và access token quản trị viên trong `X-Admin-Access-Token`. User Service xác minh user token, phiên, user ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role tự khai thay bằng chứng này. Admin Service khởi xướng và điều phối.
 
 Chính sách [khóa/mở khóa](../decisions/confirmed-decisions.md#account-lifecycle) đã chốt. Ghi trạng thái và thu hồi phiên/token khi khóa phải cùng [transaction](../design/requirements.md#ranh-giới-transaction); mở khóa không phục hồi phiên/token cũ. Theo thiết kế introspection, access token của phiên bị thu hồi bị từ chối ở lần kiểm tra sau commit, không cam kết hủy request đã qua kiểm tra.
 
@@ -98,9 +126,9 @@ Timeout chưa xác định được kết quả commit: Admin đọc lại user 
 
 | Nhóm vấn đề | Cần chốt/đáp ứng trước triển khai |
 | --- | --- |
-| Danh tính và quyền | Giai đoạn chức năng mặc định tin tưởng service, vẫn xác minh actor theo Q14; chốt [Q03](../decisions/open-decisions.md#q03)/[Q11a](../decisions/open-decisions.md#q11a) trước bước bổ sung Service JWT sau khi hoàn tất chức năng |
-| HTTP | Áp dụng [schema JSON](json-schema.md) và [HTTP/lỗi](http-errors.md), gồm lỗi service/actor ngày 2026-10-31; Q09 chỉ còn tình huống/mã ngoài danh mục |
+| Danh tính và quyền | Áp dụng [bảng quyền](#internal-key-access) và giữ kiểm tra actor theo Q14. |
+| HTTP | Áp dụng [schema JSON](json-schema.md), [mã lỗi và header](http-errors.md#internal-key-errors) cùng [quy tắc xử lý của bên gọi](sessions.md#introspection-caller-errors). |
 | Retry và cạnh tranh | [Q10 đã chốt](../decisions/confirmed-decisions.md#admin-status-contract): trạng thái đích, tuần tự hóa theo user, đối soát timeout, audit và cấm khóa ADMIN; không bảo đảm exactly-once |
 | Dữ liệu | Các writer trạng thái/login/refresh/password/thu hồi phải giữ [tính nhất quán](../design/requirements.md#tính-nhất-quán-khi-có-request-đồng-thời); không ghi trực tiếp UserDB từ service khác |
 
-Kế hoạch kiểm thử khi được yêu cầu code chức năng: gọi nội bộ không có Service JWT, actor Admin thiếu/sai/không đủ quyền vẫn bị từ chối, user không tồn tại, tra cứu BANNED, khóa/mở khóa lặp, cạnh tranh khóa với login/refresh, không phục hồi phiên/token và introspection sau thu hồi. Kiểm thử danh tính/quyền service và chặn caller không được phép được thực hiện ở bước bổ sung Service JWT sau khi hoàn tất chức năng. Kiểm thử API quản lý role thuộc phiên bản mở rộng. Các ca GET user nội bộ đã có kiểm thử ngày 2026-11-15. PATCH trạng thái đã có kiểm thử ngày 2026-11-17; các ca Service JWT tiếp tục là kế hoạch.
+Xem [kế hoạch kiểm thử tích hợp](../guides/development.md#internal-key-tests) cho bước triển khai API Key. Các kiểm thử hiện tại xác nhận hành vi trong giai đoạn tin tưởng service.

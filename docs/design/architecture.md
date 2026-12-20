@@ -4,7 +4,7 @@ Tài liệu mô tả ranh giới giữa User Service, Gateway, Admin, Borrow, Bo
 
 ## Ranh giới trách nhiệm
 
-**Thứ tự triển khai chốt ngày 2026-11-10:** [các service mặc định tin tưởng nhau khi code chức năng](../decisions/confirmed-decisions.md#deferred-service-auth), tạm chưa xác thực danh tính/quyền service cho Admin/Borrow/Book/Gateway. Bổ sung Service JWT sau khi hoàn tất tất cả chức năng; các yêu cầu xác thực service bên dưới là kiến trúc đích của bước sau. User JWT, phiên, ownership và actor ADMIN vẫn áp dụng. Đợt UC02 đã bổ sung nền tảng user security; Service JWT tiếp tục hoãn; GET user nội bộ và introspection đã triển khai ngày 2026-11-15, PATCH trạng thái đã triển khai ngày 2026-11-17.
+**Trạng thái 2026-12-20.** [Phương án xác thực](../decisions/confirmed-decisions.md#internal-api-key) đã chốt. Runtime hiện kiểm tra user, phiên, quyền sở hữu và actor Admin theo từng API. Chưa có kiểm tra khóa liên dịch vụ.
 
 Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài khoản và giới hạn chức năng được duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#phạm-vi); tra cứu HTTP tại [bản đồ API](../api/README.md).
 
@@ -14,7 +14,7 @@ Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài kho�
 | User Service | Lưu tài khoản, role, liên kết đăng nhập, hash token và mã xác minh | Migration V1–V6 có trong repo; V6 đã áp dụng vào database dự án theo xác nhận của chủ dự án ngày 2026-10-25; xem [mô hình dữ liệu](data-model.md#migration-v6-quản-lý-phiên) |
 | Admin Service | Khởi xướng và điều phối khóa, mở khóa/kích hoạt lại | Chủ dự án xác nhận |
 | User Service | Cập nhật trạng thái tài khoản theo yêu cầu của Admin Service và xác minh actor `ADMIN` | [PATCH trạng thái hiện hành](../api/internal-integration.md#cap-nhat-trang-thai-implementation) |
-| Gateway | Xác thực request người dùng qua introspection và định tuyến tới service đích | Dùng Service JWT riêng gọi User Service; chưa triển khai |
+| Gateway | Xác minh JWT, gọi introspection, kiểm tra quyền theo tuyến và chuyển tiếp JWT gốc | Dùng khóa riêng để gọi User trong thiết kế đích |
 | Borrow Service | Kiểm tra điều kiện nghiệp vụ mượn từ thông tin user nhận được | Excel Sheet1 hàng 18 |
 | Web/Android | Gọi API người dùng, giữ/xóa token theo luồng đăng nhập | Thiết kế nguồn; cách lưu token chưa chốt |
 | Google | Cung cấp danh tính đăng nhập ngoài | UC08 |
@@ -29,21 +29,25 @@ Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài kho�
 | **Borrow Service** | Dùng trạng thái user và hạng hội viên để áp dụng quy định mượn, tính cọc và phí. Có thể [tra cứu số dư ví](../api/internal-membership.md#internal-admin-wallet-get) qua cùng API với Admin. Gọi User Service để giữ, hoàn hoặc khấu trừ cọc theo trạng thái phiếu. [Hợp đồng cọc](../api/user-wallet-deposits.md) |
 | **Book Service** | Quản lý danh mục sách và [chức năng đọc sách điện tử](../decisions/confirmed-decisions.md#book-service-reading). Đối chiếu trạng thái tài khoản và hạng hội viên hiệu lực với `AccessLevel` của sách để quyết định quyền đọc toàn bộ hoặc đọc thử. [Tra cứu hội viên](../api/internal-membership.md#internal-membership-get) |
 
-Nạp ví và mua/gia hạn VIP dùng chung VNPAY Sandbox và [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn). User Service lấy điều kiện gói từ Admin lúc tạo đơn và lưu giá/thời hạn theo đơn. Cấu hình môi trường, phối hợp triển khai Admin, báo cáo tổng cọc và các quyền còn lại theo [quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending).
+Nạp ví và mua/gia hạn VIP dùng chung VNPAY Sandbox và [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn). User Service lấy điều kiện gói từ Admin lúc tạo đơn và lưu giá/thời hạn theo đơn. Cấu hình môi trường, phối hợp triển khai Admin và báo cáo tổng cọc theo [quyết định còn mở](../decisions/open-decisions.md#user-wallet-pending).
 
 Theo [thiết kế ba GET cho Admin](../api/README.md#admin-reads), User Service đã hỗ trợ lọc và phân trang tài khoản. Hai API thống kê tổng hợp số liệu người dùng, hội viên và doanh thu VIP từ UserDB trong transaction chỉ đọc. Admin Service gọi riêng từng API và ghép kết quả với dữ liệu từ Book và Borrow để hiển thị Dashboard. Nếu một nguồn lỗi, Admin vẫn có thể hiển thị các nhóm đã tải được.
 
 ## Luồng tích hợp mục tiêu
 
-Sơ đồ dưới đây mô tả luồng tài khoản V1 và tích hợp Gateway ở kiến trúc mục tiêu.
+Luồng đích cho Web, Android và các service khi xử lý request bảo vệ.
 
 ```mermaid
 flowchart LR
     Client[Web / Android] --> Gateway[API Gateway]
-    Gateway -->|Introspection và route người dùng| User[User Service]
-    Admin[Admin Service] -->|API nội bộ cập nhật trạng thái| User
-    Borrow[Borrow Service] -->|API nội bộ tra cứu user| User
-    Book[Book Service] -->|Tra cứu trạng thái tài khoản và hạng hội viên| User
+    Gateway -->|Introspection và API người dùng| User[User Service]
+    Gateway -->|JWT gốc| Admin[Admin Service]
+    Gateway -->|JWT gốc| Borrow[Borrow Service]
+    Gateway -->|JWT gốc| Book[Book Service]
+    Admin -->|Introspection và quản trị| User
+    Borrow -->|Introspection và nghiệp vụ cọc| User
+    Book -->|Introspection và tra cứu hội viên| User
+    User -->|Lấy gói VIP| Admin
     User --> DB[(PostgreSQL UserDB)]
     Client --> Google[Google Identity]
     Google -->|ID Token qua client| Client
@@ -52,7 +56,12 @@ flowchart LR
 
 Thiết kế tích hợp dùng API User Service để truy cập dữ liệu user. Không có hợp đồng cho phép Admin Service hoặc Borrow Service ghi trực tiếp UserDB. API nội bộ vẫn phải xác thực và phân quyền; tiền tố `/internal` tự nó không tạo ra bảo vệ.
 
-Các hợp đồng V1 đã chốt gồm [xác thực service và actor Admin](../decisions/confirmed-decisions.md#internal-service-auth), [SMTP sau commit](../decisions/confirmed-decisions.md#otp-email-delivery), [retry, cạnh tranh và audit trạng thái](../decisions/confirmed-decisions.md#admin-status-contract) và [user access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair). Cấu hình Service JWT thuộc [giai đoạn bổ sung xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth).
+1. Web và Android chỉ gọi Gateway. Gateway tách tuyến công khai, tuyến bảo vệ và tuyến nội bộ. Chặn truy cập công khai tới `/api/v1/internal/**`, loại header nội bộ và header tự khai danh tính từ client. Cấu hình CORS, giới hạn tần suất, timeout và TLS.
+2. Với tuyến bảo vệ, Gateway xác minh chữ ký và claims theo [Q14](../decisions/confirmed-decisions.md#access-token-key-pair), gọi [introspection](../api/sessions.md#introspect) và kiểm tra role theo tuyến. Gateway chuyển tiếp JWT gốc trong `Authorization: Bearer <access_token>`.
+3. Borrow, Book và Admin xác minh JWT độc lập và gọi lại introspection bằng [khóa riêng](../api/internal-integration.md#internal-key-access). Trước khi xử lý nghiệp vụ, mỗi service kiểm tra roles hiện tại và quyền sở hữu tài nguyên. User kiểm tra phiên trực tiếp trong UserDB.
+4. Một request bảo vệ đến Borrow, Book hoặc Admin có thể cần hai lượt introspection. Không cache active. Đặt timeout hữu hạn, theo dõi độ trễ và tránh retry vô hạn. Theo [P05](../api/sessions.md#introspection-caller-errors), trả 503 cho frontend khi introspection gặp lỗi khóa, quyền service, lỗi 500/503 hoặc timeout. Giữ phiên client. Token người dùng mất hiệu lực dẫn đến 401, người dùng hợp lệ thiếu quyền nhận 403.
+
+Giữ ngoại lệ cho API công khai, gồm đăng nhập, đăng ký, Google và khôi phục mật khẩu. Refresh và logout dùng refresh token trong JSON. [IPN VNPAY](../api/user-wallet-topups.md#wallet-topup-adapter) nhận callback đã ký từ cổng thanh toán, dùng JSON riêng và không yêu cầu User JWT hay khóa liên dịch vụ. Giữ nguyên [quy tắc SMTP](../decisions/confirmed-decisions.md#otp-email-delivery) và [audit, retry](../decisions/confirmed-decisions.md#admin-status-contract).
 
 ## Hiện trạng kỹ thuật
 

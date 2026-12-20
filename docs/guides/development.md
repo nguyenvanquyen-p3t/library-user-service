@@ -9,7 +9,7 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 ## Quy trình thay đổi
 
 1. Đọc [kiến trúc](../design/architecture.md), [quyết định đã xác nhận](../decisions/confirmed-decisions.md) và use case liên quan. Hiện 20/20 API V1 đã triển khai, gồm hai phần mở rộng GET hồ sơ và GET user nội bộ. Xem [trạng thái các API Wallet](../api/README.md#user-wallet-design) và [schema V7–V9](../design/data-model.md#user-wallet-schema). Hỏi chủ dự án trước khi giải quyết yêu cầu chưa rõ.
-2. Tra cứu operation tại [bản đồ API](../api/README.md) và bản hiện hành được liên kết; [source-catalog.md](../api/source-catalog.md) chỉ để truy vết Excel. Chốt các mục `PENDING DECISION` liên quan trước khi tích hợp; riêng cấu hình Service JWT (`Q03`/`Q11a`) chốt ở bước sau khi hoàn tất chức năng theo quyết định ngày 2026-11-10.
+2. Tra cứu operation tại [bản đồ API](../api/README.md) và bản hiện hành được liên kết; [source-catalog.md](../api/source-catalog.md) chỉ để truy vết Excel. Chốt các mục `PENDING DECISION` liên quan trước khi tích hợp. Xem [phương án xác thực đã chốt](../decisions/confirmed-decisions.md#internal-api-key).
 3. Khi được yêu cầu triển khai, viết code và kiểm thử hành vi; thêm migration mới nếu cần thay schema đã chia sẻ (không sửa migration đã áp dụng). Giữ transaction tách khỏi HTTP, không trả entity chứa hash và khóa cùng bản ghi user để tuần tự với các writer hiện có (xem [foundation.md](../design/foundation.md) và [requirements.md](../design/requirements.md#ranh-giới-transaction)).
 4. Với yêu cầu docs-only, chỉ sửa và kiểm tra tài liệu (link, anchor, JSON, OpenAPI). Không chạy migration hay đụng database không cần thiết.
 5. Cập nhật hiện trạng tại [docs/README.md](../README.md), bổ sung mốc mới vào [changelog.md](../changelog.md) và ghi rõ các kiểm tra thực sự đã chạy.
@@ -17,6 +17,8 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 ## Kiểm thử hiện có
 
 ### Kết quả kiểm thử mới nhất
+
+**2026-12-20 — Hợp đồng lỗi API Key.** `ApiDocumentationTests` đạt 16/16, không lỗi hoặc bỏ qua. Chạy riêng bằng Maven Wrapper ngoại tuyến, Java 25, không dùng DB. Đã kiểm tra OpenAPI cho [P01–P03](../api/http-errors.md#internal-key-errors), gồm challenge của khóa và JWT actor cùng JSON riêng của introspection. Các ca [kiểm thử xử lý request và Gateway](#internal-key-tests) vẫn là kế hoạch.
 
 <a id="admin-statistics-tests"></a>
 
@@ -162,7 +164,18 @@ Theo [P01–P07](../decisions/confirmed-decisions.md#admin-statistics-decisions)
 
 **Tích hợp thanh toán Sandbox xuyên suốt.** Kiểm tra [nạp ví bằng thẻ NCB](local-development.md#wallet-topup-demo-check) độc lập với Admin. Khi [thử mua/gia hạn VIP](local-development.md#mua-và-gia-hạn-vip), cần thêm API lấy gói từ Admin Service.
 
-Theo [quyết định ngày 2026-11-10](../decisions/confirmed-decisions.md#deferred-service-auth), các bài test danh tính/quyền service bằng **Service JWT** (thiếu/sai/hết hạn Service JWT, kiểm tra quyền `users:read`, `users:status:write`, `tokens:introspect`, chặn caller trái phép) và kiểm thử **API Gateway** thuộc bước bổ sung bảo mật service sau khi hoàn tất chức năng.
+<a id="internal-key-tests"></a>
+
+### Kế hoạch kiểm thử Internal API Key và Gateway
+
+Đây là các ca cần chạy khi triển khai, tách khỏi kiểm thử đặc tả OpenAPI.
+
+- Đối chiếu [P01–P04](../api/http-errors.md#internal-key-errors) trên [11 API nội bộ](../api/internal-integration.md#internal-key-access). Kiểm tra thiếu khóa, khóa sai, rỗng, lặp và khóa ngoài phạm vi. Xác nhận mã lỗi, JSON, `Cache-Control` và đúng challenge. Thử đồng thời khóa sai, actor sai và body sai để xác nhận ưu tiên lỗi.
+- Kiểm tra cả hai PATCH với khóa Admin và JWT actor. Thử thiếu actor, phiên bị thu hồi, mất role ADMIN và mất hiệu lực trong lúc chờ khóa. Kiểm tra User lấy gói VIP bằng đúng khóa chiều User → Admin.
+- Kiểm tra Gateway và ba service xác minh JWT, gọi introspection độc lập và không cache active. Theo [P05](../api/sessions.md#introspection-caller-errors), kiểm tra 401/403 do service, 500/503 và timeout đều dẫn đến 503 cho frontend, không refresh hoặc đăng xuất. Kiểm tra riêng `active: false` dẫn đến 401 và user hợp lệ thiếu quyền nhận 403. Thử quyền theo tuyến, ownership, chặn route nội bộ và loại header do client tự khai.
+- Hồi quy các API công khai, refresh/logout khi access token hết hạn và IPN VNPAY có chữ ký. Kiểm tra log không chứa token hoặc khóa.
+
+### Hồi quy ví và VIP
 
 GET lịch sử ví và ba API giữ/hoàn/khấu trừ cọc đã có kiểm thử tích hợp trên PostgreSQL thật, gồm snapshot danh sách, ownership, khóa ví, idempotency, rollback và cạnh tranh. Hai phần mở rộng GET đã kiểm tra hạng VIP hiệu lực tại biên hết hạn. Các kết quả đã chạy nằm ở [mục kiểm thử hiện có](#kiểm-thử-hiện-có).
 

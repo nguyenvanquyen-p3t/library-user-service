@@ -4,6 +4,35 @@ Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngà
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
 
+<a id="internal-api-key"></a>
+
+## Xác thực và phân quyền LibHub — chốt ngày 2026-12-20
+
+Chủ dự án yêu cầu áp dụng các quyết định trong `LibHub_Co_che_xac_thuc.docx` (mục 1–10) vào tài liệu. **Q03 và Q11a chuyển sang Internal API Key.** Quyết định này thay phương án Service JWT, yêu cầu không dùng API Key ngày 2026-11-10 và phần lỗi xác thực service cũ của Q09. Các mục cũ bên dưới giữ nguyên để truy vết. Không còn cần chọn bên phát, thuật toán, claim, TTL hay khóa cho Service JWT.
+
+- **Người dùng (Q04/Q14).** User Service là bên duy nhất ký JWT RS256. Giữ cặp khóa, claims, thời hạn, phiên, rotation và thu hồi hiện có. Đọc roles hiện tại từ UserDB. Gateway chuyển tiếp JWT gốc sau kiểm tra quyền theo tuyến. Borrow, Book và Admin tự xác minh lại JWT, gọi introspection bằng khóa riêng và kiểm tra quyền nghiệp vụ cùng quyền sở hữu. User kiểm tra phiên trong nội bộ. Không cache kết quả active.
+- **Service (Q03/Q11a).** Bên cung cấp API cấp khóa ngẫu nhiên 256 bit riêng cho từng chiều gọi. Bên gọi gửi `X-Internal-Api-Key`. Bên nhận xác định service, giới hạn HTTP method và path, mặc định từ chối. Gateway, Borrow, Book và Admin được gọi introspection. Hai PATCH quản trị vẫn yêu cầu thêm JWT của actor trong `X-Admin-Access-Token` và kiểm tra lại sau khóa. [Bảng quyền](../api/internal-integration.md#internal-key-access)
+- **Lỗi (Q09).** Thiếu hoặc sai khóa trả 401, khóa hợp lệ thiếu quyền trả 403, kể cả tại introspection. Phụ thuộc xác thực tạm thời không khả dụng trả 503. Giữ JSON riêng của introspection, trong đó token người dùng không hợp lệ trả 200 với `active: false`. [HTTP/lỗi](../api/http-errors.md#introspection-errors) · [P01–P05 đã chốt](#internal-key-errors)
+- **Triển khai.** Dùng TLS 1.2 trở lên, hạn chế truy cập trực tiếp và giữ bí mật ngoài mã nguồn. [Kiến trúc](../design/architecture.md#luồng-tích-hợp-mục-tiêu) · [Bàn giao khóa](../guides/local-development.md#internal-key-setup)
+
+**Trạng thái khi chốt.** 34 API đã có nghiệp vụ. Xác thực service bằng API Key chưa triển khai. Runtime vẫn tin tưởng service gọi, kiểm tra user, phiên và actor theo từng API. Đợt này chỉ cập nhật hợp đồng và tài liệu.
+
+<a id="internal-key-errors"></a>
+
+## Q09 — Xử lý lỗi Internal API Key, chốt P01–P05 ngày 2026-12-20
+
+Chủ dự án đã duyệt cả năm quyết định bổ sung cho [phương án xác thực LibHub](#internal-api-key). Phần lỗi API Key của Q09 đã đóng. Hợp đồng dưới đây áp dụng khi bổ sung xác thực service. Runtime hiện vẫn tin tưởng service gọi.
+
+| Mã | Quyết định |
+| --- | --- |
+| P01 | [10 API nội bộ dùng envelope](../api/http-errors.md#internal-key-errors) phân biệt thiếu khóa với khóa sai, rỗng hoặc lặp. Bổ sung duy nhất `INTERNAL_API_KEY_INVALID` vào danh mục lỗi của hợp đồng. Giữ các mã của actor Admin. |
+| P02 | [Introspection](../api/http-errors.md#introspection-errors) dùng JSON riêng. Lỗi khóa trả 401 `invalid_client`, thiếu quyền trả 403 `insufficient_scope`. Với request hợp lệ, token người dùng mất hiệu lực trả 200 và `active: false`. |
+| P03 | [Header xác thực](../api/http-errors.md#internal-key-errors) phân biệt 401 do khóa service với 401 do JWT người dùng hoặc actor. Không gửi `WWW-Authenticate` cho 403, 503. |
+| P04 | [Thứ tự kiểm tra](../api/internal-integration.md#internal-key-order) trên đúng API nội bộ là khóa → quyền theo method/path → actor nếu cần → validation → nghiệp vụ. Trả lỗi đầu tiên. |
+| P05 | [Gateway và service gọi introspection](../api/sessions.md#introspection-caller-errors) trả 503 cho frontend khi xác thực service thất bại, introspection lỗi 500/503 hoặc timeout. Giữ phiên client. Chỉ xử lý 401 do token người dùng theo luồng xác thực người dùng. |
+
+Không ghi khóa, JWT, hash hoặc secret vào log. Các lựa chọn mã lỗi và scheme `ApiKey` là quy ước của LibHub. Không thay đổi JWT người dùng, nghiệp vụ, endpoint hoặc schema DB.
+
 <a id="admin-statistics-decisions"></a>
 
 ## Thống kê cho Admin — chốt P01–P07 ngày 2026-12-16

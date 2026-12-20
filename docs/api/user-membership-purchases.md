@@ -8,7 +8,7 @@ User Service sở hữu đơn `MembershipPurchases`, Admin Service sở hữu g�
 
 ## Hợp đồng lấy gói từ Admin — P01
 
-User Service gọi **Admin Service**: `GET /api/v1/internal/membership-packages/{packageId}`. Endpoint này thuộc Admin, không tính vào số API của User Service; Service JWT tiếp tục hoãn trong giai đoạn chức năng. Response dùng envelope chung với `data` đủ bốn trường không null:
+User Service gọi **Admin Service**: `GET /api/v1/internal/membership-packages/{packageId}`. Endpoint này thuộc Admin, không tính vào số API của User Service. Client hiện chưa gửi khóa. [Thiết kế đích](internal-integration.md#internal-key-access) dùng `X-Internal-Api-Key` với `USER_TO_ADMIN_KEY` do Admin cấp. Response dùng envelope chung với `data` đủ bốn trường không null:
 
 ```json
 {

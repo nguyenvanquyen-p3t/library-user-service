@@ -66,6 +66,31 @@ class ApiDocumentationTests {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Test void documentsInternalKeyAndActorAuthenticationErrors() throws Exception {
+        var document = mapper.readTree(get("/v3/api-docs").body());
+        var responses = document.at("/components/responses");
+        String challenge = "ApiKey realm=\"libhub-internal\"";
+        var service = responses.path("GetInternalUserError401");
+        assertThat(service.at("/headers/WWW-Authenticate/schema/enum/0").asText()).isEqualTo(challenge);
+        assertThat(mapper.treeToValue(service.at("/content/application~1json/schema/allOf/1/properties/messageCode/enum"),
+                String[].class)).containsExactlyInAnyOrder("AUTHENTICATION_REQUIRED", "INTERNAL_API_KEY_INVALID");
+        var admin = responses.path("InternalAdminError401");
+        assertThat(mapper.treeToValue(admin.at("/headers/WWW-Authenticate/schema/enum"), String[].class))
+                .containsExactlyInAnyOrder(challenge, "Bearer");
+        assertThat(mapper.treeToValue(document.at("/components/schemas/InternalError401/properties/messageCode/enum"),
+                String[].class)).containsExactlyInAnyOrder("AUTHENTICATION_REQUIRED", "INTERNAL_API_KEY_INVALID", "ADMIN_ACTOR_INVALID");
+        for (String action : new String[]{"status", "membership"}) {
+            assertThat(document.at("/paths/~1api~1v1~1internal~1users~1{id}~1" + action + "/patch/responses/401/$ref").asText())
+                    .isEqualTo("#/components/responses/InternalAdminError401");
+        }
+        var introspection = document.at("/paths/~1api~1v1~1internal~1oauth2~1introspect/post/responses");
+        assertThat(introspection.at("/401/headers/WWW-Authenticate/schema/enum/0").asText()).isEqualTo(challenge);
+        assertThat(introspection.at("/401/content/application~1json/schema/properties/error/enum/0").asText()).isEqualTo("invalid_client");
+        assertThat(introspection.at("/403/content/application~1json/schema/properties/error/enum/0").asText()).isEqualTo("insufficient_scope");
+        assertThat(introspection.at("/403/headers").has("WWW-Authenticate")).isFalse();
+        assertThat(introspection.at("/503/headers").has("WWW-Authenticate")).isFalse();
+    }
+
     @Test void documentsBothStatisticsReportsAndTheirFutureIntervals() throws Exception {
         var document = mapper.readTree(get("/v3/api-docs").body());
         var schemas = document.at("/components/schemas");
@@ -75,7 +100,7 @@ class ApiDocumentationTests {
             assertThat(operation.path("operationId").asText()).isEqualTo(users
                     ? "getInternalUserStatistics" : "getInternalMembershipRevenueStatistics");
             assertThat(operation.path("x-required-service-permission").asText()).isEqualTo("stats:" + path + ":read");
-            assertThat(operation.at("/security/0").has("ServiceJwt")).isTrue();
+            assertThat(operation.at("/security/0").has("InternalApiKey")).isTrue();
             assertThat(operation.at("/security/0").has("AdminAccessToken")).isFalse();
             assertThat(operation.has("requestBody")).isFalse();
             var names = new HashSet<String>();
@@ -108,7 +133,7 @@ class ApiDocumentationTests {
         assertThat(operation.path("operationId").asText()).isEqualTo("listInternalUsers");
         assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(operation.path("x-required-service-permission").asText()).isEqualTo("users:list");
-        assertThat(operation.at("/security/0").has("ServiceJwt")).isTrue();
+        assertThat(operation.at("/security/0").has("InternalApiKey")).isTrue();
         assertThat(operation.at("/security/0").has("AdminAccessToken")).isFalse();
         assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "REPEATABLE_READ");
         assertThat(operation.has("requestBody")).isFalse();
@@ -140,7 +165,7 @@ class ApiDocumentationTests {
         assertThat(operation.path("operationId").asText()).isEqualTo("updateAdminUserMembership");
         assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         var security = operation.path("security").get(0);
-        assertThat(security.has("ServiceJwt")).isTrue(); assertThat(security.has("AdminAccessToken")).isTrue();
+        assertThat(security.has("InternalApiKey")).isTrue(); assertThat(security.has("AdminAccessToken")).isTrue();
         assertThat(operation.has("x-required-service-permission")).isFalse();
         assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "READER", "sau khóa");
         var schemas = document.path("components").path("schemas");
@@ -165,9 +190,9 @@ class ApiDocumentationTests {
         var operation = document.at("/paths/~1api~1v1~1internal~1users~1{id}~1wallet/get");
         assertThat(operation.path("operationId").asText()).isEqualTo("getAdminUserWallet");
         assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
-        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
         assertThat(operation.path("security").get(0).has("AdminAccessToken")).isFalse();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "Service JWT");
+        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
         assertThat(operation.has("requestBody")).isFalse();
         assertThat(operation.at("/responses/200/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/GetAdminUserWalletResponse");
@@ -229,22 +254,27 @@ class ApiDocumentationTests {
                 .path("content").path("application/json").path("schema").path("oneOf").size()).isEqualTo(3);
         assertThat(paths.path("/api/v1/auth/google/register").path("post").path("responses").path("201")
                 .path("headers").path("Cache-Control").path("schema").path("enum").get(0).asText()).isEqualTo("no-store");
+        var internalKey = document.at("/components/securitySchemes/InternalApiKey");
+        assertThat(internalKey.path("type").asText()).isEqualTo("apiKey");
+        assertThat(internalKey.path("in").asText()).isEqualTo("header");
+        assertThat(internalKey.path("name").asText()).isEqualTo("X-Internal-Api-Key");
         var adminSecurity = paths.path("/api/v1/internal/users/{id}/status").path("patch").path("security");
         assertThat(adminSecurity.size()).isEqualTo(1);
-        assertThat(adminSecurity.get(0).has("ServiceJwt")).isTrue();
+        assertThat(adminSecurity.get(0).has("InternalApiKey")).isTrue();
         assertThat(adminSecurity.get(0).has("AdminAccessToken")).isTrue();
         var internalUser = paths.path("/api/v1/internal/users/{id}").path("get");
-        assertThat(internalUser.path("security").get(0).has("ServiceJwt")).isTrue();
-        assertThat(internalUser.path("description").asText()).contains("mặc định tin tưởng", "Service JWT");
+        assertThat(internalUser.path("security").get(0).has("InternalApiKey")).isTrue();
+        assertThat(internalUser.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
         for (JsonNode response : internalUser.path("responses")) {
             var resolved = response.has("$ref") ? document.at(response.path("$ref").asText().substring(1)) : response;
             assertThat(resolved.path("headers").path("Cache-Control").path("schema").path("enum").get(0).asText()).isEqualTo("no-store");
         }
         var introspection = paths.path("/api/v1/internal/oauth2/introspect").path("post");
-        assertThat(introspection.path("security").get(0).has("ServiceJwt")).isTrue();
-        assertThat(introspection.path("description").asText()).contains("mặc định tin tưởng", "Service JWT");
+        assertThat(introspection.path("security").get(0).has("InternalApiKey")).isTrue();
+        assertThat(introspection.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
         assertThat(introspection.path("requestBody").path("content").has("application/x-www-form-urlencoded")).isTrue();
-        assertThat(introspection.path("responses").path("401").path("headers").has("WWW-Authenticate")).isTrue();
+        assertThat(introspection.path("responses").has("401")).isTrue();
+        assertThat(introspection.path("responses").has("403")).isTrue();
         for (JsonNode response : introspection.path("responses")) {
             assertThat(response.path("headers").has("Cache-Control")).isTrue();
         }
@@ -298,7 +328,7 @@ class ApiDocumentationTests {
         var document = mapper.readTree(response.body());
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1hold/post");
         assertThat(operation.path("operationId").asText()).isEqualTo("holdBorrowDeposit");
-        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
         assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "kiến trúc đích");
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)
@@ -322,7 +352,7 @@ class ApiDocumentationTests {
         var document = mapper.readTree(response.body());
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1release/post");
         assertThat(operation.path("operationId").asText()).isEqualTo("releaseBorrowDeposit");
-        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
         assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "kiến trúc đích");
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)
@@ -348,7 +378,7 @@ class ApiDocumentationTests {
         var document = mapper.readTree(response.body());
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1deduct/post");
         assertThat(operation.path("operationId").asText()).isEqualTo("deductBorrowDeposit", "getAdminUserWallet", "updateAdminUserMembership");
-        assertThat(operation.path("security").get(0).has("ServiceJwt")).isTrue();
+        assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)
                 .containsExactlyInAnyOrder("userId", "borrowReference", "operationKey", "amount");

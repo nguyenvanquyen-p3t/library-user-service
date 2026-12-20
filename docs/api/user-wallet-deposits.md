@@ -6,7 +6,7 @@ Borrow có thể dùng [GET số dư ví](internal-membership.md#internal-admin-
 
 ## Request và trách nhiệm của Borrow
 
-Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai chuỗi `borrowReference`, `operationKey` có ít nhất một ký tự khác khoảng trắng. Wallet kiểm tra khoản giữ thuộc ví của `userId`. `borrowReference` nhận diện phiếu và chỉ có một khoản giữ trong V7. `operationKey` nhận diện một thao tác riêng. Borrow lưu key cùng dữ liệu thao tác trước khi gọi hoặc tạo key ổn định từ một sự kiện đã lưu. Áp dụng [giai đoạn hoãn xác thực service](../decisions/confirmed-decisions.md#deferred-service-auth).
+Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai chuỗi `borrowReference`, `operationKey` có ít nhất một ký tự khác khoảng trắng. Wallet kiểm tra khoản giữ thuộc ví của `userId`. `borrowReference` nhận diện phiếu và chỉ có một khoản giữ trong V7. `operationKey` nhận diện một thao tác riêng. Borrow lưu key cùng dữ liệu thao tác trước khi gọi hoặc tạo key ổn định từ một sự kiện đã lưu. [Quyền của Borrow](internal-integration.md#internal-key-access)
 
 <a id="deposit-hold"></a>
 
@@ -31,7 +31,7 @@ Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai ch
 | Key đã dùng cho loại thao tác, user, phiếu hoặc số tiền khác | 409 `IDEMPOTENCY_CONFLICT` |
 | Số dư khả dụng thiếu | 409 `INSUFFICIENT_WALLET_BALANCE` |
 
-Các lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path. Service JWT trong đặc tả mô tả kiến trúc đích.
+Các lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path. Internal API Key trong đặc tả mô tả kiến trúc đích.
 
 Trong transaction `READ_COMMITTED`, service lấy khóa advisory theo `Source = BORROW` và `operationKey` rồi tra lịch sử. Với thao tác mới, khóa dòng ví, tạo khoản giữ theo ràng buộc duy nhất của `borrowReference`, kiểm tra số dư và ghi số dư cùng lịch sử. Trả kết quả sau commit. Lỗi làm rollback toàn bộ, kể cả khoản giữ vừa tạo.
 

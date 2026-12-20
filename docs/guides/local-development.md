@@ -58,6 +58,17 @@ Cũng có thể cung cấp các biến trên bằng biến môi trường của 
 
 `.gitignore` bỏ qua `.env` và các file `.env.*`, đồng thời cho phép chia sẻ `.env.example`. Chỉ điền giá trị mẫu vào `.env.example`. Quy tắc ignore không loại bỏ file đã được Git theo dõi; trong trường hợp đó cần bỏ theo dõi bằng `git rm --cached backend/.env` từ thư mục gốc dự án.
 
+<a id="internal-key-setup"></a>
+
+### Bàn giao khóa liên dịch vụ theo thiết kế ngày 2026-12-20
+
+**Chưa triển khai.** Các biến dưới đây là đề xuất cho [bảng quyền](../api/internal-integration.md#internal-key-access). Backend hiện chưa đọc, gửi hoặc xác minh các khóa này. Không cần tạo khóa để chạy phiên bản hiện tại.
+
+- User cấp riêng `GATEWAY_TO_USER_KEY`, `BORROW_TO_USER_KEY`, `BOOK_TO_USER_KEY`, `ADMIN_TO_USER_KEY`. Admin cấp `USER_TO_ADMIN_KEY` để User lấy gói VIP. Mỗi cặp bên gọi và bên nhận lưu cùng giá trị cho đúng chiều gọi.
+- Bên cung cấp sinh ngẫu nhiên 256 bit cho từng khóa. Trao đổi riêng qua kênh an toàn, cấu hình ngoài mã nguồn và kiểm tra thiếu cấu hình khi khởi động. Khi thay khóa, đồng bộ và khởi động lại hai bên. Chỉ gửi khóa liên quan, địa chỉ API và phạm vi được cấp. Không chia sẻ toàn bộ `.env`, ghi khóa/token vào log hoặc đưa vào client Web/Android.
+- User giữ riêng Private Key ký JWT. Gateway, Borrow, Book và Admin nhận `user-access-public.pem` chính thức cùng hợp đồng [JWT người dùng](../decisions/confirmed-decisions.md#access-token-key-pair). Nếu Private Key đã bị chia sẻ, thay cặp khóa và đồng bộ Public Key cùng `kid` trước tích hợp.
+- Dùng TLS 1.2 trở lên cho cả kết nối nội bộ. Hạn chế đường truy cập trực tiếp. Không công khai API nội bộ qua Gateway. Khi bổ sung cấu hình, `.env.example` chỉ chứa tên biến và ví dụ giả. Giữ file bí mật ngoài Git và thay khóa nếu đã lộ.
+
 ### Khóa HMAC cho OTP và đăng ký Google
 
 Trong `backend/.env`, dùng hai khóa độc lập, mỗi khóa gồm 32 byte ngẫu nhiên mã hóa Base64. Các instance cùng môi trường dùng chung giá trị của từng khóa. Giữ khóa qua các lần khởi động vì thay khóa sẽ làm mất hiệu lực OTP hoặc `registrationToken` đang lưu hành. Không đưa khóa, App Password, OTP hoặc token vào Git, log hay chat.
