@@ -2,7 +2,8 @@ package com.library.userservice.membership;
 
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.ApplicationException;
-import jakarta.annotation.PreDestroy;
+import com.library.userservice.security.InternalApiKeyAuthenticator;
+import com.library.userservice.security.InternalApiKeyProperties;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -12,67 +13,79 @@ import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLParameters;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.UriUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class AdminMembershipPackageClient {
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private final HttpClient http;
     private final JsonMapper mapper;
     private final String baseUrl;
+    private final String key;
 
-    public AdminMembershipPackageClient(JsonMapper mapper, @Value("${app.membership.purchase.admin-base-url:}") String baseUrl) {
-        this.mapper = mapper;
-        this.baseUrl = baseUrl;
+    @Bean
+    static HttpClient adminHttpClient() {
+        var tls = new SSLParameters();
+        tls.setProtocols(new String[] {"TLSv1.3", "TLSv1.2"});
+        return HttpClient.newBuilder().sslParameters(tls).connectTimeout(Duration.ofSeconds(2))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    public PackageTerms fetch(String packageId) {
-        var reply = request(packageId);
+    public AdminMembershipPackageClient(JsonMapper mapper, @Value("${app.membership.purchase.admin-base-url:}") String baseUrl,
+            InternalApiKeyProperties keys, HttpClient adminHttpClient) {
+        this.mapper = mapper;
+        this.http = adminHttpClient;
+        this.key = keys.userToAdmin();
+        this.baseUrl = validateBaseUrl(baseUrl);
+    }
+
+    private static String validateBaseUrl(String url) {
+        if (url.isBlank()) return "";
+        try {
+            var base = URI.create(url);
+            if ("https".equalsIgnoreCase(base.getScheme()) && base.getHost() != null
+                    && base.getRawUserInfo() == null && base.getRawQuery() == null && base.getRawFragment() == null)
+                return base.toASCIIString().replaceAll("/+$", "");
+        } catch (IllegalArgumentException ignored) {
+            // Không đưa URL cấu hình vào thông báo lỗi.
+        }
+        throw new IllegalStateException("ADMIN_SERVICE_BASE_URL phải là URL HTTPS hợp lệ");
+    }
+
+    public PackageTerms fetchVip() {
+        var reply = request();
         var body = parse(reply);
         var success = body.path("success");
-        var code = body.path("messageCode");
-        var data = body.path("data");
-        if (!success.isBoolean() || !code.isString() || !body.path("message").isString()) throw unavailable();
-        if (reply.statusCode() == 404 && !success.booleanValue() && data.isNull()
-                && "MEMBERSHIP_PACKAGE_NOT_FOUND".equals(code.stringValue())) {
+        if (reply.statusCode() == 404 && success.isBoolean() && !success.booleanValue()
+                && body.path("errorCode").isString() && "PACKAGE_NOT_FOUND".equals(body.path("errorCode").stringValue()))
             throw new ApplicationException(ErrorCode.MEMBERSHIP_PACKAGE_NOT_FOUND);
-        }
-        var id = data.path("packageId");
+
+        var data = body.path("data");
+        var tier = data.path("membershipTier");
         var price = data.path("price");
         var duration = data.path("durationDays");
-        var active = data.path("active");
-        if (reply.statusCode() != 200 || !success.booleanValue()
-                || !id.isString() || !packageId.equals(id.stringValue())
-                || !price.isString() || !price.stringValue().matches("[1-9][0-9]{0,18}")
-                || !duration.isIntegralNumber() || !duration.canConvertToInt() || duration.intValue() <= 0
-                || !active.isBoolean()) {
+        if (reply.statusCode() != 200 || !success.isBoolean() || !success.booleanValue()
+                || !tier.isString() || !"VIP".equals(tier.stringValue())
+                || !price.isIntegralNumber() || !price.canConvertToLong() || price.longValue() < 0
+                || !duration.isIntegralNumber() || !duration.canConvertToInt()
+                || duration.intValue() < 1 || duration.intValue() > 365)
             throw unavailable();
-        }
-        try {
-            return new PackageTerms(Long.parseLong(price.stringValue()), duration.intValue(), active.booleanValue());
-        } catch (NumberFormatException exception) {
-            throw unavailable();
-        }
+
+        return new PackageTerms(price.longValue(), duration.intValue());
     }
 
-    private HttpResponse<String> request(String packageId) {
+    private HttpResponse<String> request() {
         HttpRequest request;
         try {
-            var base = URI.create(baseUrl);
-            if (!("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
-                    || base.getHost() == null || base.getRawUserInfo() != null
-                    || base.getRawQuery() != null || base.getRawFragment() != null) {
-                throw unavailable();
-            }
-            String segment = UriUtils.encodePathSegment(packageId, StandardCharsets.UTF_8);
-            if (".".equals(segment) || "..".equals(segment)) segment = segment.replace(".", "%2E");
-            var url = URI.create(base.toASCIIString().replaceAll("/+$", "")
-                    + "/api/v1/internal/membership-packages/" + segment);
+            if (baseUrl.isEmpty() || key == null || key.isBlank()) throw unavailable();
+            var url = URI.create(baseUrl + "/api/v1/admin/packages/VIP");
             request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(3))
+                    .header(InternalApiKeyAuthenticator.HEADER, key)
                     .header("Accept", "application/json").GET().build();
         } catch (IllegalArgumentException exception) {
             throw unavailable();
@@ -106,10 +119,5 @@ public class AdminMembershipPackageClient {
         return new ApplicationException(ErrorCode.SERVICE_UNAVAILABLE);
     }
 
-    @PreDestroy
-    void close() {
-        http.close();
-    }
-
-    public record PackageTerms(long price, int durationDays, boolean active) {}
+    public record PackageTerms(long price, int durationDays) {}
 }

@@ -1,6 +1,9 @@
 package com.library.userservice.config;
 
 import com.library.userservice.common.api.ErrorCode;
+import com.library.userservice.security.InternalApiKeyAuthenticationFilter;
+import com.library.userservice.security.InternalApiKeyAuthenticator;
+import com.library.userservice.security.InternalApiKeyProperties;
 import com.library.userservice.security.SecurityErrorWriter;
 import com.library.userservice.security.IntrospectionProtocolFilter;
 import com.library.userservice.internal.web.IntrospectionController;
@@ -24,6 +27,8 @@ import com.library.userservice.wallet.web.WalletTopUpController;
 import com.library.userservice.membership.MembershipPurchaseController;
 import com.library.userservice.security.VnpayIpnProtocolFilter;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -37,7 +42,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
+@EnableConfigurationProperties(InternalApiKeyProperties.class)
 public class ApiSecurityConfiguration {
+    @Bean
+    InternalApiKeyAuthenticator internalKeys(InternalApiKeyProperties keys,
+            @Value("${app.membership.purchase.admin-base-url:}") String adminUrl) {
+        return new InternalApiKeyAuthenticator(keys, adminUrl);
+    }
+
     @Bean
     @Order(1)
     SecurityFilterChain vnpayIpnSecurityFilterChain(HttpSecurity http, JsonMapper mapper) throws Exception {
@@ -61,42 +73,54 @@ public class ApiSecurityConfiguration {
 
     @Bean
     @Order(3)
-    SecurityFilterChain introspectionSecurityFilterChain(HttpSecurity http, JsonMapper mapper) throws Exception {
-        // Chỉ hoãn Service JWT; user token trong form vẫn được xác minh đầy đủ ở service.
+    SecurityFilterChain introspectionSecurityFilterChain(HttpSecurity http, JsonMapper mapper,
+            InternalApiKeyAuthenticator keys, SecurityErrorWriter errors) throws Exception {
         return stateless(http).securityMatcher(IntrospectionController.PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                .addFilterBefore(new IntrospectionProtocolFilter(mapper), AnonymousAuthenticationFilter.class).build();
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .addFilterBefore(new InternalApiKeyAuthenticationFilter(keys, errors), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new IntrospectionProtocolFilter(mapper), InternalApiKeyAuthenticationFilter.class).build();
     }
 
     @Bean
     @Order(4)
-    SecurityFilterChain trustedInternalSecurityFilterChain(HttpSecurity http) throws Exception {
-        // Giai đoạn chức năng tin tưởng service gọi trên từng path đã duyệt.
+    SecurityFilterChain internalSecurityFilterChain(HttpSecurity http, InternalApiKeyAuthenticator keys,
+            SecurityErrorWriter errors) throws Exception {
         return stateless(http).securityMatcher(InternalUserListController.PATH, InternalUserController.PATH,
                         InternalStatisticsController.USERS_PATH, InternalStatisticsController.REVENUE_PATH,
                         InternalUserWalletController.PATH,
                         WalletDepositController.HOLD_PATH, WalletDepositController.RELEASE_PATH,
                         WalletDepositController.DEDUCT_PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .addFilterBefore(new InternalApiKeyAuthenticationFilter(keys, errors), AnonymousAuthenticationFilter.class).build();
     }
 
     @Bean
     @Order(5)
-    SecurityFilterChain internalUserStatusSecurityFilterChain(HttpSecurity http, AdminActorAuthenticator actors,
-            SecurityErrorWriter errors) throws Exception {
+    SecurityFilterChain internalAdminSecurityFilterChain(HttpSecurity http, InternalApiKeyAuthenticator keys,
+            AdminActorAuthenticator actors, SecurityErrorWriter errors) throws Exception {
         return stateless(http).securityMatcher(InternalUserStatusController.PATH, InternalUserMembershipController.PATH)
                 .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Cache-Control", "no-store")))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> errors.write(response, ErrorCode.AUTHENTICATION_REQUIRED))
                         .accessDeniedHandler((request, response, exception) -> errors.write(response, ErrorCode.ACCESS_DENIED)))
-                .addFilterBefore(new AdminActorAuthenticationFilter(actors, errors), AnonymousAuthenticationFilter.class).build();
+                .addFilterBefore(new AdminActorAuthenticationFilter(actors, errors), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new InternalApiKeyAuthenticationFilter(keys, errors), AdminActorAuthenticationFilter.class).build();
     }
 
     @Bean
     @Order(6)
+    SecurityFilterChain otherInternalPaths(HttpSecurity http, InternalApiKeyAuthenticator keys,
+            SecurityErrorWriter errors) throws Exception {
+        return stateless(http).securityMatcher("/api/v1/internal/**")
+                .authorizeHttpRequests(auth -> auth.anyRequest().denyAll())
+                .addFilterBefore(new InternalApiKeyAuthenticationFilter(keys, errors), AnonymousAuthenticationFilter.class).build();
+    }
+
+    @Bean
+    @Order(7)
     SecurityFilterChain userApiSecurityFilterChain(HttpSecurity http, UserAccessTokenService tokens,
             UserSessionAuthenticator sessions, SecurityErrorWriter errors) throws Exception {
         return stateless(http)

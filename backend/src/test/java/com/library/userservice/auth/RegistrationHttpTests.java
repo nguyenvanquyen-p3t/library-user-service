@@ -1,5 +1,6 @@
 package com.library.userservice.auth;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import static com.library.userservice.auth.web.RegistrationController.REGISTER_PATH;
 import static com.library.userservice.auth.web.RegistrationController.REQUEST_CODE_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(classes = RegistrationHttpTests.Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false"})
-class RegistrationHttpTests {
+class RegistrationHttpTests extends InternalServiceTestKeys {
     private static final String REQUEST_CODE = """
             {"userName":" Reader01 ","email":" READER@EXAMPLE.COM "}
             """;

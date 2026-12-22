@@ -1,7 +1,10 @@
 package com.library.userservice.membership;
 
 import com.library.userservice.common.api.ErrorCode;
+import com.library.userservice.common.api.FieldViolation;
 import com.library.userservice.common.exception.ApplicationException;
+import com.library.userservice.common.exception.RequestValidationException;
+import com.library.userservice.common.validation.ValidationCode;
 import com.library.userservice.membership.AdminMembershipPackageClient.PackageTerms;
 import com.library.userservice.membership.MembershipPurchaseRepository.Purchase;
 import com.library.userservice.security.UserPrincipal;
@@ -19,6 +22,7 @@ import com.library.userservice.wallet.persistence.VnpayPaymentRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -62,7 +66,10 @@ public class MembershipPurchaseService {
         var existing = purchases.findByKey(principal.userId(), key);
         if (existing.isPresent()) return replay(existing.get(), packageId);
 
-        var terms = admin.fetch(packageId);
+        // Đơn cũ có mã gói riêng vẫn được replay theo đúng key và mã đã lưu.
+        if (!"VIP".equals(packageId))
+            throw new RequestValidationException(List.of(new FieldViolation("packageId", ValidationCode.INVALID_VALUE)));
+        var terms = admin.fetchVip();
         return writeTransaction.execute(transaction -> insert(principal, packageId, key, terms, ip));
     }
 
@@ -77,7 +84,7 @@ public class MembershipPurchaseService {
             throw new ApplicationException(ErrorCode.ACCESS_DENIED);
         var existing = purchases.findByKey(user.getId(), key);
         if (existing.isPresent()) return replay(existing.get(), packageId);
-        if (!terms.active()) throw new ApplicationException(ErrorCode.MEMBERSHIP_PACKAGE_UNAVAILABLE);
+        if (terms.price() == 0) throw new ApplicationException(ErrorCode.MEMBERSHIP_PACKAGE_UNAVAILABLE);
         adapter.validatePaymentConfiguration();
         if (!adapter.amountAllowed(terms.price())) throw new ApplicationException(ErrorCode.SERVICE_UNAVAILABLE);
 

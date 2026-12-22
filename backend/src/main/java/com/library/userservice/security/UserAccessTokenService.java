@@ -32,7 +32,7 @@ import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
-/** Chỉ ký/xác minh user access token; không kiểm tra database hoặc Service JWT. */
+/** Chỉ ký/xác minh user access token; không kiểm tra database hoặc khóa liên dịch vụ. */
 public class UserAccessTokenService {
     private final UserAccessProperties properties;
     private final Clock clock;

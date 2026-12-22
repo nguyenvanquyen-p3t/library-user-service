@@ -134,6 +134,7 @@ class GoogleAuthTransactions {
     }
 
     private static void requireActive(User user) {
+        if (user.getStatus() == UserStatus.DELETED) throw new ApplicationException(ErrorCode.GOOGLE_TOKEN_INVALID);
         if (user.getStatus() != UserStatus.ACTIVE) throw new ApplicationException(ErrorCode.ACCOUNT_BANNED);
     }
 

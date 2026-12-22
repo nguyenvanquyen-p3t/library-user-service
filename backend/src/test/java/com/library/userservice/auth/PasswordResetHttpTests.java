@@ -1,5 +1,6 @@
 package com.library.userservice.auth;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import static com.library.userservice.auth.web.PasswordResetController.REQUEST_CODE_PATH;
 import static com.library.userservice.auth.web.PasswordResetController.RESET_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(classes = PasswordResetHttpTests.Application.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false"})
-class PasswordResetHttpTests {
+class PasswordResetHttpTests extends InternalServiceTestKeys {
     private static final String EMAIL_JSON = """
             {"email":" READER@EXAMPLE.COM "}
             """;

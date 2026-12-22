@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.internal.service.UserMembershipAudit;
 import com.library.userservice.security.*;
 import com.library.userservice.user.persistence.*;
@@ -66,7 +67,7 @@ class InternalUserMembershipIntegrationTests extends UserSecurityTestKeys {
         var summary = data(request("GET", "/api/v1/internal/users/" + reader.id(), null, null, null));
         assertThat(summary.path("membershipTier").asText()).isEqualTo("FREE");
         assertThat(summary.path("vipExpiredAt").asText()).isEqualTo(EXPIRY.toString());
-        verify(audit, times(7)).record(any(), eq(admin.id()), any(), any(), eq("Hỗ trợ"), any());
+        verify(audit, times(7)).record(eq(InternalService.ADMIN), any(), eq(admin.id()), any(), any(), eq("Hỗ trợ"), any());
     }
 
     @Test void onlyReaderRequiredAndBannedMultiRoleSelfAndAdminTargetsAreAllowed() throws Exception {
@@ -127,11 +128,11 @@ class InternalUserMembershipIntegrationTests extends UserSecurityTestKeys {
             var observer = new TransactionTemplate(transactions);
             observer.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             assertThat(observer.execute(tx -> user(reader.id())).get("MembershipTier")).isEqualTo("VIP");
-            assertThat(call.getArgument(4, String.class)).isEqualTo("Hỗ trợ");
+            assertThat(call.getArgument(5, String.class)).isEqualTo("Hỗ trợ");
             throw new IllegalStateException("private-membership-fixture");
-        }).when(audit).record(any(), eq(admin.id()), any(), any(), anyString(), any());
+        }).when(audit).record(eq(InternalService.ADMIN), any(), eq(admin.id()), any(), any(), anyString(), any());
         changeOk(admin, reader.id(), "VIP", EXPIRY.toString(), EXPIRY);
-        verify(audit).record(any(), eq(admin.id()), any(), any(), eq("Hỗ trợ"), any());
+        verify(audit).record(eq(InternalService.ADMIN), any(), eq(admin.id()), any(), any(), eq("Hỗ trợ"), any());
     }
 
     @Test void actorLosingValidityWhileWaitingCannotWrite() throws Exception {
@@ -235,6 +236,7 @@ class InternalUserMembershipIntegrationTests extends UserSecurityTestKeys {
     }
     HttpResponse<String> request(String method, String path, String body, String header, String token) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(20));
+        if (path.startsWith("/api/v1/internal/")) builder.header(KEY_HEADER, ADMIN_KEY);
         if (header != null) builder.header(header, token);
         if (body != null) builder.header("Content-Type", path.endsWith("introspect") ? "application/x-www-form-urlencoded" : "application/json");
         return client.send(builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());

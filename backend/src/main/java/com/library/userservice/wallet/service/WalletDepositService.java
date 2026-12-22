@@ -32,6 +32,8 @@ public class WalletDepositService {
             return result(operation.id(), operation.availableDelta(), operation.heldDelta());
         }
 
+        // Giữ cùng thứ tự user → ví với xóa mềm. Replay ở trên không tạo cọc mới.
+        if (deposits.lockDeletedStatus(userId)) throw new ApplicationException(ErrorCode.STATUS_CONFLICT);
         long available = deposits.lockWallet(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.WALLET_NOT_FOUND));
         long depositHoldId = deposits.createHold(userId, request.borrowReference(), amount)

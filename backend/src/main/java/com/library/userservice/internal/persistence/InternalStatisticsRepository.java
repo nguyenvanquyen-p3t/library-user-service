@@ -38,6 +38,7 @@ public class InternalStatisticsRepository {
                        count(*) FILTER (WHERE reader AND "MembershipTier" = 'VIP' AND "VipExpiredAt" > ?) AS vip_active,
                        count(*) FILTER (WHERE reader AND "MembershipTier" = 'VIP' AND "VipExpiredAt" <= ?) AS vip_expired
                 FROM "Users" u LEFT JOIN roles ON roles."UserId" = u."Id"
+                WHERE u."Status" <> 'DELETED'
                 """, (row, i) -> new Overview(row.getLong("total"), row.getLong("active"), row.getLong("banned"),
                         row.getLong("readers"), row.getLong("librarians"), row.getLong("admins"),
                         row.getLong("vip_active"), row.getLong("vip_expired")), at, at);
@@ -48,7 +49,7 @@ public class InternalStatisticsRepository {
         jdbc.query("""
                 SELECT greatest(date_trunc(?, "CreatedAt" AT TIME ZONE ?), ?::timestamp) AS start_at, count(*) AS users
                 FROM "Users"
-                WHERE "CreatedAt" >= ? AND "CreatedAt" < ? AND "CreatedAt" <= ?
+                WHERE "Status" <> 'DELETED' AND "CreatedAt" >= ? AND "CreatedAt" < ? AND "CreatedAt" <= ?
                 GROUP BY 1
                 """, row -> {
             counts.put(row.getObject("start_at", LocalDateTime.class), row.getLong("users"));

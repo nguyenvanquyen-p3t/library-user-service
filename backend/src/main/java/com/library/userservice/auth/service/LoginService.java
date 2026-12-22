@@ -26,7 +26,7 @@ public class LoginService {
     public TokenPair login(LoginRequest request) {
         var candidate = request.identifier().contains("@") ? users.findByEmailForUpdate(request.identifier())
                 : users.findByUserNameForUpdate(request.identifier());
-        if (candidate.isEmpty()) {
+        if (candidate.isEmpty() || candidate.get().getStatus() == UserStatus.DELETED) {
             passwords.matches(request.password(), null);
             throw new ApplicationException(ErrorCode.INVALID_CREDENTIALS);
         }

@@ -90,6 +90,16 @@ class PasswordResetIntegrationTests extends UserSecurityTestKeys {
         if (userId != null) jdbc.update("DELETE FROM \"Users\" WHERE \"Id\" = ?", userId);
     }
 
+    @Test void deletedAccountCannotIssueOrUsePasswordResetCodes() throws Exception {
+        createUser("ACTIVE", passwords.encode(OLD));
+        String code = issueAndReceive();
+        jdbc.update("UPDATE \"Users\" SET \"Status\"='DELETED' WHERE \"Id\"=?", userId);
+        assertCode(requestCode(), 200, "PASSWORD_RESET_CODE_SENT");
+        assertCode(reset(code, NEXT), 400, "OTP_INVALID");
+        assertThat(countCodes()).isEqualTo(1);
+        assertThat(deliveries).isEmpty();
+    }
+
     @Test void absentAndPasswordlessAccountsDoNotIssueOrSendCodes() throws Exception {
         assertCode(requestCode(), 200, "PASSWORD_RESET_CODE_SENT");
         assertCode(reset("123456", NEXT), 400, "OTP_INVALID");

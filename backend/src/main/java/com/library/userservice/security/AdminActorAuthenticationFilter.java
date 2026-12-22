@@ -17,7 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Authorization dành cho Service JWT tương lai; hiện chỉ xác thực actor qua header riêng. */
+/** Xác thực actor sau khi kiểm tra khóa và quyền của Admin Service. */
 public class AdminActorAuthenticationFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Admin-Access-Token";
     private final AdminActorAuthenticator actors;

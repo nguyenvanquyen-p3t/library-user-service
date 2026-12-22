@@ -8,11 +8,13 @@ import com.library.userservice.common.validation.ValidationCode;
 import com.library.userservice.internal.dto.MembershipUpdateRequest;
 import com.library.userservice.internal.dto.MembershipUpdateResult;
 import com.library.userservice.security.AdminActor;
+import com.library.userservice.security.InternalService;
 import com.library.userservice.security.AdminActorAuthenticator;
 import com.library.userservice.user.persistence.RoleRepository;
 import com.library.userservice.user.persistence.User;
 import com.library.userservice.user.persistence.UserMembershipRepository;
 import com.library.userservice.user.persistence.UserRepository;
+import com.library.userservice.user.persistence.UserStatus;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
@@ -41,7 +43,7 @@ public class InternalUserMembershipService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public MembershipUpdateResult updateMembership(AdminActor actor, int id, MembershipUpdateRequest request) {
+    public MembershipUpdateResult updateMembership(InternalService caller, AdminActor actor, int id, MembershipUpdateRequest request) {
         var locked = new HashMap<Integer, User>();
         IntStream.of(actor.userId(), id).distinct().sorted().forEach(userId ->
                 users.findByIdForUpdate(userId).ifPresent(user -> locked.put(userId, user)));
@@ -49,6 +51,7 @@ public class InternalUserMembershipService {
         actors.authenticateAt(actor.accessToken(), now);
         var target = locked.get(id);
         if (target == null) throw new ApplicationException(ErrorCode.USER_NOT_FOUND);
+        if (target.getStatus() == UserStatus.DELETED) throw new ApplicationException(ErrorCode.STATUS_CONFLICT);
         if (!roles.findNamesByUserId(id).contains("READER")) throw new ApplicationException(ErrorCode.ACCESS_DENIED);
         var expiry = request.validatedExpiry();
         if (expiry != null && !expiry.isAfter(now))
@@ -62,7 +65,7 @@ public class InternalUserMembershipService {
         var reason = request.normalizedReason();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() {
-                try { audit.record(requestId, actor.userId(), before, result, reason, now); }
+                try { audit.record(caller, requestId, actor.userId(), before, result, reason, now); }
                 catch (RuntimeException ignored) { /* Audit ngoài database không đảo kết quả đã commit. */ }
             }
         });

@@ -6,7 +6,7 @@ info:
   description: Hợp đồng của 34 operation đã triển khai (IMPLEMENTED), gồm 20 API V1, 11 API Wallet và 3 GET cho Admin. Swagger UI chỉ dùng đọc tài liệu,
     tắt Try it out. 32 operation dùng envelope success/messageCode/message/data; introspection dùng form và JSON
     riêng theo RFC 7662, IPN VNPAY dùng JSON RspCode/Message. Refresh token trong JSON cho Web/Android.
-    InternalApiKey là hợp đồng đích của 11 API nội bộ, runtime chưa xác thực service. Quyết định và ranh giới transaction
+    Cả 11 API nội bộ yêu cầu InternalApiKey và kiểm tra quyền theo method/path. Quyết định và ranh giới transaction
     duy trì trong docs/decisions/confirmed-decisions.md và docs/design/requirements.md. Không có API quản lý role.
 servers:
 - url: /
@@ -857,11 +857,10 @@ paths:
       operationId: getInternalUserStatistics
       summary: Lấy thống kê người dùng cho Admin Service
       description: |-
-        Tổng tài khoản, vai trò và hội viên tại thời điểm đọc. Chỉ newUsers và series lọc theo CreatedAt trong kỳ.
+        Loại DELETED khỏi tổng tài khoản, vai trò, hội viên và chuỗi đăng ký mới. Chỉ newUsers và series lọc theo CreatedAt trong kỳ.
         Đọc trong transaction REPEATABLE_READ. Trả đủ kỳ theo giờ Việt Nam, chỉ tính đến thời điểm đọc.
         Khoảng chưa bắt đầu có isFuture=true và chỉ số null. Khoảng đã bắt đầu nhưng trống trả số 0.
-        Giai đoạn chức năng mặc định tin tưởng service gọi, không cần token actor Admin.
-        Internal API Key và lỗi 401/403 thuộc bước xác thực service sau.
+        Yêu cầu Internal API Key của Admin, không cần token actor Admin.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-statistics.md#internal-user-statistics
       security:
@@ -942,11 +941,10 @@ paths:
       operationId: getInternalMembershipRevenueStatistics
       summary: Lấy thống kê doanh thu hội viên cho Admin Service
       description: |-
-        Chỉ tính đơn SUCCEEDED theo AppliedAt, dùng Price đã lưu. Loại trừ ví cọc và chỉnh hạng thủ công.
+        Tính đơn SUCCEEDED theo AppliedAt và Price đã lưu, kể cả khi tài khoản đã xóa. Loại trừ ví cọc và chỉnh hạng thủ công.
         Đọc trong transaction REPEATABLE_READ. Trả đủ kỳ theo giờ Việt Nam, chỉ tính đến thời điểm đọc.
         Khoảng chưa bắt đầu có isFuture=true và chỉ số null. Khoảng đã bắt đầu nhưng trống trả số 0.
-        Giai đoạn chức năng mặc định tin tưởng service gọi, không cần token actor Admin.
-        Internal API Key và lỗi 401/403 thuộc bước xác thực service sau.
+        Yêu cầu Internal API Key của Admin, không cần token actor Admin.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-statistics.md#internal-membership-revenue
       security:
@@ -1023,11 +1021,10 @@ paths:
       operationId: listInternalUsers
       summary: Lấy danh sách tài khoản cho Admin Service
       description: |-
-        Lấy cả ACTIVE và BANNED, mỗi tài khoản một lần. Kết hợp từ khóa và hạng hiệu lực.
+        Chỉ lấy ACTIVE và BANNED, loại DELETED, mỗi tài khoản một lần. Kết hợp từ khóa và hạng hiệu lực.
         Sắp xếp CreatedAt DESC, Id DESC. Đếm và đọc trang trong cùng snapshot REPEATABLE_READ chỉ đọc.
         Trang vượt phạm vi trả items rỗng và giữ tổng số tài khoản khớp.
-        Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua Authorization, không yêu cầu token actor Admin.
-        Internal API Key, quyền users:list và lỗi 401/403 thuộc bước xác thực service sau.
+        Yêu cầu Internal API Key của Admin với quyền users:list. Bỏ qua Authorization, không yêu cầu token actor Admin.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-user-management.md#internal-user-list
       security:
@@ -1150,13 +1147,12 @@ paths:
       operationId: getInternalUser
       summary: Tra cứu người dùng và hạng hội viên cho Borrow Service, Book Service và Admin Service
       description: |-
-        IMPLEMENTED ngày 2026-11-15. Giai đoạn chức năng mặc định tin tưởng service gọi,
-        bỏ qua Authorization và chưa kiểm tra khóa của service.
+        IMPLEMENTED ngày 2026-11-15. Yêu cầu Internal API Key của Borrow, Book hoặc Admin. Bỏ qua Authorization.
         READ_COMMITTED/readOnly, trả roles hiện tại từ database theo tên tăng dần.
         Mọi response runtime có Cache-Control no-store. ID phải dương/int32;
         user không tồn tại trả 404 USER_NOT_FOUND.
 
-        HTTP 200 xác nhận tra cứu thành công, kể cả với tài khoản BANNED.
+        HTTP 200 xác nhận tra cứu thành công, kể cả với tài khoản BANNED hoặc DELETED.
         Borrow Service kiểm tra điều kiện mượn. Book Service phụ trách đọc sách điện tử,
         đối chiếu status và membershipTier với AccessLevel của sách để quyết định
         quyền đọc toàn bộ hoặc đọc thử. Response không chứa số dư ví.
@@ -1164,7 +1160,6 @@ paths:
         Trả hạng hội viên hiệu lực theo cùng quy tắc với GET hồ sơ. VIP hết hạn trả FREE
         và vẫn trả ngày hết hạn đã lưu theo UTC.
 
-        Internal API Key cho Borrow, Book và Admin cùng lỗi 401/403 thuộc thiết kế đích.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/current-contract.md#internal-user-get
       security:
@@ -1286,13 +1281,11 @@ paths:
         IMPLEMENTED ngày 2026-12-05. Từ 2026-12-13, Admin Service và Borrow Service dùng chung API này.
         Borrow có thể tra cứu số dư khi cần. POST /api/v1/internal/wallet/hold kiểm tra lại
         số dư khả dụng và giữ cọc trong cùng transaction.
-        Giai đoạn chức năng mặc định tin tưởng service gọi,
-        bỏ qua Authorization và X-Admin-Access-Token; chưa xác thực danh tính/quyền service.
+        Yêu cầu Internal API Key của Borrow hoặc Admin. Bỏ qua Authorization và X-Admin-Access-Token.
         READ_COMMITTED/readOnly, đọc hai số dư trong một truy vấn, không khóa hoặc ghi dữ liệu.
-        Trả cả ví của user BANNED. User không tồn tại trả 404 USER_NOT_FOUND;
+        Trả cả ví của user BANNED hoặc DELETED. User không tồn tại trả 404 USER_NOT_FOUND;
         user tồn tại nhưng chưa có ví trả 404 WALLET_NOT_FOUND. Số dư trả bằng chuỗi VND.
         Mọi response runtime có Cache-Control no-store.
-        Internal API Key cho Admin và Borrow cùng lỗi 401/403 thuộc thiết kế đích.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-membership.md#internal-admin-wallet-get
       security:
@@ -1400,14 +1393,14 @@ paths:
       - Nội bộ
       operationId: updateAdminUserMembership
       summary: Admin điều chỉnh hạng hội viên
-      description: IMPLEMENTED ngày 2026-12-05. Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua Authorization;
+      description: IMPLEMENTED ngày 2026-12-05. Bỏ qua Authorization.
         vẫn bắt buộc X-Admin-Access-Token chứa JWT nguyên giá trị và actor ACTIVE, phiên hợp lệ, ADMIN hiện tại.
-        Thiết kế đích yêu cầu thêm Internal API Key của Admin. User đích phải có READER, kể cả nhiều role hoặc BANNED;
+        Yêu cầu Internal API Key của Admin. User đích phải có READER, kể cả nhiều role hoặc BANNED;
         cho phép tự chỉnh và chỉnh ADMIN có READER. READ_COMMITTED, khóa actor/đích theo ID tăng dần, kiểm tra lại
         actor và hạn VIP sau khóa. VIP đặt chính xác hạn tương lai (cho phép rút ngắn), chuẩn hóa UTC/microsecond.
         FREE giữ hạn đã lưu, request chỉ được bỏ hạn hoặc gửi null. Cùng hạng/hạn không ghi lại user nhưng vẫn audit
         sau commit. Không thay đổi role, status, phiên/token hoặc ví/cọc. Chỉ thành công sau commit; audit sau commit
-        có reason, request ID server tạo và service chưa xác thực. Timeout cần GET lại để đối soát trước khi gửi lệnh
+        có reason, request ID server tạo và service đã xác thực. Timeout cần GET lại để đối soát trước khi gửi lệnh
         mới.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/internal-membership.md#internal-admin-membership-patch
@@ -1512,8 +1505,7 @@ paths:
                 type: string
                 enum:
                 - no-store
-          description: 'ACCESS_DENIED: actor không ACTIVE/thiếu ADMIN hoặc user đích thiếu READER. Quyền service bổ
-            sung sau.'
+          description: 'ACCESS_DENIED: service thiếu quyền, actor không ACTIVE/thiếu ADMIN hoặc user đích thiếu READER.'
           content:
             application/json:
               schema:
@@ -1594,6 +1586,21 @@ paths:
                     messageCode: METHOD_NOT_ALLOWED
                     message: Nội dung lỗi minh họa
                     data: null
+        '409':
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          description: Tài khoản DELETED không thể thay đổi hạng.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error409'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum: [STATUS_CONFLICT]
         '415':
           headers:
             Cache-Control:
@@ -1692,8 +1699,8 @@ paths:
       tags:
       - Nội bộ
       operationId: updateUserStatus
-      summary: Khóa hoặc mở khóa user qua Admin Service
-      description: 'IMPLEMENTED ngày 2026-11-17. Giai đoạn chức năng mặc định tin tưởng service gọi; chưa yêu cầu Internal API Key.
+      summary: Khóa, mở khóa hoặc xóa mềm tài khoản qua Admin Service
+      description: 'IMPLEMENTED ngày 2026-11-17. Yêu cầu Internal API Key của Admin.
         Bỏ qua Authorization, vẫn bắt buộc actor ADMIN.
 
 
@@ -1703,17 +1710,19 @@ paths:
 
 
         READ_COMMITTED, khóa actor và user đích theo ID tăng dần, kiểm tra lại JWT/actor/phiên/ADMIN sau khóa rồi xử lý nghiệp
-        vụ. Cấm BANNED cho đối tượng ADMIN, kể cả tự khóa. ACTIVE → BANNED cập nhật status và thu hồi mọi phiên/token chưa thu
+        vụ. Cấm khóa hoặc xóa mọi ADMIN, kể cả chính mình. ACTIVE → BANNED cập nhật status và thu hồi mọi phiên/token chưa thu
         hồi/chưa hết hạn cùng transaction/now; token còn hiệu lực của phiên đã kết thúc vẫn thu hồi. Phiên ghi ACCOUNT_BANNED.
+        ACTIVE hoặc BANNED có thể chuyển sang DELETED sau khi Admin kiểm tra phiếu mượn. Thu hồi phiên với ACCOUNT_DELETED
+        và thu hồi token còn hiệu lực cùng transaction. DELETED là trạng thái cuối, lặp lại trả 200.
         Giữ LastSeenAt/lịch sử/rotation. Cùng trạng thái không ghi lại; mở khóa không phục hồi phiên/token. Thành công sau commit,
         lỗi ghi/commit rollback.
 
 
-        Audit sau commit với request ID UUID server tạo, actor, target, trạng thái trước/sau, UTC; service chưa xác thực. Log
+        Audit sau commit với request ID UUID server tạo, actor, target, trạng thái trước/sau, UTC; service đã xác thực. Log
         không nguyên tử/bền vững cùng database. Timeout cần Admin đọc lại để đối soát, không tự retry lệnh cũ.
 
 
-        Thiết kế đích kiểm tra Internal API Key của Admin → quyền users:status:write → actor → nghiệp vụ.'
+        Kiểm tra Internal API Key của Admin → quyền users:status:write → actor → nghiệp vụ.'
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/current-contract.md#internal-user-status
       security:
@@ -1880,6 +1889,21 @@ paths:
                     messageCode: METHOD_NOT_ALLOWED
                     message: Nội dung lỗi minh họa
                     data: null
+        '409':
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          description: Không thể khôi phục DELETED hoặc tài khoản còn tiền, cọc, đơn chờ hay VIP còn hạn.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error409'
+                - type: object
+                  properties:
+                    messageCode:
+                      type: string
+                      enum: [STATUS_CONFLICT, ACCOUNT_HAS_WALLET_BALANCE, ACCOUNT_HAS_HELD_BALANCE, ACCOUNT_HAS_PENDING_PAYMENT, ACCOUNT_HAS_ACTIVE_VIP]
         '415':
           headers:
             Cache-Control:
@@ -1981,8 +2005,7 @@ paths:
       summary: Giữ tiền cọc cho phiếu mượn
       description: >-
         Chuyển amount từ số dư khả dụng sang số dư đang giữ. Gửi lại cùng key và nội dung
-        trả kết quả đã commit. Giai đoạn chức năng mặc định tin tưởng service gọi.
-        Internal API Key mô tả kiến trúc đích.
+        trả kết quả đã commit. Yêu cầu Internal API Key của Borrow.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/user-wallet-deposits.md#deposit-hold
       security:
@@ -2054,7 +2077,7 @@ paths:
           headers:
             Cache-Control:
               schema: {type: string, enum: [no-store]}
-          description: INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT hoặc DEPOSIT_HOLD_ALREADY_EXISTS.
+          description: INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_EXISTS hoặc STATUS_CONFLICT (giữ cọc mới cho DELETED).
           content:
             application/json:
               schema:
@@ -2072,8 +2095,7 @@ paths:
       summary: Hoàn số tiền cọc còn giữ của phiếu mượn
       description: >-
         Hoàn toàn bộ phần còn giữ và đóng khoản cọc. Gửi lại cùng key và nội dung
-        trả kết quả đã commit. Giai đoạn chức năng mặc định tin tưởng service gọi.
-        Internal API Key mô tả kiến trúc đích.
+        trả kết quả đã commit. Yêu cầu Internal API Key của Borrow.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/user-wallet-deposits.md#deposit-release
       security:
@@ -2162,8 +2184,7 @@ paths:
       summary: Khấu trừ từ tiền cọc đang giữ
       description: >-
         Khấu trừ đúng amount và đóng khoản cọc khi phần còn giữ về 0. Gửi lại cùng
-        key và nội dung trả kết quả đã commit. Giai đoạn chức năng mặc định tin
-        tưởng service gọi. Internal API Key mô tả kiến trúc đích.
+        key và nội dung trả kết quả đã commit. Yêu cầu Internal API Key của Borrow.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/user-wallet-deposits.md#deposit-deduct
       security:
@@ -2553,8 +2574,8 @@ paths:
       operationId: introspectUserAccessToken
       summary: Kiểm tra user access token và phiên cho Gateway, Borrow, Book và Admin (RFC 7662)
       description: |-
-        IMPLEMENTED ngày 2026-11-15. Runtime mặc định tin tưởng service gọi. Chỉ nhận token từ form body.
-        Thiết kế đích yêu cầu Internal API Key riêng cho Gateway, Borrow, Book và Admin.
+        IMPLEMENTED ngày 2026-11-15. Chỉ nhận token từ form body.
+        Yêu cầu Internal API Key riêng cho Gateway, Borrow, Book và Admin.
         Kiểm tra khóa (401) và quyền (403) trước khi xử lý form. Yêu cầu TLS 1.2 trở lên.
         JWT đúng chữ ký, claims hợp lệ, user ACTIVE và phiên đúng chủ còn hiệu lực mới trả active true.
         Refresh token, registrationToken hoặc user token không hợp lệ trả 200 với active false.
@@ -2705,7 +2726,7 @@ paths:
                 - no-store
               description: Mọi response introspection không được cache.
         '401':
-          description: Thiết kế đích. Thiếu, sai, rỗng hoặc lặp X-Internal-Api-Key. Chưa xử lý token người dùng.
+          description: Thiếu, sai, rỗng hoặc lặp X-Internal-Api-Key. Chưa xử lý token người dùng.
           content:
             application/json:
               schema:
@@ -2731,7 +2752,7 @@ paths:
                 enum:
                 - no-store
         '403':
-          description: Thiết kế đích. Khóa hợp lệ nhưng service thiếu quyền gọi introspection.
+          description: Khóa hợp lệ nhưng service thiếu quyền gọi introspection.
           content:
             application/json:
               schema:
@@ -2981,9 +3002,9 @@ paths:
       security:
       - UserAccessToken: []
       summary: Tạo đơn mua hoặc gia hạn VIP
-      description: P01–P05 chốt 2026-12-08. User ACTIVE/phiên hợp lệ/READER; lấy gói Admin ngoài
+      description: User ACTIVE/phiên hợp lệ/READER. Đơn mới dùng VIP, lấy GET /api/v1/admin/packages/VIP qua HTTPS ngoài
         transaction ghi, lưu giá/ngày. Replay cùng user/key/packageId trả đơn hiện tại, không gọi Admin hoặc sinh
-        URL/hạn mới. Hạn 15 phút, chỉ áp dụng VIP từ IPN đã xác minh; không dùng số dư ví cọc.
+        URL/hạn mới, kể cả đơn cũ. Giá 0 trả 409 MEMBERSHIP_PACKAGE_UNAVAILABLE. Hạn 15 phút, chỉ áp dụng VIP từ IPN đã xác minh; không dùng số dư ví cọc.
       x-implementation-status: IMPLEMENTED
       x-design-source: docs/api/user-membership-purchases.md#membership-purchase-create
       parameters:
@@ -3008,10 +3029,10 @@ paths:
                   type: string
                   minLength: 1
                   pattern: \S
-                  description: Mã gói không rỗng/trắng do Admin cung cấp, lưu TEXT; không nhận số JSON.
-                  example: vip-30
+                  description: Mã VIP cho đơn mới. Khi gửi lại đơn cũ, giữ nguyên mã và Idempotency-Key.
+                  example: VIP
             example:
-              packageId: vip-30
+              packageId: VIP
       responses:
         '201':
           description: Đơn mới đã commit.
@@ -3165,7 +3186,7 @@ paths:
                 message: Lấy trạng thái đơn mua VIP thành công
                 data:
                   purchaseId: 79d2ce9c-b394-49a5-aeb8-37a174887e3c
-                  packageId: vip-30
+                  packageId: VIP
                   price: '50000'
                   durationDays: 30
                   status: SUCCEEDED
@@ -3348,7 +3369,7 @@ components:
       type: apiKey
       in: header
       name: X-Internal-Api-Key
-      description: Thiết kế đích, chưa thực thi. Mỗi chiều gọi dùng một khóa 256 bit do bên cung cấp API cấp.
+      description: Mỗi chiều gọi dùng một khóa 256 bit do bên cung cấp API cấp, biểu diễn bằng đúng 64 ký tự Hex (0–9, a–f, A–F), không có tiền tố 0x.
         Giới hạn theo HTTP method và path trong docs/api/internal-integration.md, mặc định từ chối.
         Không gửi khóa qua Web hoặc Android.
     AdminAccessToken:
@@ -3356,7 +3377,7 @@ components:
       in: header
       name: X-Admin-Access-Token
       description: JWT nguyên giá trị của actor Admin, không có tiền tố Bearer, không trim. Runtime vẫn bắt buộc header này
-        và sẽ dùng đồng thời InternalApiKey (AND) theo thiết kế đích. Xác minh token/phiên, user
+        và dùng đồng thời InternalApiKey (AND). Xác minh token/phiên, user
         ACTIVE và role ADMIN hiện tại từ database; không nhận actorId/role do client tự khai.
   parameters:
     StatisticsFrom:
@@ -3768,7 +3789,7 @@ components:
         properties:
           messageCode:
             type: string
-            enum: [INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_EXISTS]
+            enum: [INSUFFICIENT_WALLET_BALANCE, IDEMPOTENCY_CONFLICT, DEPOSIT_HOLD_ALREADY_EXISTS, STATUS_CONFLICT]
     WalletReleaseNotFoundResponse:
       allOf:
       - $ref: '#/components/schemas/WalletDepositError'
@@ -3981,6 +4002,7 @@ components:
           enum:
           - ACTIVE
           - BANNED
+          - DELETED
         roles:
           type: array
           items:
@@ -4012,6 +4034,7 @@ components:
           enum:
           - ACTIVE
           - BANNED
+          - DELETED
     GoogleRegistrationResult:
       type: object
       required:
@@ -4433,6 +4456,7 @@ components:
           enum:
           - ACTIVE
           - BANNED
+          - DELETED
       additionalProperties: false
     FieldError:
       type: object
@@ -4592,6 +4616,11 @@ components:
           - PASSWORD_NOT_CONFIGURED
           - PASSWORD_ALREADY_CONFIGURED
           - GOOGLE_IDENTITY_ALREADY_REGISTERED
+          - STATUS_CONFLICT
+          - ACCOUNT_HAS_WALLET_BALANCE
+          - ACCOUNT_HAS_HELD_BALANCE
+          - ACCOUNT_HAS_PENDING_PAYMENT
+          - ACCOUNT_HAS_ACTIVE_VIP
         message:
           type: string
           description: Nội dung hiển thị minh họa; client xử lý theo HTTP/messageCode.
@@ -4788,7 +4817,7 @@ components:
           description: Chỉ là gợi ý, không giới hạn enum; hint refresh_token không làm user access token hợp lệ
             bị từ chối.
       description: Chỉ nhận hai trường; từ chối tham số lặp, token thiếu/rỗng hoặc trường lạ. Không trim token.
-        Thiết kế đích xác minh khóa và quyền service trước khi xử lý form.
+        Xác minh khóa và quyền service trước khi xử lý form.
       additionalProperties: false
     IntrospectionActiveResponse:
       type: object
@@ -5614,8 +5643,8 @@ components:
           type: string
           minLength: 1
           pattern: \S
-          description: Mã gói không rỗng/trắng do Admin cung cấp, lưu TEXT; không nhận số JSON.
-          example: vip-30
+          description: Mã gói đã lưu trên đơn, kể cả mã cũ.
+          example: VIP
         price:
           type: string
           pattern: ^[1-9][0-9]*$
@@ -6280,7 +6309,7 @@ components:
                     code: TYPE_MISMATCH
                     message: Dữ liệu không đúng kiểu
     GetInternalUserError401:
-      description: Thiết kế đích. Thiếu X-Internal-Api-Key trả AUTHENTICATION_REQUIRED. Khóa sai, rỗng hoặc lặp trả INTERNAL_API_KEY_INVALID.
+      description: Thiếu X-Internal-Api-Key trả AUTHENTICATION_REQUIRED. Khóa sai, rỗng hoặc lặp trả INTERNAL_API_KEY_INVALID.
       headers:
         WWW-Authenticate:
           required: true
@@ -6398,7 +6427,7 @@ components:
     InternalAdminError401:
       description: Thiếu khóa hoặc JWT actor trả AUTHENTICATION_REQUIRED. Khóa sai, rỗng hoặc lặp trả
         INTERNAL_API_KEY_INVALID. JWT actor sai hoặc phiên mất hiệu lực trả ADMIN_ACTOR_INVALID.
-        Thiết kế đích kiểm tra khóa trước actor. Runtime hiện chỉ xác thực actor.
+        Kiểm tra khóa và quyền service trước actor.
       headers:
         Cache-Control:
           schema:

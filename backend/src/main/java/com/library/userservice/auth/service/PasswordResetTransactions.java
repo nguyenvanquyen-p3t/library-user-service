@@ -10,6 +10,7 @@ import com.library.userservice.security.PasswordService;
 import com.library.userservice.session.persistence.UserSessionRepository;
 import com.library.userservice.user.persistence.User;
 import com.library.userservice.user.persistence.UserRepository;
+import com.library.userservice.user.persistence.UserStatus;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -37,7 +38,7 @@ class PasswordResetTransactions {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<String> issue(String email) {
         otp.lock(email, PASSWORD_RESET);
-        var user = users.findByEmail(email);
+        var user = users.findByEmailForUpdate(email).filter(account -> account.getStatus() != UserStatus.DELETED);
         if (user.isEmpty()) return Optional.empty();
 
         requirePassword(user.get());
@@ -50,6 +51,7 @@ class PasswordResetTransactions {
     public void reset(ResetPasswordRequest request) {
         otp.lock(request.email(), PASSWORD_RESET);
         var user = users.findByEmailForUpdate(request.email())
+                .filter(account -> account.getStatus() != UserStatus.DELETED)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.OTP_INVALID));
         var now = otp.now();
         requirePassword(user);

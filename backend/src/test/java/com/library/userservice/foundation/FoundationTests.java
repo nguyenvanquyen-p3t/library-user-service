@@ -199,11 +199,14 @@ class FoundationTests {
             var response = IntrospectionErrorFormatter.format(reason);
             assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
             assertThat(response.getHeaders().getContentType().toString()).isEqualTo("application/json");
-            if (response.getStatusCode().value() == 401) assertThat(response.getHeaders().getFirst("WWW-Authenticate")).startsWith("Bearer");
+            if (response.getStatusCode().value() == 401) assertThat(response.getHeaders().getFirst("WWW-Authenticate")).isEqualTo(IntrospectionErrorFormatter.API_KEY_CHALLENGE);
             if (response.getStatusCode().value() == 405) assertThat(response.getHeaders().getFirst("Allow")).isEqualTo("POST");
         }
-        assertThat(IntrospectionErrorFormatter.format(IntrospectionErrorFormatter.Reason.MISSING_AUTHENTICATION).getBody()).isEqualTo(Map.of());
-        assertThat(IntrospectionErrorFormatter.format(IntrospectionErrorFormatter.Reason.INSUFFICIENT_SCOPE).getStatusCode().value()).isEqualTo(401);
+        assertThat(IntrospectionErrorFormatter.format(IntrospectionErrorFormatter.Reason.INVALID_CLIENT).getBody()).isEqualTo(Map.of("error", "invalid_client"));
+        var denied = IntrospectionErrorFormatter.format(IntrospectionErrorFormatter.Reason.INSUFFICIENT_SCOPE);
+        assertThat(denied.getStatusCode().value()).isEqualTo(403);
+        assertThat(denied.getBody()).isEqualTo(Map.of("error", "insufficient_scope"));
+        assertThat(denied.getHeaders().getFirst("WWW-Authenticate")).isNull();
         assertThat(IntrospectionErrorFormatter.format(IntrospectionErrorFormatter.Reason.UNAVAILABLE).getBody()).isEqualTo(Map.of("error", "temporarily_unavailable"));
     }
 

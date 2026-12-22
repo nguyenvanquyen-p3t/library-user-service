@@ -9,7 +9,7 @@ import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Chỉ gắn vào chain introspection; chưa xác thực danh tính/quyền service. */
+/** Chặn method sai trước khi kiểm tra khóa trên POST introspection. */
 public class IntrospectionProtocolFilter extends OncePerRequestFilter {
     private final JsonMapper mapper;
     public IntrospectionProtocolFilter(JsonMapper mapper) { this.mapper = mapper; }

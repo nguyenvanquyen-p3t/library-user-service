@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.ApiExceptionHandler;
 import com.library.userservice.common.exception.ApplicationException;
@@ -39,7 +40,7 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest(classes = InternalUserHttpTests.Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false"})
-class InternalUserHttpTests {
+class InternalUserHttpTests extends InternalServiceTestKeys {
     @Configuration(proxyBeanMethods = false)
     @TestComponent
     @EnableAutoConfiguration(excludeName = {"org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
@@ -134,13 +135,16 @@ class InternalUserHttpTests {
         verifyNoInteractions(users, tokens, sessions);
     }
 
-    @Test void neighboringPathsStillRequireUserAuthentication() throws Exception {
+    @Test void neighboringPathsCannotUseServiceKey() throws Exception {
         for (String path : List.of(PATH + "/status", PATH + "/extra", "/api/v1/internal/stats/users/extra",
                 "/api/v1/users/me", "/api/v1/internal/other/3")) {
             for (String method : List.of("GET", "PATCH")) {
                 var response = send(method, path);
-                assertThat(response.statusCode()).isEqualTo(401);
-                assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo("AUTHENTICATION_REQUIRED");
+                boolean wrongMethod = method.equals("GET") && (path.endsWith("/status") || path.endsWith("/membership"));
+                boolean userApi = path.equals("/api/v1/users/me");
+                assertThat(response.statusCode()).isEqualTo(userApi ? 401 : wrongMethod ? 405 : 403);
+                assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo(
+                        userApi ? "AUTHENTICATION_REQUIRED" : wrongMethod ? "METHOD_NOT_ALLOWED" : "ACCESS_DENIED");
             }
         }
         verifyNoInteractions(users);
@@ -155,7 +159,7 @@ class InternalUserHttpTests {
     }
 
     private HttpRequest.Builder request(String method, String path) {
-        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header(KEY_HEADER, BOOK_KEY)
                 .header("Accept", "application/json").method(method, HttpRequest.BodyPublishers.noBody());
     }
 

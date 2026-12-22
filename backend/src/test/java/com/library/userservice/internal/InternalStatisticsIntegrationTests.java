@@ -83,6 +83,16 @@ class InternalStatisticsIntegrationTests extends UserSecurityTestKeys {
         assertThat(previous.path("newUsers").asLong()).isZero();
     }
 
+    @Test void deletionExcludesAccountFromCountsAndSeriesButKeepsRevenue() throws Exception {
+        var before = report("users", HOUR);
+        int id = user(NOW, "FREE", null, "READER");
+        purchase(id, "SUCCEEDED", 50000, NOW);
+        var revenue = report("membership-revenue", HOUR);
+        jdbc.update("UPDATE \"Users\" SET \"Status\"='DELETED' WHERE \"Id\"=?", id);
+        assertThat(report("users", HOUR)).isEqualTo(before);
+        assertThat(report("membership-revenue", HOUR)).isEqualTo(revenue);
+    }
+
     @Test void partitionsBothSeriesAtVietnamMidnightAndExactHour() throws Exception {
         for (var time : List.of("2024-01-31T17:00:00Z", "2024-02-29T16:59:59.999999Z", "2024-02-29T17:00:00Z",
                 "2024-03-01T00:59:59.999999Z", "2024-03-01T01:00:00Z", NOW.toString(), "2024-03-01T01:30:00.000001Z")) {
@@ -190,7 +200,7 @@ class InternalStatisticsIntegrationTests extends UserSecurityTestKeys {
 
     private JsonNode report(String path, String query) throws Exception {
         var uri = URI.create("http://127.0.0.1:" + port + "/api/v1/internal/stats/" + path + query);
-        var response = http.send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
+        var response = http.send(HttpRequest.newBuilder(uri).header(KEY_HEADER, ADMIN_KEY).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         var body = mapper.readTree(response.body());

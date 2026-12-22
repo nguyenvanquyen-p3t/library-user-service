@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import com.library.userservice.internal.service.InternalStatisticsService;
 import com.library.userservice.security.UserAccessTokenService;
 import com.library.userservice.security.UserSessionAuthenticator;
@@ -21,7 +22,7 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest(classes = InternalUserHttpTests.Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false"})
-class InternalStatisticsHttpTests {
+class InternalStatisticsHttpTests extends InternalServiceTestKeys {
     private static final List<String> PATHS = List.of("users", "membership-revenue");
     private static final String QUERY = "?from=2026-12-16&to=2026-12-16&granularity=HOUR";
     @Autowired InternalStatisticsService stats;
@@ -50,14 +51,14 @@ class InternalStatisticsHttpTests {
         verifyNoInteractions(stats);
     }
 
-    @Test void trustsOnlyApprovedPathsAndIgnoresIdentityHeaders() throws Exception {
+    @Test void authorizesOnlyApprovedPathsAndIgnoresIdentityHeaders() throws Exception {
         send("GET", "users" + QUERY, 200, "USER_STATISTICS_SUCCESS");
         send("GET", "membership-revenue" + QUERY, 200, "MEMBERSHIP_REVENUE_STATISTICS_SUCCESS");
         var period = StatisticsPeriodTests.period("2026-12-16", "2026-12-16", "HOUR");
         verify(stats).users(period);
         verify(stats).revenue(period);
         verifyNoInteractions(tokens, sessions);
-        send("GET", "other" + QUERY, 401, "ACCESS_TOKEN_INVALID");
+        send("GET", "other" + QUERY, 403, "ACCESS_DENIED");
     }
 
     @Test void rejectsWritesAndMapsFailures() throws Exception {
@@ -83,7 +84,7 @@ class InternalStatisticsHttpTests {
 
     private JsonNode send(String method, String path, int status, String code) throws Exception {
         var uri = URI.create("http://localhost:" + port + "/api/v1/internal/stats/" + path);
-        var request = HttpRequest.newBuilder(uri).header("Authorization", "invalid")
+        var request = HttpRequest.newBuilder(uri).header(KEY_HEADER, ADMIN_KEY).header("Authorization", "invalid")
                 .header("X-Admin-Access-Token", "ignored").method(method, HttpRequest.BodyPublishers.noBody()).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);

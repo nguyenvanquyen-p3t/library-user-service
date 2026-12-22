@@ -80,6 +80,32 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     }
 
     @Test
+    void wrongServiceCannotChangeBalancesOrAppendLedger() throws Exception {
+        int userId = wallet(100_000L);
+        var hold = request(userId, "50000");
+        mvc.perform(post(PATH).header(KEY_HEADER, ADMIN_KEY).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(hold))).andExpect(status().isForbidden());
+        assertWallet(userId, 100_000, 0, 0);
+        success(submit(hold), hold.amount());
+        for (String path : List.of(RELEASE_PATH, DEDUCT_PATH)) {
+            mvc.perform(post(path).header(KEY_HEADER, ADMIN_KEY).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(hold))).andExpect(status().isForbidden());
+            assertWallet(userId, 50_000, 50_000, 1);
+        }
+    }
+
+    @Test
+    void deletedUsersCannotCreateHoldsButReplayStillWorks() throws Exception {
+        int id = wallet(100L);
+        var original = request(id, "50");
+        var first = success(submit(original), "50");
+        jdbc.update("UPDATE \"Users\" SET \"Status\"='DELETED' WHERE \"Id\"=?", id);
+        failure(submit(request(id, "10")), 409, "STATUS_CONFLICT");
+        assertThat(success(submit(original), "50")).isEqualTo(first);
+        assertWallet(id, 50, 50, 1);
+    }
+
+    @Test
     void commitsOneHoldAndReturnsItsLedgerEntry() throws Exception {
         int userId = wallet(100_000L);
         var request = request(userId, "50000");
@@ -488,7 +514,7 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     })
     void rejectsInvalidJsonPayload(String json) throws Exception {
         for (String path : List.of(PATH, DEDUCT_PATH)) {
-            var response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json))
+            var response = mvc.perform(post(path).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.APPLICATION_JSON).content(json))
                     .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
             assertThat(read(response).path("messageCode").asText()).isEqualTo("VALIDATION_ERROR");
         }
@@ -498,15 +524,15 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     void trustAppliesOnlyToImplementedDepositPathsAndKeepsHttpProtocolErrors() throws Exception {
         mvc.perform(get(PATH)).andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", "POST"));
-        mvc.perform(post(PATH).contentType(MediaType.TEXT_PLAIN).content("test"))
+        mvc.perform(post(PATH).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.TEXT_PLAIN).content("test"))
                 .andExpect(status().isUnsupportedMediaType());
         mvc.perform(get(RELEASE_PATH)).andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().string("Allow", "POST"));
-        mvc.perform(post(RELEASE_PATH).contentType(MediaType.TEXT_PLAIN).content("test"))
+        mvc.perform(post(RELEASE_PATH).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.TEXT_PLAIN).content("test"))
                 .andExpect(status().isUnsupportedMediaType()).andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(get(DEDUCT_PATH)).andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().string("Allow", "POST"));
-        mvc.perform(post(DEDUCT_PATH).contentType(MediaType.TEXT_PLAIN).content("test"))
+        mvc.perform(post(DEDUCT_PATH).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.TEXT_PLAIN).content("test"))
                 .andExpect(status().isUnsupportedMediaType()).andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(post("/api/v1/internal/wallet/other")).andExpect(status().isUnauthorized());
     }
@@ -527,7 +553,7 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
             {"userId":1,"borrowReference":"ref","operationKey":"key","amount":"1"}"""
     })
     void releaseRejectsInvalidJsonPayload(String json) throws Exception {
-        var response = mvc.perform(post(RELEASE_PATH).contentType(MediaType.APPLICATION_JSON).content(json))
+        var response = mvc.perform(post(RELEASE_PATH).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
         assertThat(read(response).path("messageCode").asText()).isEqualTo("VALIDATION_ERROR");
     }
@@ -594,7 +620,7 @@ class WalletDepositIntegrationTests extends UserSecurityTestKeys {
     }
 
     private MvcResult submit(String path, Object request) throws Exception {
-        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+        return mvc.perform(post(path).header(KEY_HEADER, BORROW_KEY).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn();
     }
 

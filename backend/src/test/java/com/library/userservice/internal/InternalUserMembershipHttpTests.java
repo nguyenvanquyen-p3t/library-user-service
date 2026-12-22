@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.common.exception.*;
 import com.library.userservice.config.*;
 import com.library.userservice.internal.dto.*;
@@ -59,16 +60,16 @@ class InternalUserMembershipHttpTests extends UserSecurityTestKeys {
         session = new UserSession(); session.setUserId(9); session.setExpiresAt(Instant.now().plusSeconds(3600));
         when(users.findById(9)).thenReturn(Optional.of(actor)); when(sessions.findById(sid)).thenReturn(Optional.of(session));
         when(roles.findNamesByUserId(9)).thenReturn(List.of("ADMIN")); access = jwt.issue(9, sid);
-        when(memberships.updateMembership(any(), eq(3), any())).thenReturn(new MembershipUpdateResult(3, "FREE", null));
+        when(memberships.updateMembership(eq(InternalService.ADMIN), any(), eq(3), any())).thenReturn(new MembershipUpdateResult(3, "FREE", null));
     }
 
-    @Test void actorHeaderWorksAndServiceAuthorizationIsIgnored() throws Exception {
+    @Test void adminKeyAndActorWorkAndAuthorizationIsIgnored() throws Exception {
         var response = client.send(builder("PATCH", PATH, FREE, access).header("Authorization", "Basic ignored")
                 .header("Authorization", "Bearer duplicate").header("X-User-Id", "999").build(), HttpResponse.BodyHandlers.ofString());
         code(response, 200, "USER_MEMBERSHIP_UPDATE_SUCCESS");
         var data = mapper.readTree(response.body()).path("data");
         assertThat(data.size()).isEqualTo(3); assertThat(data.path("vipExpiredAt").isNull()).isTrue();
-        verify(memberships).updateMembership(argThat(a -> a.userId() == 9 && a.sessionId().equals(sid)), eq(3), any());
+        verify(memberships).updateMembership(eq(InternalService.ADMIN), argThat(a -> a.userId() == 9 && a.sessionId().equals(sid)), eq(3), any());
         code(send("PATCH", PATH, "{\"membershipTier\":\"FREE\",\"reason\":\"Hỗ trợ\",\"vipExpiredAt\":null}", access), 200, "USER_MEMBERSHIP_UPDATE_SUCCESS");
     }
 
@@ -115,7 +116,7 @@ class InternalUserMembershipHttpTests extends UserSecurityTestKeys {
     @Test void acceptsNormalizedReasonAndOffsetDateAndMapsPostLockValidation() throws Exception {
         var body = mapper.writeValueAsString(Map.of("membershipTier", "VIP", "reason", "  " + "x".repeat(500) + "  ", "vipExpiredAt", "2026-12-31T07:00:00.123456789+07:00"));
         code(send("PATCH", PATH, body, access), 200, "USER_MEMBERSHIP_UPDATE_SUCCESS");
-        when(memberships.updateMembership(any(), anyInt(), any())).thenThrow(new RequestValidationException(List.of(
+        when(memberships.updateMembership(eq(InternalService.ADMIN), any(), anyInt(), any())).thenThrow(new RequestValidationException(List.of(
                 new com.library.userservice.common.api.FieldViolation("vipExpiredAt", com.library.userservice.common.validation.ValidationCode.OUT_OF_RANGE))));
         violation(body, "vipExpiredAt", "OUT_OF_RANGE");
     }
@@ -125,17 +126,17 @@ class InternalUserMembershipHttpTests extends UserSecurityTestKeys {
         for (String id : List.of("0", "-1", "abc", "2147483648"))
             code(send("PATCH", "/api/v1/internal/users/" + id + "/membership", FREE, access), 400, "VALIDATION_ERROR");
         code(send("POST", PATH, FREE, access), 405, "METHOD_NOT_ALLOWED");
-        code(client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH)).header("X-Admin-Access-Token", access)
+        code(client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH)).header(KEY_HEADER, ADMIN_KEY).header("X-Admin-Access-Token", access)
                 .header("Content-Type", "text/plain").method("PATCH", HttpRequest.BodyPublishers.ofString(FREE)).build(), HttpResponse.BodyHandlers.ofString()), 415, "UNSUPPORTED_MEDIA_TYPE");
-        code(send("PATCH", PATH + "/extra", FREE, access), 401, "AUTHENTICATION_REQUIRED"); verifyNoInteractions(memberships);
+        code(send("PATCH", PATH + "/extra", FREE, access), 403, "ACCESS_DENIED"); verifyNoInteractions(memberships);
     }
 
     @Test void mapsInfrastructureAndBusinessErrorsWithoutExposingInputs() throws Exception {
-        when(memberships.updateMembership(any(), anyInt(), any())).thenThrow(new DataAccessResourceFailureException("private-fixture"));
+        when(memberships.updateMembership(eq(InternalService.ADMIN), any(), anyInt(), any())).thenThrow(new DataAccessResourceFailureException("private-fixture"));
         code(send("PATCH", PATH, FREE, access), 503, "SERVICE_UNAVAILABLE");
-        doThrow(new ApplicationException(com.library.userservice.common.api.ErrorCode.USER_NOT_FOUND)).when(memberships).updateMembership(any(), anyInt(), any());
+        doThrow(new ApplicationException(com.library.userservice.common.api.ErrorCode.USER_NOT_FOUND)).when(memberships).updateMembership(eq(InternalService.ADMIN), any(), anyInt(), any());
         code(send("PATCH", PATH, FREE, access), 404, "USER_NOT_FOUND");
-        doThrow(new IllegalStateException("private-fixture")).when(memberships).updateMembership(any(), anyInt(), any());
+        doThrow(new IllegalStateException("private-fixture")).when(memberships).updateMembership(eq(InternalService.ADMIN), any(), anyInt(), any());
         code(send("PATCH", PATH, FREE, access), 500, "INTERNAL_ERROR");
     }
 
@@ -147,7 +148,7 @@ class InternalUserMembershipHttpTests extends UserSecurityTestKeys {
         assertThat(found).as(response.body()).isTrue();
     }
     HttpRequest.Builder builder(String method, String path, String body, String token) {
-        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header("Content-Type", "application/json");
+        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header(KEY_HEADER, ADMIN_KEY).header("Content-Type", "application/json");
         if (token != null) builder.header("X-Admin-Access-Token", token);
         return builder.method(method, HttpRequest.BodyPublishers.ofString(body));
     }
@@ -157,6 +158,8 @@ class InternalUserMembershipHttpTests extends UserSecurityTestKeys {
     void code(HttpResponse<String> response, int status, String code) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
         assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo(code);
+        if (status == 401) assertThat(response.headers().firstValue("WWW-Authenticate")).contains("Bearer");
+        else assertThat(response.headers().firstValue("WWW-Authenticate")).isEmpty();
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(response.headers().firstValue("Set-Cookie")).isEmpty(); assertThat(response.body()).doesNotContain("private-fixture", "PasswordHash", "TokenHash");
     }

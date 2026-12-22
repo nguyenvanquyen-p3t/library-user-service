@@ -123,16 +123,19 @@ class WalletTopUpIntegrationTests extends UserSecurityTestKeys {
         assertBalances(user, 0, 0, 0);
     }
 
-    @Test void expiredReadsDoNotWriteAndLateSuccessCanCreditBannedUsers() throws Exception {
+    @ParameterizedTest @CsvSource({"BANNED", "DELETED"})
+    void expiredReadsDoNotWriteAndLateSuccessCanCreditInactiveUsers(String status) throws Exception {
         var user = user(true); UUID id = created(user);
         doReturn(now.plusSeconds(901)).when(clock).instant();
         assertThat(data(get(user, id)).path("status").asText()).isEqualTo("EXPIRED");
         assertThat(status(id)).isEqualTo("PENDING"); assertThat(service.expire()).isEqualTo(1);
-        jdbc.update("UPDATE \"Users\" SET \"Status\"='BANNED' WHERE \"Id\"=?", user.id());
-        jdbc.update("UPDATE \"UserSessions\" SET \"RevokedAt\"=CURRENT_TIMESTAMP,\"RevocationReason\"='ACCOUNT_BANNED' WHERE \"Id\"=?", user.sid());
+        jdbc.update("UPDATE \"Users\" SET \"Status\"=? WHERE \"Id\"=?", status, user.id());
+        jdbc.update("UPDATE \"UserSessions\" SET \"RevokedAt\"=CURRENT_TIMESTAMP,\"RevocationReason\"=? WHERE \"Id\"=?",
+                "ACCOUNT_" + status, user.sid());
         ipn(signed(fields(id, now.plusSeconds(899), "123", 50000)), "00");
         assertThat(status(id)).isEqualTo("SUCCEEDED"); assertBalances(user, 50000, 0, 1);
         code(get(user, id), 401, "SESSION_INACTIVE");
+        assertThat(jdbc.queryForObject("SELECT \"Status\" FROM \"Users\" WHERE \"Id\"=?", String.class, user.id())).isEqualTo(status);
     }
 
     @ParameterizedTest @CsvSource({"24,CANCELLED", "11,EXPIRED", "51,FAILED"})

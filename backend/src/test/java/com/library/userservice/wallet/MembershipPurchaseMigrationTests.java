@@ -62,6 +62,22 @@ class MembershipPurchaseMigrationTests extends UserSecurityTestKeys {
     }
 
     @Test
+    void v12PreservesAccountsAndExtendsOnlyTheStatusConstraint() {
+        migration("11").migrate();
+        var ids = jdbc.queryForList("""
+                INSERT INTO "Users" ("UserName","Email","FullName","Status")
+                VALUES ('before1','a@example.com','Active','ACTIVE'), ('before2','b@example.com','Banned','BANNED')
+                RETURNING "Id"
+                """, Integer.class);
+        var before = jdbc.queryForList("SELECT * FROM \"Users\" ORDER BY \"Id\"");
+        assertThat(migration("12").migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT * FROM \"Users\" ORDER BY \"Id\"")).isEqualTo(before);
+        assertThat(jdbc.update("UPDATE \"Users\" SET \"Status\"='DELETED' WHERE \"Id\"=?", ids.getFirst())).isOne();
+        assertThatThrownBy(() -> jdbc.update("UPDATE \"Users\" SET \"Status\"='INVALID'"))
+                .isInstanceOf(DataIntegrityViolationException.class).hasStackTraceContaining("CK_Users_Status");
+    }
+
+    @Test
     void upgradesWithBusinessDataAndEnforcesPurchaseIntegrity() {
         int userId = seedBusinessData();
         var before = snapshot();
