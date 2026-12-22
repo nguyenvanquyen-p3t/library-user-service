@@ -1,13 +1,15 @@
 # Thiết kế API quản lý phiên và introspection
 
-Tài liệu này mô tả hợp đồng HTTP của 3 API quản lý phiên (`UC10`–`UC12`) và endpoint introspection RFC 7662 dành cho Gateway, Borrow, Book và Admin. Cả 4 endpoint này (cùng 16 API gốc) đều đã triển khai (`20/20 IMPLEMENTED`), có đặc tả [OpenAPI/Swagger UI](openapi.md); tích hợp Gateway và xác thực khóa liên dịch vụ thuộc giai đoạn tích hợp sau. Web và Android tiếp tục nhận/gửi refresh token qua JSON; không chuyển sang cookie. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
+Tài liệu này mô tả hợp đồng HTTP của 3 API quản lý phiên (`UC10`–`UC12`) và endpoint introspection RFC 7662 dành cho Gateway, Borrow, Book và Admin. Cả 4 endpoint này (cùng 16 API gốc) đều đã triển khai (`20/20 IMPLEMENTED`), có đặc tả [OpenAPI/Swagger UI](openapi.md); đã xác thực khóa liên dịch vụ phía User. Còn tích hợp Gateway. Web và Android tiếp tục nhận/gửi refresh token qua JSON; không chuyển sang cookie. Xem tổng quan tại [docs/README.md](../README.md) và lịch sử tại [changelog.md](../changelog.md).
+
+**[Xóa mềm](internal-integration.md#soft-delete).** Thu hồi token và phiên còn hiệu lực với lý do phiên `ACCOUNT_DELETED`. Introspection trả `active: false`. Refresh từ chối token đã thu hồi bằng `REFRESH_TOKEN_INVALID` trước khi kiểm tra trạng thái. Nếu token vẫn hợp lệ nhưng user đã xóa, trả 401 `SESSION_INACTIVE`.
 
 ## Những điểm đã chốt
 
 **Implementation ngày 2026-11-10:** [login UC02/nền tảng user JWT](../features/user-security.md) đã tạo session và refresh token đúng schema hiện có, kiểm tra user/phiên/role cho Bearer. Tại mốc UC02 bốn endpoint trong tài liệu này chưa triển khai; ngày 2026-11-11 đã thêm rotation UC03 và thu hồi phiên bằng logout UC04; ngày 2026-11-14 đã thêm [quản lý phiên UC10–UC12](../features/user-sessions.md); ngày 2026-11-15 đã thêm introspection để Gateway gọi, Gateway chưa triển khai.
 
 - Thêm UserSessions, liên kết RefreshTokens.SessionId. Không có bảng Devices riêng: thông tin thiết bị là metadata của phiên, không phải bằng chứng danh tính.
-- [Q03/Q11a ngày 2026-12-20](../decisions/confirmed-decisions.md#internal-api-key) chốt `X-Internal-Api-Key` riêng cho từng service gọi introspection. JWT người dùng vẫn ở trường form `token`. Runtime chưa kiểm tra khóa.
+- [Q03/Q11a ngày 2026-12-20](../decisions/confirmed-decisions.md#internal-api-key) chốt `X-Internal-Api-Key` riêng cho từng service gọi introspection. JWT người dùng vẫn ở trường form `token`. Runtime xác thực bên gọi trước khi đọc form.
 - Access token người dùng ký RS256; thiết kế mở rộng thêm `sid` chỉ phiên, `sub` chỉ user. Rotation giữ cùng sid.
 - Ngày 2026-10-31 chốt [user access token Q14](../decisions/confirmed-decisions.md#access-token-key-pair): một cặp khóa cố định, iss urn:library:user-service dùng chung, aud ["library-api"], kid user-access-v1, cấp/phân phối public key qua file/cấu hình và thay khóa có kiểm soát. Private key ký/public key xác minh chữ ký, không giải mã JWT hoặc tự sinh khóa mỗi lần cấp token/khởi động lại.
 - Migration V6 chỉ chạy khi **RefreshTokens hoàn toàn rỗng**, kể cả không còn bản ghi token hết hạn/đã thu hồi. Không tự xóa, thu hồi hoặc gán phiên giả cho token cũ.
@@ -161,32 +163,22 @@ Client xóa token và yêu cầu đăng nhập lại khi phiên bị thu hồi; 
 
 `POST /api/v1/internal/oauth2/introspect`
 
-**IMPLEMENTED ngày 2026-11-15:** `internal.web.IntrospectionController` và `internal.service.IntrospectionService` đã triển khai (chỉ endpoint User Service; Gateway và xác thực API Key thuộc giai đoạn sau).
+**IMPLEMENTED ngày 2026-11-15:** `internal.web.IntrospectionController` và `internal.service.IntrospectionService` đã triển khai (chỉ endpoint User Service; đã thêm API Key ngày 2026-12-21, còn tích hợp Gateway).
 
 **Implementation và transaction đọc**
 
-- Security dùng chain riêng chỉ cho đúng path introspection, không chạy filter user Bearer hoặc xác thực service. Authorization không được dùng thay token trong form, kể cả header sai/hết hạn. Path nội bộ khác tiếp tục được bảo vệ như trước.
+- Security dùng chain riêng chỉ cho đúng path introspection, xác thực khóa và quyền service, bỏ qua filter user Bearer. Authorization không được dùng thay token trong form, kể cả header sai/hết hạn. Path nội bộ khác tiếp tục được bảo vệ như trước.
 - Controller `@Hidden` giữ YAML là nguồn OpenAPI. Dùng `FormHttpMessageConverter` với input stream body gốc; không dựng form từ servlet parameter map vì cách đó trộn query vào body. Query/cookie không thay thế token; trường lạ hoặc tham số lặp trong body bị từ chối. Form rỗng/sai encoding trả 400; JSON hoặc media type khác trả 415.
 - Tái sử dụng `UserAccessTokenService.verify` và `UserSessionAuthenticator.authenticate`. JWT giữ chính sách `typ=at+jwt`, kid tin cậy, RS256, claim và dung sai 30 giây hiện có; JWT có khoảng trắng bao quanh không được tự trim để chấp nhận. Hạn phiên không có dung sai.
 - Authenticator mở transaction readOnly hiện hữu, dùng READ_COMMITTED mặc định của PostgreSQL. Service điều phối không mở transaction bao ngoài; chỉ bắt ACCESS_TOKEN_INVALID/SESSION_INACTIVE sau khi lời gọi transactional kết thúc để trả inactive. Không khóa user, không ghi user/phiên/token/LastSeenAt và không cache kết quả. Không cam kết snapshot chung cho mọi truy vấn hoặc hủy request đã vượt kiểm tra trước khi thu hồi commit.
 - Active response dùng claim từ JWT đã xác minh và roles hiện tại từ database, kể cả mảng rỗng. Lỗi mở/đọc transaction hoặc phụ thuộc tạm thời trả 503; lỗi ngoài dự kiến trả 500, không trở thành inactive.
-- Mọi response ứng dụng dùng application/json và Cache-Control no-store. Method khác POST trả 405/Allow POST, gồm OPTIONS; HEAD giữ status/header và không có body theo ngữ nghĩa HTTP. Lỗi riêng dùng IntrospectionErrorFormatter, không qua envelope chung. 401/403 do API Key chỉ thuộc hợp đồng đích.
+- Mọi response ứng dụng dùng application/json và Cache-Control no-store. Method khác POST trả 405/Allow POST, gồm OPTIONS; HEAD giữ status/header và không có body theo ngữ nghĩa HTTP. Lỗi riêng dùng IntrospectionErrorFormatter, không qua envelope chung. Lỗi API Key trả 401/403 theo Q09.
 
 **Kiểm thử implementation**
 
 `IntrospectionServiceTests` kiểm tra mapping/nguồn roles, giữ token/hint và chỉ chuyển đúng hai mã xác thực thành inactive. `IntrospectionHttpTests` dùng HTTP/filter/controller/mapper thật với repository giả lập, không database/.env; kiểm tra form body độc lập query/cookie, schema/header, bỏ qua Authorization, method/media type và lỗi hạ tầng. `IntrospectionIntegrationTests` chỉ bật khi system property chọn rõ UserDB_test, dùng RSA tạm và fixture theo ID; kiểm tra transaction đọc thật, JWT/phiên tại biên, roles hiện tại, không thay đổi dữ liệu và introspection sau rotation/logout/đổi mật khẩu/UC11/UC12 commit. Kết quả thực tế tại [development](../guides/development.md#kiểm-thử-hiện-có).
 
-**Request hiện tại.** User Service mặc định tin tưởng service gọi. Backend vẫn xác minh token người dùng, tài khoản, phiên và roles.
-
-```http
-POST /api/v1/internal/oauth2/introspect
-Content-Type: application/x-www-form-urlencoded
-Accept: application/json
-
-token=<user-access-token>&token_type_hint=access_token
-```
-
-**Request đích.** Gateway, Borrow, Book và Admin gửi khóa riêng do User cấp. Xác thực khóa và quyền gọi trước khi xử lý form. Ví dụ cho Borrow
+**Request hiện tại.** Gateway, Borrow, Book và Admin gửi khóa riêng do User cấp. User xác thực khóa và quyền trước khi xử lý form. Ví dụ dưới đây dùng khóa Borrow.
 
 ```http
 POST /api/v1/internal/oauth2/introspect
@@ -254,7 +246,7 @@ Ví dụ HTTP 200, schema đã xác nhận; iss/aud theo Q14 chốt ngày 2026-1
 { "active": false }
 ```
 
-**Lỗi và header.** Dùng [bảng lỗi introspection](http-errors.md#introspection-errors). Trong thiết kế đích, thiếu/sai khóa trả 401 và khóa hợp lệ thiếu quyền trả 403. Không chuyển lỗi service hoặc lỗi hạ tầng thành `active: false`.
+**Lỗi và header.** Dùng [bảng lỗi introspection](http-errors.md#introspection-errors). Thiếu/sai khóa trả 401 và khóa hợp lệ thiếu quyền trả 403. Không chuyển lỗi service hoặc lỗi hạ tầng thành `active: false`.
 
 Mọi response dùng `Content-Type: application/json` và `Cache-Control: no-store`. 405 có `Allow: POST`. Theo [Q09 P02–P03](http-errors.md#introspection-errors), 401 do khóa trả `invalid_client` và `WWW-Authenticate: ApiKey realm="libhub-internal"`. 403 do thiếu quyền trả `insufficient_scope` và không gửi challenge.
 
@@ -302,4 +294,4 @@ V6 kiểm tra RefreshTokens rỗng trước khi thay đổi schema, thêm UserSe
 
 **Kế hoạch kiểm thử migration khi được yêu cầu**, trên PostgreSQL riêng: chạy V1–V6 trên database mới; từ chối V6 khi V1–V5 có token; giữ nguyên dữ liệu khi thất bại; kiểm tra FK khác user/khác phiên, SessionId bắt buộc/bất biến, thời gian và xóa token thay thế.
 
-Xem [kế hoạch kiểm thử API Key và Gateway](../guides/development.md#internal-key-tests). Kết quả kiểm thử [UC10–UC12 và introspection](../guides/development.md#kiểm-thử-hiện-có) hiện có áp dụng cho giai đoạn tin tưởng service.
+Xem [kiểm thử API Key và Gateway](../guides/development.md#internal-key-tests) và [kết quả kiểm thử](../guides/development.md#kiểm-thử-hiện-có).

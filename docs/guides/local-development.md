@@ -60,14 +60,37 @@ Cũng có thể cung cấp các biến trên bằng biến môi trường của 
 
 <a id="internal-key-setup"></a>
 
-### Bàn giao khóa liên dịch vụ theo thiết kế ngày 2026-12-20
+### Cấu hình bắt buộc và bàn giao khóa liên dịch vụ
 
-**Chưa triển khai.** Các biến dưới đây là đề xuất cho [bảng quyền](../api/internal-integration.md#internal-key-access). Backend hiện chưa đọc, gửi hoặc xác minh các khóa này. Không cần tạo khóa để chạy phiên bản hiện tại.
+**Đã triển khai ngày 2026-12-21.** Đặt bốn biến chiều vào ngay cả khi chạy local. Thiếu khóa, khóa sai định dạng hoặc trùng giữa các chiều sẽ làm ứng dụng dừng khởi động. Test tự cấp khóa tạm. Xem [D01–D05](../decisions/confirmed-decisions.md#internal-api-key-runtime) và [quyền theo API](../api/internal-integration.md#internal-key-access).
 
-- User cấp riêng `GATEWAY_TO_USER_KEY`, `BORROW_TO_USER_KEY`, `BOOK_TO_USER_KEY`, `ADMIN_TO_USER_KEY`. Admin cấp `USER_TO_ADMIN_KEY` để User lấy gói VIP. Mỗi cặp bên gọi và bên nhận lưu cùng giá trị cho đúng chiều gọi.
-- Bên cung cấp sinh ngẫu nhiên 256 bit cho từng khóa. Trao đổi riêng qua kênh an toàn, cấu hình ngoài mã nguồn và kiểm tra thiếu cấu hình khi khởi động. Khi thay khóa, đồng bộ và khởi động lại hai bên. Chỉ gửi khóa liên quan, địa chỉ API và phạm vi được cấp. Không chia sẻ toàn bộ `.env`, ghi khóa/token vào log hoặc đưa vào client Web/Android.
+| Biến | Cách cấu hình |
+| --- | --- |
+| `GATEWAY_TO_USER_KEY`, `BORROW_TO_USER_KEY`, `BOOK_TO_USER_KEY`, `ADMIN_TO_USER_KEY` | User cấp bốn khóa khác nhau. Gửi cho từng bên đúng một khóa tương ứng. |
+| `ADMIN_SERVICE_BASE_URL`, `USER_TO_ADMIN_KEY` | Cấu hình đồng thời khi Admin sẵn sàng phục vụ gói VIP. Dùng URL HTTPS không kèm thông tin đăng nhập, query hoặc fragment và khóa riêng do Admin cấp. Không có URL thì tạo đơn cần lấy gói trả 503. |
+| `SERVER_ADDRESS` | Đặt biến môi trường `127.0.0.1` khi triển khai sau proxy nội bộ cùng máy. Cổng backend mặc định là `5001`. |
+
+**Tạo một khóa.** Chạy lại đoạn sau cho từng chiều do User cấp trong PowerShell. Giá trị chỉ được gán vào biến phiên làm việc. Lưu riêng vào kho bí mật hoặc `.env` cục bộ và chuyển đúng giá trị cho bên gọi qua kênh bảo mật. Không đưa vào lịch sử lệnh, ảnh chụp hoặc Git.
+
+```powershell
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $bytes = New-Object byte[] 32
+    $rng.GetBytes($bytes)
+    $key = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+} finally {
+    $rng.Dispose()
+}
+```
+
+Đoạn lệnh tạo chuỗi Hex chữ thường tương đương `require('crypto').randomBytes(32).toString('hex')` trong Node.js. Dùng đúng 64 ký tự Hex (`0–9`, `a–f`, `A–F`), không thêm `0x`, dấu phân cách hoặc khoảng trắng. Hai khóa chỉ khác hoa thường được coi là trùng.
+
+Gửi nguyên chuỗi đã cấu hình trong đúng một header `X-Internal-Api-Key`, không thêm tiền tố `Bearer`. Quy tắc này cũng áp dụng cho `USER_TO_ADMIN_KEY`. Nếu đã có khóa Hex hợp lệ, giữ nguyên. Các bên còn dùng Base64 cho API Key cần đồng bộ sang Hex và khởi động lại cùng nhau.
+
+**Triển khai tích hợp**
+- Cấp khóa và cấu hình bên gọi trước khi chuyển User sang bản bắt buộc xác thực. Không có chế độ bỏ qua khóa. Kiểm tra từng chiều và theo dõi 401, 403, 503. Không ghi khóa hoặc token ở ứng dụng, proxy hay hệ thống theo dõi.
 - User giữ riêng Private Key ký JWT. Gateway, Borrow, Book và Admin nhận `user-access-public.pem` chính thức cùng hợp đồng [JWT người dùng](../decisions/confirmed-decisions.md#access-token-key-pair). Nếu Private Key đã bị chia sẻ, thay cặp khóa và đồng bộ Public Key cùng `kid` trước tích hợp.
-- Dùng TLS 1.2 trở lên cho cả kết nối nội bộ. Hạn chế đường truy cập trực tiếp. Không công khai API nội bộ qua Gateway. Khi bổ sung cấu hình, `.env.example` chỉ chứa tên biến và ví dụ giả. Giữ file bí mật ngoài Git và thay khóa nếu đã lộ.
+- Dùng proxy nội bộ kết thúc TLS 1.2 trở lên, chuyển tiếp đến backend trên loopback. Chặn truy cập trực tiếp từ bên ngoài, không công khai các API nội bộ qua Gateway. Với Admin dùng CA riêng, cấu hình truststore của JVM cho CA tin cậy. Giữ kiểm tra chứng thư và hostname. Không chuyển khóa theo redirect.
 
 ### Khóa HMAC cho OTP và đăng ký Google
 
@@ -137,7 +160,21 @@ Sau khi cấu hình OTP/SMTP, có thể tạo tài khoản ACTIVE qua [đăng k�
 
 Đọc hợp đồng thiết kế tại `http://localhost:5001/swagger-ui.html`; tải OpenAPI từ `/v3/api-docs` hoặc `/v3/api-docs.yaml`. UI tắt `Try it out`. Hướng dẫn và lệnh kiểm thử tài liệu không dùng database tại [OpenAPI/Swagger UI](../api/openapi.md).
 
-Flyway tự áp dụng các migration còn thiếu trong repo (hiện V1–V11). Chủ dự án [xác nhận ngày 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11) rằng DB dự án đã áp dụng V10 và V11. Điều kiện bên dưới áp dụng với DB còn thiếu các migration tương ứng. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. V11 đã có SQL mở rộng MembershipPurchases và chỉ chạy khi bảng hoàn toàn rỗng; có bất kỳ đơn nào phải dừng, không xóa/backfill giả. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
+Flyway tự áp dụng migration còn thiếu khi khởi động. Kiểm tra `DB_URL` trước khi chạy. [`UserDB_DEV` đã áp dụng đủ V1–V12](../decisions/confirmed-decisions.md#project-db-v12) tính đến ngày 22/12/2026, không cần chạy lại file SQL.
+
+Để kiểm tra một môi trường khác, chạy hai truy vấn chỉ đọc sau trong schema `public`. Với [V12](../design/data-model.md#user-status-v12), bản ghi Flyway phải có `success = true` và `CK_Users_Status` phải có `convalidated = true` với đủ ba giá trị `ACTIVE`, `BANNED`, `DELETED`.
+
+```sql
+SELECT current_database(), version, script, success, installed_on
+FROM public.flyway_schema_history
+WHERE version = '12';
+
+SELECT convalidated, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'public."Users"'::regclass AND conname = 'CK_Users_Status';
+```
+
+Các điều kiện sau áp dụng khi nâng cấp DB cũ. V10 khóa WalletTopUps và chỉ chạy khi bảng hoàn toàn rỗng; có yêu cầu cũ phải dừng, không tự xóa để vượt guard. V11 đã có SQL mở rộng MembershipPurchases và chỉ chạy khi bảng hoàn toàn rỗng; có bất kỳ đơn nào phải dừng, không xóa/backfill giả. Hibernate dùng `ddl-auto: validate`. **V6 chỉ chạy khi RefreshTokens rỗng**, kể cả các token đã hết hạn hoặc thu hồi. Không tự xóa dữ liệu hoặc Flyway history để vượt điều kiện này. V7 thêm schema ví và khởi tạo ví rỗng cho `READER` hiện hữu. V8 tạo `WalletTopUps` để lưu yêu cầu nạp. V9 tạo `MembershipPurchases` để lưu đơn mua và gia hạn VIP. [Migration V7](../design/data-model.md#user-wallet-schema) · [Migration V8](../design/data-model.md#wallet-topup-storage) · [Migration V9](../design/data-model.md#membership-purchase-storage)
 
 <a id="session-cleanup"></a>
 
@@ -191,7 +228,7 @@ ngrok http http://127.0.0.1:8080 --inspect=false
 | IPN URL trên merchant | Nối `/api/v1/payments/vnpay/ipn` vào URL HTTPS, ví dụ `https://demo.example.com/api/v1/payments/vnpay/ipn`. Đối chiếu với địa chỉ đã đăng ký. Một đường dẫn chung nhận cả nạp ví và VIP. |
 | Kiểm tra đường truyền | Mở IPN bằng GET không có tham số. HTTP 200 kèm `RspCode=97` cho biết backend từ chối request thiếu chữ ký. Nếu nhận 502, kiểm tra backend trên `127.0.0.1:5001`. |
 
-Proxy chỉ phục vụ trang chủ và chuyển tiếp đúng GET IPN, giữ nguyên query có chữ ký. Các đường dẫn và phương thức khác trả 404 tại proxy. Giữ cổng `5001` trong mạng riêng vì các API nội bộ đang hoãn xác thực service. Tùy chọn `--inspect=false` tắt tính năng kiểm tra lưu lượng của ngrok. Proxy thực hiện việc giới hạn đường dẫn. Nếu dùng thêm Gateway hoặc proxy cho API tạo yêu cầu, kiểm tra cấu hình proxy tin cậy để lấy đúng IP khách hàng.
+Proxy chỉ phục vụ trang chủ và chuyển tiếp đúng GET IPN, giữ nguyên query có chữ ký. Các đường dẫn và phương thức khác trả 404 tại proxy. Chỉ mở proxy demo cho các đường dẫn nêu trên và giữ cổng `5001` trong mạng riêng. Tùy chọn `--inspect=false` tắt tính năng kiểm tra lưu lượng của ngrok. Proxy thực hiện việc giới hạn đường dẫn. Nếu dùng thêm Gateway hoặc proxy cho API tạo yêu cầu, kiểm tra cấu hình proxy tin cậy để lấy đúng IP khách hàng.
 
 **Chuyển máy demo**
 
@@ -214,7 +251,7 @@ Proxy chỉ phục vụ trang chủ và chuyển tiếp đúng GET IPN, giữ ng
 
 ## Mua và gia hạn VIP
 
-Đặt `ADMIN_SERVICE_BASE_URL` theo nơi chạy Admin Service. Client gọi API lấy gói với timeout kết nối 2 giây và timeout request 3 giây. Môi trường demo dùng chung merchant, secret và Return URL VNPAY Sandbox với nạp ví. Giao dịch test tự động dùng Admin HTTP giả lập, callback được ký bằng secret test và PostgreSQL riêng.
+Đặt URL HTTPS và khóa theo [hướng dẫn phía trên](#internal-key-setup). Đơn mới gửi `{"packageId":"VIP"}`. Đặt `ADMIN_SERVICE_BASE_URL` là địa chỉ HTTPS của Admin, không kèm đường dẫn API. Client gọi `GET /api/v1/admin/packages/VIP` với timeout kết nối 2 giây và timeout request 3 giây. Môi trường demo dùng chung merchant, secret và Return URL VNPAY Sandbox với nạp ví. Giao dịch test tự động dùng Admin HTTPS giả lập với chứng thư tạm, callback được ký bằng secret test và PostgreSQL riêng.
 
 ## Chạy test
 

@@ -1,8 +1,42 @@
 # Quyết định đã xác nhận
 
-Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngày 2026-10-19 và xác nhận bổ sung theo ngày ghi tại từng mục. Biên tập, liên kết lại ngày 2026-10-24; bổ sung Q13, schema JSON và HTTP/lỗi của Q09 ngày 2026-10-25, hợp đồng ba API phiên ngày 2026-10-26; chốt Q03/Q06/Q10, lỗi tích hợp Q09 và user access token Q14 ngày 2026-10-31. Ban đầu hoãn cấu hình JWT để nghiên cứu, sau đó chốt riêng Q14; Service JWT Q03/Q11a vẫn mở. Đây là nơi duy trì đầy đủ chính sách đã chốt, chưa phải hành vi đang chạy. Tra cứu HTTP tại [bản đồ API](../api/README.md), hiện trạng tại [mục lục docs](../README.md#trạng-thái-và-nguồn-sự-thật).
+Nguồn: chủ dự án xác nhận ngày 2026-10-17, mở rộng phạm vi ngày 2026-10-19 và xác nhận bổ sung theo ngày ghi tại từng mục. Biên tập, liên kết lại ngày 2026-10-24; bổ sung Q13, schema JSON và HTTP/lỗi của Q09 ngày 2026-10-25, hợp đồng ba API phiên ngày 2026-10-26; chốt Q03/Q06/Q10, lỗi tích hợp Q09 và user access token Q14 ngày 2026-10-31. Ban đầu hoãn cấu hình JWT để nghiên cứu, sau đó chốt riêng Q14; Q03/Q11a sau đó được chốt theo [Internal API Key](#internal-api-key) và [triển khai phía User](#internal-api-key-runtime). Đây là nơi duy trì đầy đủ chính sách đã chốt, chưa phải hành vi đang chạy. Tra cứu HTTP tại [bản đồ API](../api/README.md), hiện trạng tại [mục lục docs](../README.md#trạng-thái-và-nguồn-sự-thật).
+
+<a id="project-db-v12"></a>
+
+## Xác nhận V12 trên UserDB_DEV · 2026-12-22
+
+Đã đối chiếu trực tiếp bằng truy vấn chỉ đọc trên schema `public` của `UserDB_DEV`. Flyway ghi nhận đủ 12 migration thành công từ V1 đến V12. Bản ghi `V12__add_deleted_user_status.sql` có `success = true` và `installed_on = 2026-12-22 09:03:55.980901`.
+
+Ràng buộc `CK_Users_Status` trên `Users.Status` đã được xác thực và chấp nhận `ACTIVE`, `BANNED`, `DELETED`. Database vẫn có 12 bảng nghiệp vụ. Giữ nguyên V1–V12. Xem [mô hình dữ liệu](../design/data-model.md#user-status-v12) và [điều kiện xóa mềm](../api/internal-integration.md#soft-delete).
+
+<a id="soft-delete-vip"></a>
+
+## Xóa mềm và mã gói VIP · 2026-12-21
+
+Chủ dự án duyệt mở rộng [PATCH trạng thái](../api/internal-integration.md#soft-delete). `DELETED` là trạng thái cuối, cấm xóa mọi ADMIN. Giữ định danh và lịch sử. Không xóa khi còn tiền, cọc, đơn chờ hoặc VIP hiệu lực. Admin kiểm tra phiếu mượn. User trả `id` và `status`. Giữ GET theo ID và số dư cho đối soát, loại tài khoản đã xóa khỏi danh sách và thống kê user, bảo toàn doanh thu. [V12](../design/data-model.md#user-status-v12) mở rộng CHECK và [đã áp dụng ngày 22/12](#project-db-v12). Quyết định này thay giới hạn hai trạng thái trước đây. Quản lý role vẫn ngoài phạm vi.
+
+[Hợp đồng VIP](../api/user-membership-purchases.md) thay phần tra gói P01 ngày 08/12. Đơn mới dùng `packageId` bằng `VIP`. Admin cung cấp `GET /api/v1/admin/packages/VIP` qua HTTPS. Giá 0 tương ứng ngừng bán. Đơn cũ vẫn đọc, replay đúng mã và nhận IPN như trước.
 
 Các câu ghi “chưa triển khai”, “chỉ cập nhật docs” hoặc số lượng API/bảng trong từng quyết định mô tả **thời điểm xác nhận tương ứng**. Giữ nguyên nội dung lịch sử; tra cứu tiến độ hiện hành tại [docs/README.md](../README.md) và [bản đồ API](../api/README.md), kết quả kiểm thử tại [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
+
+<a id="internal-api-key-runtime"></a>
+
+## Triển khai Internal API Key — D01–D05 ngày 2026-12-21
+
+Chủ dự án đã duyệt kế hoạch triển khai [Q03/Q11a](#internal-api-key) và [Q09](#internal-key-errors) cho User Service. Đã áp dụng [ma trận quyền](../api/internal-integration.md#internal-key-access) trên 11 API nội bộ và khóa chiều User → Admin cho API lấy gói VIP.
+
+| Mã | Quyết định |
+| --- | --- |
+| D01 | Mỗi chiều dùng 32 byte ngẫu nhiên riêng, biểu diễn bằng đúng 64 ký tự Hex trong cấu hình và header `X-Internal-Api-Key`. User chấp nhận `0–9`, `a–f`, `A–F` và so sánh 32 byte sau giải mã. |
+| D02 | Bốn khóa chiều vào bắt buộc khi khởi động. Nếu khai báo `ADMIN_SERVICE_BASE_URL`, bắt buộc có `USER_TO_ADMIN_KEY`. Khi chưa khai báo URL, lấy gói mới trả 503. Từ chối khóa sai định dạng hoặc trùng giữa các chiều. |
+| D03 | Proxy nội bộ cùng máy kết thúc TLS 1.2 trở lên. User chỉ gửi khóa lấy gói VIP qua HTTPS, xác minh chứng thư và hostname, không theo redirect. |
+| D04 | Với path ngoài bảng dưới `/api/v1/internal/**`, thiếu/sai khóa trả 401, có khóa hợp lệ trả 403. Với path đã đăng ký nhưng method không hỗ trợ, trả 405 và `Allow`. |
+| D05 | Khi triển khai sau proxy, đặt `SERVER_ADDRESS=127.0.0.1` để chặn truy cập từ xa trực tiếp vào backend. Giữ cách chạy local mặc định. |
+
+**Điều chỉnh D01 ngày 2026-12-21.** Chủ dự án chọn Hex theo hướng dẫn tạo khóa tại mục 10.1 của `LibHub_Co_che_xac_thuc.docx`. Quyết định này thay định dạng Base64 ban đầu cho Internal API Key, gồm cả chiều User → Admin. Các khóa HMAC cho OTP và đăng ký Google giữ nguyên định dạng.
+
+[Bàn giao khóa và triển khai](../guides/local-development.md#internal-key-setup) · [Kiểm thử](../guides/development.md#internal-key-tests). Gateway và các service khác cần thực hiện phần tích hợp tại hệ thống tương ứng.
 
 <a id="internal-api-key"></a>
 
@@ -82,7 +116,7 @@ Chủ dự án chỉ duyệt ba API đọc trong đề xuất quản trị. [B�
 
 Hai báo cáo dùng chung [quy tắc thời gian](../api/internal-statistics.md#statistics-period) theo giờ Việt Nam. Giữ [lộ trình Service JWT](#deferred-service-auth) và [phạm vi truy cập nội bộ](../api/internal-integration.md#admin-read-access). Dùng bảng hiện có, chỉ cân nhắc index mới sau khi đo hiệu năng. Giữ nguyên chín User Story của User & Wallet trong hồ sơ LibHub.
 
-**Loại `PATCH /api/v1/internal/users/{id}/role` khỏi phạm vi.** Không thêm API thay thế, không đổi mô hình nhiều role hay cơ chế thu hồi phiên. Quyết định này thay đề xuất bốn API trong hồ sơ nguồn. Xóa mềm `DELETED` là việc riêng chưa được duyệt. Hai PATCH trạng thái và hội viên hiện có giữ nguyên hợp đồng. [Các quyết định bổ sung ngày 2026-12-16](open-decisions.md#admin-read-details)
+**Loại `PATCH /api/v1/internal/users/{id}/role` khỏi phạm vi.** Không thêm API thay thế, không đổi mô hình nhiều role hay cơ chế thu hồi phiên. Quyết định này thay đề xuất bốn API trong hồ sơ nguồn. Tại thời điểm đó chưa duyệt xóa mềm. [Quyết định 21/12](#soft-delete-vip) bổ sung `DELETED`. Hai PATCH trạng thái và hội viên hiện có giữ nguyên hợp đồng. [Các quyết định bổ sung ngày 2026-12-16](open-decisions.md#admin-read-details)
 
 <a id="book-service-reading"></a>
 
@@ -375,7 +409,7 @@ Lần xác nhận này **chỉ cập nhật tài liệu**: chưa mở API nội 
 
 ## Vòng đời tài khoản — Q01 đã chốt
 
-Chỉ có `ACTIVE` và `BANNED`. “Kích hoạt tài khoản” là mở khóa/kích hoạt lại, tức `BANNED → ACTIVE`; không có PENDING hoặc trạng thái chờ kích hoạt khác.
+Ban đầu có `ACTIVE` và `BANNED`. [Từ 21/12](#soft-delete-vip) có thêm `DELETED`. “Kích hoạt tài khoản” là mở khóa/kích hoạt lại, tức `BANNED → ACTIVE`; không có PENDING hoặc trạng thái chờ kích hoạt khác.
 
 | Sự kiện | Kết quả đã chốt |
 | --- | --- |

@@ -2,26 +2,35 @@
 
 **`IMPLEMENTED` ngày 2026-12-09.** Hai API mua/gia hạn VIP và IPN chung dùng schema V11 theo [P01–P05](../decisions/confirmed-decisions.md#membership-purchase-contract-decision) và [quyết định thay đường dẫn IPN](../decisions/confirmed-decisions.md#vnpay-single-ipn-decision). V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án. [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
-User Service sở hữu đơn `MembershipPurchases`, Admin Service sở hữu gói `MembershipPackages`. Mua mới và gia hạn dùng chung luồng thanh toán riêng với ví cọc. Hợp đồng đã chấp nhận không phải bằng chứng API phía Admin đã triển khai.
+User Service sở hữu đơn `MembershipPurchases`, Admin Service sở hữu gói `MembershipPackages`. Mua mới và gia hạn dùng chung luồng thanh toán riêng với ví cọc. Đã đối chiếu mã nguồn Admin, chưa kiểm thử xuyên suốt trên môi trường thật.
 
 <a id="membership-package-admin-contract"></a>
 
-## Hợp đồng lấy gói từ Admin — P01
+## Hợp đồng lấy gói từ Admin · cập nhật 2026-12-21
 
-User Service gọi **Admin Service**: `GET /api/v1/internal/membership-packages/{packageId}`. Endpoint này thuộc Admin, không tính vào số API của User Service. Client hiện chưa gửi khóa. [Thiết kế đích](internal-integration.md#internal-key-access) dùng `X-Internal-Api-Key` với `USER_TO_ADMIN_KEY` do Admin cấp. Response dùng envelope chung với `data` đủ bốn trường không null:
+Đơn mới chỉ nhận `packageId` bằng `VIP`. User gọi `GET /api/v1/admin/packages/VIP` theo [route của Admin](https://github.com/HuynhThiNhuQuynh/library-admin-service/blob/7c0de502b588d3c4ecf851bd9fe655e9909926c1/backend/src/modules/packages/package.routes.ts#L9). Đây là API của Admin. Dùng HTTPS, kiểm tra chứng thư và hostname, không theo redirect. Gửi đúng một `X-Internal-Api-Key` với `USER_TO_ADMIN_KEY` do Admin cấp. Không gửi Bearer hoặc JWT actor. Hợp đồng này thay P01 ban đầu về cách tra gói.
+
+Ví dụ phản hồi từ Admin đã lược bỏ các trường cấu hình mượn và đọc sách.
 
 ```json
 {
-  "packageId": "vip-30",
-  "price": "50000",
-  "durationDays": 30,
-  "active": true
+  "success": true,
+  "data": {
+    "id": 2,
+    "membershipTier": "VIP",
+    "packageName": "VIP",
+    "price": 50000,
+    "durationDays": 30
+  }
 }
 ```
 
-- `packageId` là chuỗi không rỗng/trắng, khớp mã yêu cầu, lưu TEXT theo V9. `price` là chuỗi số nguyên VND dương trong BIGINT; `durationDays` là integer/int32 dương theo số ngày cố định. Giá phải phù hợp hạn mức sandbox đã cấu hình.
-- Gói thiếu trả `404 MEMBERSHIP_PACKAGE_NOT_FOUND`; ngừng bán trả `409 MEMBERSHIP_PACKAGE_UNAVAILABLE` ở API tạo đơn của User Service. Admin timeout/lỗi/dữ liệu không hợp lệ dùng `503 SERVICE_UNAVAILABLE`, chưa tạo đơn; không chuyển nguyên response lỗi nội bộ cho client.
-- Gọi Admin với timeout hữu hạn ngoài transaction ghi. Lưu giá/số ngày lấy được để lập đơn; thay đổi hoặc ngừng bán gói sau đó không ảnh hưởng đơn đã tạo. IPN không gọi lại Admin. Triển khai phía Admin/base URL môi trường cần phối hợp trước tích hợp; test có thể giả lập HTTP.
+- HTTP 200 yêu cầu `success: true`, `membershipTier` chính xác `VIP`, `price` là số nguyên JSON trong giới hạn BIGINT và `durationDays` là số nguyên từ 1 đến 365. Không yêu cầu `active`, `message` hoặc `messageCode`.
+- Giá 0 tương ứng ngừng bán, trả 409 `MEMBERSHIP_PACKAGE_UNAVAILABLE`. Giá âm, giá dương ngoài hạn mức VNPAY, dữ liệu sai, lỗi TLS, timeout, 401/403, redirect hoặc lỗi hệ thống trả 503 `SERVICE_UNAVAILABLE`, không tạo đơn.
+- Chỉ 404 kèm `success: false` và `errorCode: PACKAGE_NOT_FOUND` được ánh xạ thành 404 `MEMBERSHIP_PACKAGE_NOT_FOUND`. 404 khác trả 503.
+- Tra gói trước transaction ghi. Lưu mã `VIP`, giá và số ngày tại thời điểm tạo. Giá trong response của User vẫn là chuỗi VND. GET đơn, replay và IPN dùng dữ liệu đã lưu.
+- Với đơn cũ mang mã như `vip-30`, gửi lại cùng user, cùng `Idempotency-Key` và đúng mã đã lưu vẫn trả 200. Khác mã trả 409 `IDEMPOTENCY_CONFLICT` trước khi kiểm tra giới hạn mã cho đơn mới.
+- Xóa mềm bị chặn khi còn đơn chờ hoặc VIP còn hạn. IPN hợp lệ đến muộn vẫn xử lý đơn cũ, giữ nguyên `DELETED` và các phiên đã thu hồi.
 
 <a id="membership-purchase-create"></a>
 
@@ -33,7 +42,7 @@ Header `Idempotency-Key` bắt buộc đúng một UUID, phạm vi theo user và
 
 ```json
 {
-  "packageId": "vip-30"
+  "packageId": "VIP"
 }
 ```
 
@@ -41,6 +50,7 @@ Tra đơn theo user/key trước khi lấy gói mới. Nếu chưa có, gọi Ad
 
 | Trường hợp | HTTP / messageCode |
 | --- | --- |
+| Mã khác `VIP` khi tạo mới | 400 `VALIDATION_ERROR`, `INVALID_VALUE` tại `packageId` |
 | Tạo đơn mới PENDING | 201 `MEMBERSHIP_PURCHASE_CREATE_SUCCESS` |
 | Gửi lại cùng user/key/packageId đã commit | 200, cùng mã, trả đơn và trạng thái hiện tại |
 | Cùng user/key nhưng packageId khác | 409 `IDEMPOTENCY_CONFLICT` |
@@ -81,7 +91,7 @@ Ví dụ GET sau khi đã áp dụng:
   "message": "Lấy trạng thái đơn mua VIP thành công",
   "data": {
     "purchaseId": "79d2ce9c-b394-49a5-aeb8-37a174887e3c",
-    "packageId": "vip-30",
+    "packageId": "VIP",
     "price": "50000",
     "durationDays": 30,
     "status": "SUCCEEDED",
@@ -124,7 +134,7 @@ Thông báo không thành công hợp lệ chỉ chuyển đơn PENDING sang FAI
 2. Khóa đơn rồi khóa cùng user với các writer hiện có, đọc lại đơn và hạng/hạn dưới khóa. Xác nhận trùng khớp dùng kết quả đã ghi; giao dịch đã áp dụng nơi khác không áp dụng tiếp. Không giữ khóa DB khi gọi mạng.
 3. Xác định mốc tính hạn sau khi khóa. Nếu `MembershipTier = VIP` và `VipExpiredAt` còn trong tương lai, cộng thời hạn gói vào hạn hiện tại. Với hạng `FREE` hoặc hạn VIP đã qua hay vừa chạm mốc hết hạn, cộng thời hạn gói từ thời điểm áp dụng giao dịch. Ví dụ VIP còn 10 ngày và mua thêm gói 30 ngày thì còn 40 ngày.
 4. Cập nhật `MembershipTier = VIP`, hạn mới, mã thanh toán, AppliedAt và đơn SUCCEEDED cùng transaction. Lỗi tính hạn/ghi/commit không cập nhật một phần; chỉ xác nhận sau commit.
-5. User bị BANNED hoặc phiên hết hiệu lực sau khi tạo đơn vẫn nhận VIP từ thanh toán hợp lệ; không đổi trạng thái khóa/phục hồi phiên/token. Hai API người dùng vẫn yêu cầu user/phiên hợp lệ.
+5. User bị BANNED, DELETED hoặc phiên hết hiệu lực sau khi tạo đơn vẫn nhận VIP từ thanh toán hợp lệ; không đổi trạng thái khóa/phục hồi phiên/token. Hai API người dùng vẫn yêu cầu user/phiên hợp lệ.
 6. Admin chỉnh hạng và IPN theo thứ tự khóa user trong DB: IPN áp dụng sau có thể nâng lại VIP từ FREE; Admin chỉnh sau có thể hạ hạng. Không ưu tiên hoặc hủy đơn ngầm khi Admin chỉnh hạng.
 
 Hồ sơ trả hạng hiệu lực `FREE` sau khi VIP hết hạn và hiển thị ngày hết hạn đã lưu. [Hợp đồng hồ sơ](user-wallet-reads.md#wallet-profile-get)
@@ -141,4 +151,4 @@ Giữ hạng/hạn đã lưu khi VIP hết hạn; GET hồ sơ và GET user nộ
 
 ## Phần môi trường còn lại
 
-`ADMIN_SERVICE_BASE_URL` cấu hình theo môi trường. Client Admin dùng timeout kết nối 2 giây và timeout cả request 3 giây. Tác vụ VIP bật mặc định, có thể tắt lịch trong test bằng `app.membership.purchase.expiration-enabled=false`. Tích hợp xuyên suốt cần API gói phía Admin, merchant/secret, HTTPS IPN chung, Return URL và DB demo/test. [Hướng dẫn môi trường](../guides/local-development.md#mua-và-gia-hạn-vip) · [Theo dõi tích hợp](../decisions/open-decisions.md#membership-purchase-pending)
+Khi cấu hình `ADMIN_SERVICE_BASE_URL`, cần [URL HTTPS và khóa `USER_TO_ADMIN_KEY`](../guides/local-development.md#internal-key-setup). Client Admin dùng timeout kết nối 2 giây và timeout cả request 3 giây. Tác vụ VIP bật mặc định, có thể tắt lịch trong test bằng `app.membership.purchase.expiration-enabled=false`. Tích hợp xuyên suốt cần API gói phía Admin, merchant/secret, HTTPS IPN chung, Return URL và DB demo/test. [Hướng dẫn môi trường](../guides/local-development.md#mua-và-gia-hạn-vip) · [Theo dõi tích hợp](../decisions/open-decisions.md#membership-purchase-pending)

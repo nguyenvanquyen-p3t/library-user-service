@@ -2,23 +2,24 @@
 
 Microservice tài khoản và danh tính của hệ thống quản lý thư viện, phục vụ Web và ứng dụng Android. Service quản lý đăng ký, đăng nhập Local/Google, hồ sơ, mật khẩu, phiên đăng nhập và cung cấp API tích hợp cho các service khác; đồng thời đang mở rộng thêm phần **Wallet** (hạng hội viên VIP và ví tiền cọc).
 
-Trong thiết kế, Admin Service điều phối khóa/mở khóa qua API nội bộ của User Service; API Gateway kiểm tra access token và phiên qua introspection. Quản lý role qua API nằm ngoài phạm vi V1.
+**Cập nhật 22/12/2026.** [Flyway V12](docs/decisions/confirmed-decisions.md#project-db-v12) đã áp dụng trên `UserDB_DEV`. User Service hỗ trợ [xóa mềm](docs/api/internal-integration.md#soft-delete) và lấy [gói VIP](docs/api/user-membership-purchases.md) qua `GET /api/v1/admin/packages/VIP`. [503/503 ca kiểm thử đạt](docs/guides/development.md#kết-quả-kiểm-thử-mới-nhất) trên PostgreSQL biệt lập với Admin HTTPS giả lập.
+
+Admin Service điều phối khóa, mở khóa và xóa mềm qua API nội bộ của User Service. API Gateway kiểm tra access token và phiên qua introspection. Quản lý role qua API nằm ngoài phạm vi V1.
 
 Tiếp tục dự án hoặc bắt đầu phiên làm việc mới: đọc [mục lục docs](docs/README.md) và [bàn giao phát triển](docs/guides/handoff.md). Toàn bộ nghiệp vụ đã có trong Markdown; không cần file Word hoặc lịch sử chat.
 
-## Trạng thái dự án (2026-12-20)
+## Trạng thái dự án (2026-12-22)
 
 Đã nhận OTP đăng ký qua Gmail và đăng nhập Google thành công trên trang Web thử nghiệm cục bộ. Còn kiểm tra trên frontend chính thức và Android. [Kết quả kiểm thử](docs/guides/development.md#gmail-google-local)
 
 - **20/20 API V1 đã triển khai (`IMPLEMENTED`):** đăng ký Local (`UC01`), đăng nhập/refresh/logout (`UC02`–`UC04`), quên/đặt lại mật khẩu (`UC05`), hồ sơ (`UC06`), đổi mật khẩu (`UC07`), Google auth (`UC08`), thiết lập mật khẩu lần đầu (`UC09`), quản lý phiên (`UC10`–`UC12`), cùng 3 API nội bộ (tra cứu user, cập nhật trạng thái với actor `ADMIN`, và introspection RFC 7662). Xem [bản đồ 20 API](docs/api/README.md).
-- **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V11 (12 bảng nghiệp vụ)** đã áp dụng vào DB dự án theo [xác nhận ngày 2026-12-09](docs/decisions/confirmed-decisions.md#project-db-v10-v11). [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
+- **Cơ sở dữ liệu & nền tảng:** Spring Boot 4.1.1, Java 25, Flyway **V1–V12 (12 bảng nghiệp vụ)** trên `UserDB_DEV`. [V12](docs/design/data-model.md#user-status-v12) mở rộng trạng thái tài khoản. [V7](docs/design/data-model.md#user-wallet-schema) schema lõi Wallet, [V8](docs/design/data-model.md#wallet-topup-storage) `WalletTopUps` và [V9](docs/design/data-model.md#membership-purchase-storage) `MembershipPurchases`. [Nền tảng backend](docs/design/foundation.md) · [OpenAPI/Swagger UI](docs/api/openapi.md)
 - **Admin Service.** Đã triển khai [danh sách tài khoản](docs/api/internal-user-management.md) với tìm kiếm không phân biệt hoa thường và dấu tiếng Việt, lọc hạng hiệu lực và phân trang. [Hai API thống kê](docs/api/internal-statistics.md) cung cấp số liệu tài khoản, hội viên và doanh thu VIP cho Dashboard.
-- **Wallet.** Trong **34 API** của User Service có 11 API mở rộng cho lịch sử ví, cọc, nạp tiền và hội viên. GET hồ sơ và GET user nội bộ trả hạng hội viên hiệu lực. Nạp ví có thể thử độc lập. Mua hoặc gia hạn VIP cần thêm API lấy gói từ Admin Service. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Tích hợp VIP](docs/api/user-membership-purchases.md)
+- **Wallet.** Trong **34 API** của User Service có 11 API mở rộng cho lịch sử ví, cọc, nạp tiền và hội viên. GET hồ sơ và GET user nội bộ trả hạng hội viên hiệu lực. Nạp ví có thể thử độc lập. Mua hoặc gia hạn VIP cần kết nối HTTPS tới Admin Service. [Bản đồ API Wallet](docs/api/README.md#user-wallet-design) · [Tích hợp VIP](docs/api/user-membership-purchases.md)
 - **Nạp tiền qua VNPAY Sandbox.** Đã triển khai hai API người dùng, IPN chung và tác vụ hết hạn. Đã kiểm tra kết nối HTTPS qua ngrok và ghi có một lần với IPN giả lập. Còn thử thanh toán bằng thẻ NCB trên Sandbox. [Hướng dẫn demo](docs/guides/local-development.md#wallet-topup-sandbox-setup) · [Kết quả kiểm thử](docs/guides/development.md#wallet-topup-verification)
 - **[Dọn phiên và refresh token](docs/guides/local-development.md#session-cleanup).** Tác vụ mặc định chạy lúc 03:00 giờ Việt Nam. Tính từ khi phiên kết thúc, token được dọn sau 7 ngày và bản ghi phiên sau 30 ngày.
-- **Phần chưa triển khai / chờ giai đoạn sau:**
-  - **Xác thực service.** [Quyết định 2026-12-20](docs/decisions/confirmed-decisions.md#internal-api-key) chọn `X-Internal-Api-Key` riêng theo chiều gọi. [Bảng quyền đích](docs/api/internal-integration.md#internal-key-access) chưa được thực thi. Runtime vẫn kiểm tra user, phiên, quyền sở hữu và actor Admin theo từng API.
-  - **API Gateway.**
+- **Xác thực service.** Cả [11 API nội bộ](docs/api/internal-integration.md#internal-key-access) kiểm tra `X-Internal-Api-Key` gồm 64 ký tự Hex và quyền theo method/path. Hai PATCH kiểm tra thêm JWT actor Admin. User gửi khóa riêng khi lấy gói VIP từ Admin qua HTTPS.
+- **Còn cần tích hợp.** Kiểm tra Gateway và các service qua proxy TLS với khóa riêng. Thử xóa mềm từ Admin và mua VIP qua VNPAY Sandbox trên môi trường demo.
 
 Xem đầy đủ mốc triển khai theo ngày tại [docs/changelog.md](docs/changelog.md).
 
@@ -53,7 +54,9 @@ if (-not (Test-Path .env)) {
 }
 ```
 
-Sửa `backend/.env` theo PostgreSQL của bạn:
+Trước khi khởi động, cấu hình [bốn khóa chiều vào bắt buộc](docs/guides/local-development.md#internal-key-setup) trong `backend/.env` hoặc môi trường. Chỉ cấu hình `ADMIN_SERVICE_BASE_URL` khi đã có URL HTTPS và `USER_TO_ADMIN_KEY` của Admin.
+
+Sửa cấu hình PostgreSQL trong `backend/.env` theo môi trường.
 
 ```properties
 DB_USERNAME=postgres
@@ -110,7 +113,7 @@ Xem danh sách đầy đủ các nhóm test không dùng database và quy trình
 | Bản đồ 34 API đã triển khai (20 V1 + 11 Wallet + 3 Admin) | [Tra cứu API](docs/api/README.md) · [OpenAPI runtime](backend/src/main/resources/openapi/user-service.yaml) |
 | Hợp đồng hiện hành của 16 API gốc | [API hiện hành](docs/api/current-contract.md) |
 | 4 API phiên và introspection | [Quản lý phiên](docs/api/sessions.md) |
-| Schema V1–V11 và ràng buộc migration | [Mô hình dữ liệu](docs/design/data-model.md) |
+| Schema V1–V12 và ràng buộc migration | [Mô hình dữ liệu](docs/design/data-model.md) |
 | Quyết định đã xác nhận / còn mở | [Đã xác nhận](docs/decisions/confirmed-decisions.md) · [Còn mở](docs/decisions/open-decisions.md) |
 | Quy trình phát triển và kiểm thử | [Hướng dẫn phát triển](docs/guides/development.md) |
 

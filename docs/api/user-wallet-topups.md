@@ -184,7 +184,7 @@ Log đối soát có mã yêu cầu, nguồn/mã giao dịch, amount, hai mã k�
 
 Sau xác minh, transaction `READ_COMMITTED` lấy khóa chung theo nguồn và mã giao dịch khi IPN có mã giao dịch, sau đó khóa yêu cầu nạp. Service kiểm tra mã đã dùng cho đơn VIP dưới cùng khóa. Khi ghi có, service khóa dòng `Wallets` và kiểm tra lại dữ liệu liên quan. Trong cùng transaction, tăng `AvailableBalance`, cập nhật `Wallets.UpdatedAt`, ghi `TOPUP` (`HeldDelta = 0`, không có khoản giữ), gắn tham chiếu thanh toán và đặt yêu cầu `SUCCEEDED` cùng `CreditedAt`. Đối chiếu ledger đúng chủ ví, loại và amount; giữ UNIQUE/FK V7–V8. Lỗi ghi/commit rollback toàn bộ, không giữ khóa DB khi chờ mạng cổng.
 
-Kiểm tra tràn số trước cộng, không cắt số dư hoặc ghi có một phần. `HeldBalance` và khoản cọc không đổi; dùng cùng khóa ví với nghiệp vụ cọc. User đã `BANNED` hoặc phiên hết hạn sau khi bắt đầu thanh toán vẫn được ghi có từ IPN hợp lệ; không mở khóa hay phục hồi phiên/token.
+Kiểm tra tràn số trước cộng, không cắt số dư hoặc ghi có một phần. `HeldBalance` và khoản cọc không đổi; dùng cùng khóa ví với nghiệp vụ cọc. User đã `BANNED`, `DELETED` hoặc phiên hết hạn sau khi bắt đầu thanh toán vẫn được ghi có từ IPN hợp lệ; không mở khóa hay phục hồi phiên/token.
 
 ### Trạng thái và kết quả đến muộn
 

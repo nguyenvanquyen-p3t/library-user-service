@@ -2,6 +2,8 @@
 
 **API 33–34 · `IMPLEMENTED` ngày 2026-12-16.** Admin Service gọi độc lập hai API cho Dashboard (FR-16, US-16). User Service tổng hợp dữ liệu trong UserDB. [Phạm vi ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis) · [P01–P07 ngày 2026-12-16](../decisions/confirmed-decisions.md#admin-statistics-decisions) · [Bản đồ API](README.md#admin-reads) · [Điều kiện gọi](internal-integration.md#admin-read-access)
 
+**Xóa mềm.** Loại `DELETED` khỏi tổng tài khoản, thống kê role, hội viên, `newUsers` và mọi khoảng đăng ký mới, kể cả kỳ quá khứ. Doanh thu vẫn tính các đơn thành công của tài khoản đã xóa.
+
 <a id="statistics-period"></a>
 
 ## Kỳ thống kê dùng chung

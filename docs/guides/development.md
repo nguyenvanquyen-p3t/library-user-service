@@ -18,6 +18,12 @@ Cần JDK 25, PostgreSQL 15+ và `backend/.env`. Mọi lệnh Maven phải chạ
 
 ### Kết quả kiểm thử mới nhất
 
+**2026-12-21 — Xóa mềm và gói VIP.** Maven Wrapper chạy trên Java 25, PostgreSQL 18.4 biệt lập (`UserDB_test`, Flyway V1–V12, tắt import `.env`). Đạt **503/503 test**, không lỗi, không bỏ qua. Đã kiểm tra nâng từ V11 có dữ liệu, điều kiện xóa, thu hồi phiên, rollback, cạnh tranh với đăng nhập, giữ cọc, cập nhật hội viên và mua VIP. Các ca thanh toán dùng Admin HTTPS giả lập, kiểm tra cả đơn cũ và IPN đến muộn. Chưa chạy xuyên suốt với Admin và VNPAY thật. Sau lượt kiểm thử, [V12 đã áp dụng trên `UserDB_DEV` ngày 22/12/2026](../decisions/confirmed-decisions.md#project-db-v12).
+
+**2026-12-21 — Điều chỉnh D01 sang Hex.** 491/491 test đạt, không lỗi hoặc bỏ qua trên Java 25 và PostgreSQL 18.4 biệt lập (`UserDB_test`, V1–V11, tắt import `.env`). Kiểm tra khóa Hex với cả chữ hoa và chữ thường, phát hiện trùng sau giải mã, từ chối Base64 cũ, sai độ dài và ký tự ngoài bảng Hex. Các test HTTP, OpenAPI và Admin HTTPS giả lập dùng khóa Hex tạm.
+
+**2026-12-21 — Internal API Key.** Trước thay đổi đạt 420/420. Sau thay đổi đạt 490/490, 0 lỗi, 0 bỏ qua. Maven Wrapper ngoại tuyến, Java 25, PostgreSQL 18.4 tạm trên loopback, `UserDB_test`, Flyway V1–V11, tắt import `.env`. Lượt nền đầu chạm giới hạn kết nối PostgreSQL. Chạy lại với `-Dspring.datasource.hikari.minimum-idle=0` cho test để các context không giữ nhiều kết nối chờ. [Phạm vi kiểm tra](#internal-key-tests)
+
 **2026-12-20 — Hợp đồng lỗi API Key.** `ApiDocumentationTests` đạt 16/16, không lỗi hoặc bỏ qua. Chạy riêng bằng Maven Wrapper ngoại tuyến, Java 25, không dùng DB. Đã kiểm tra OpenAPI cho [P01–P03](../api/http-errors.md#internal-key-errors), gồm challenge của khóa và JWT actor cùng JSON riêng của introspection. Các ca [kiểm thử xử lý request và Gateway](#internal-key-tests) vẫn là kế hoạch.
 
 <a id="admin-statistics-tests"></a>
@@ -42,7 +48,7 @@ Ba lớp `InternalUserListServiceTests`, `InternalUserListHttpTests`, `InternalU
 | --- | --- |
 | Tìm kiếm | [P01–P04](../decisions/confirmed-decisions.md#admin-user-search), khớp từng trường, Unicode dạng tổ hợp, hoa thường, dấu tiếng Việt, `đ`/`d`, khoảng trắng và ký tự đặc biệt theo nghĩa đen. |
 | Hạng và phân trang | VIP tại biên hết hạn, hạn trống, hạ thủ công, nhiều role, trùng thời điểm tạo, offset lớn, trang rỗng và tổng số tài khoản. |
-| HTTP và OpenAPI | Tham số sai, lỗi hạ tầng, `no-store`, tập trường trả về, quyền đích `users:list` và cách ly các đường dẫn khác. |
+| HTTP và OpenAPI | Tham số sai, lỗi hạ tầng, `no-store`, tập trường trả về, quyền `users:list` và cách ly các đường dẫn khác. |
 
 <a id="session-cleanup-tests"></a>
 
@@ -166,9 +172,13 @@ Theo [P01–P07](../decisions/confirmed-decisions.md#admin-statistics-decisions)
 
 <a id="internal-key-tests"></a>
 
-### Kế hoạch kiểm thử Internal API Key và Gateway
+### Kiểm thử Internal API Key và Gateway
 
-Đây là các ca cần chạy khi triển khai, tách khỏi kiểm thử đặc tả OpenAPI.
+**Đã kiểm thử phía User ngày 2026-12-21.** `InternalApiKeyTests` kiểm tra cấu hình, khóa sai, thiếu, trùng và URL Admin. `InternalApiKeyHttpTests` chạy 44 tổ hợp quyền của 4 service với 11 operation, gồm 17 được phép qua lớp service và 27 bị chặn. Các ca có quyền dùng request sai dữ liệu hoặc thiếu actor để kiểm tra thứ tự. Các test nghiệp vụ hiện hữu gửi khóa riêng theo chiều gọi.
+
+`MembershipPurchaseIntegrationTests` dùng `keytool` của JDK để tạo chứng thư tạm cho Admin HTTPS giả lập. Kiểm tra header chiều đi, TLS không tin cậy, redirect, 401/403, timeout và việc giữ nguyên đơn đã commit. `WalletDepositIntegrationTests` kiểm tra từ chối sai service giữ nguyên hai số dư, khoản giữ và lịch sử.
+
+**Danh sách hồi quy và tích hợp.** Phần Gateway, Borrow, Book và Admin thật bên dưới chưa chạy xuyên suốt.
 
 - Đối chiếu [P01–P04](../api/http-errors.md#internal-key-errors) trên [11 API nội bộ](../api/internal-integration.md#internal-key-access). Kiểm tra thiếu khóa, khóa sai, rỗng, lặp và khóa ngoài phạm vi. Xác nhận mã lỗi, JSON, `Cache-Control` và đúng challenge. Thử đồng thời khóa sai, actor sai và body sai để xác nhận ưu tiên lỗi.
 - Kiểm tra cả hai PATCH với khóa Admin và JWT actor. Thử thiếu actor, phiên bị thu hồi, mất role ADMIN và mất hiệu lực trong lúc chờ khóa. Kiểm tra User lấy gói VIP bằng đúng khóa chiều User → Admin.

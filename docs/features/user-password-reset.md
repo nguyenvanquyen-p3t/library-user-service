@@ -2,6 +2,8 @@
 
 Triển khai ngày 2026-11-22. Hai API công khai nhận JSON và trả envelope chung với `Cache-Control: no-store`. Người dùng có thể gọi API khi phiên cũ đã hết hiệu lực. [Hợp đồng UC05](../api/current-contract.md#forgot-password-request-code)
 
+**[Xóa mềm](../api/internal-integration.md#soft-delete).** Tài khoản `DELETED` nhận phản hồi chung như email không tồn tại. Không cấp/gửi OTP, mã cũ trả 400 `OTP_INVALID`. Khóa user khi cấp và xác minh mã để tuần tự hóa với xóa.
+
 ## Xin mã
 
 - `POST /api/v1/auth/forgot-password/request-code` trả `200 PASSWORD_RESET_CODE_SENT` với `data.expiresIn = 600` cho tài khoản đủ điều kiện. Email không tồn tại nhận cùng phản hồi và không cấp mã. Tài khoản chưa có mật khẩu trả `409 PASSWORD_NOT_CONFIGURED`.

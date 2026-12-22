@@ -30,7 +30,7 @@ OpenAI và OpenAPI là hai nguồn khác nhau. Hướng dẫn coding agent khôn
 | Kiến trúc mục tiêu & ranh giới service | [Kiến trúc](../design/architecture.md), [Tích hợp nội bộ](../api/internal-integration.md) | Link tới thành phần hoặc hợp đồng liên quan |
 | Luồng Actor–hệ thống và ngoại lệ/kết quả | [12 use case](../design/use-cases.md) | Bảng ánh xạ hoặc link; không chép nguyên văn |
 | Transaction và tính nhất quán | [Yêu cầu nghiệp vụ](../design/requirements.md) | Tác động ngắn gọn tại operation; chi tiết dẫn về đây |
-| Bảng, cột, constraint, trigger V1–V11 | [Mô hình dữ liệu](../design/data-model.md) | Link và giải thích tác động |
+| Bảng, cột, constraint, trigger V1–V12 | [Mô hình dữ liệu](../design/data-model.md) | Link và giải thích tác động |
 | Phạm vi mở rộng Wallet | [Wallet Scope](../design/user-wallet-scope.md) | Link sang V7 và mục `PENDING DECISION` tương ứng |
 | Nền tảng package/entity/DTO/validation/lỗi | [Nền tảng backend](../design/foundation.md) | Chính sách/HTTP duy trì tại tài liệu tương ứng |
 | Triển khai chi tiết từng chức năng (`UC01`–`UC12`) | `docs/features/user-*.md` | Ngắn gọn, đi thẳng vào hành vi, transaction và kiểm thử; implementation Wallet hiện được mô tả tại các hợp đồng nghiệp vụ Wallet bên dưới |

@@ -1,10 +1,10 @@
 # Quyết định còn mở
 
-Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1, Wallet và tích hợp Admin. Runtime có 34 API, gồm [danh sách tài khoản](../api/internal-user-management.md) và [hai báo cáo thống kê](../api/internal-statistics.md). [Ba GET nội bộ cho Admin](confirmed-decisions.md#admin-read-apis) đã chốt thiết kế ngày 2026-12-14. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
+Danh mục các câu hỏi nghiệp vụ và kỹ thuật còn mở cho V1, Wallet và tích hợp Admin. Runtime có 34 API, gồm [danh sách tài khoản](../api/internal-user-management.md) và [hai báo cáo thống kê](../api/internal-statistics.md). [Ba GET nội bộ cho Admin](confirmed-decisions.md#admin-read-apis) đã chốt thiết kế ngày 2026-12-14. [`UserDB_DEV` đã áp dụng Flyway V1–V12](confirmed-decisions.md#project-db-v12) với 12 bảng nghiệp vụ. Xem [tổng quan](../README.md), [OpenAPI](../api/openapi.md) và [changelog](../changelog.md).
 
 ## Các phần đã chốt
 
-Các mốc bên dưới ghi hiện trạng tại thời điểm xác nhận. Tiến độ hiện hành của VIP, IPN và V10–V11 được ghi tại [tổng quan dự án](../README.md) và [changelog](../changelog.md#moc-trien-khai).
+Các mốc bên dưới ghi hiện trạng tại thời điểm xác nhận. Tiến độ hiện hành của VIP, IPN và V10–V12 được ghi tại [tổng quan dự án](../README.md) và [changelog](../changelog.md#moc-trien-khai).
 
 <a id="admin-read-details"></a>
 
@@ -54,7 +54,7 @@ UC03 reuse, UC04 logout và retention đã chốt: đọc [reuse](confirmed-deci
 
 Mỗi hàng nêu phần cần chốt trước khi triển khai hoặc tích hợp phần bị ảnh hưởng. Không cần giải quyết toàn bộ bảng để sửa docs; không tự bổ sung endpoint hoặc schema để lấp khoảng trống.
 
-**Cập nhật 2026-12-20.** [Q03/Q11a](confirmed-decisions.md#internal-api-key) và [Q09 về lỗi API Key](confirmed-decisions.md#internal-key-errors) đã đóng. Runtime chưa kiểm tra API Key. Tên biến trong [bảng quyền](../api/internal-integration.md#internal-key-access) là đề xuất triển khai.
+**Cập nhật 2026-12-21.** [Q03/Q11a, Q09 và D01–D05](confirmed-decisions.md#internal-api-key-runtime) đã chốt và triển khai phía User. Tên biến và điều kiện khởi động tại [hướng dẫn cấu hình](../guides/local-development.md#internal-key-setup).
 
 | ID | Phần còn cần xác nhận | UC/API bị ảnh hưởng và thời điểm cần chốt |
 | --- | --- | --- |
@@ -73,9 +73,9 @@ Chủ dự án đã [xác nhận phạm vi mở rộng](confirmed-decisions.md#u
 | Nhóm | Phần còn cần xác nhận |
 | --- | --- |
 | <a id="wallet-topup-pending"></a>Nạp tiền — nghiệm thu Sandbox và nâng cấp DB khác | [D01–D12](confirmed-decisions.md#wallet-topup-sandbox-decision) và [P01–P06](confirmed-decisions.md#wallet-topup-adapter-decision) đã chốt. Máy demo đã có cấu hình merchant, Return URL tạm và [kết quả kiểm tra IPN qua ngrok](../guides/development.md#wallet-topup-verification). Còn xác nhận DB demo riêng, đối chiếu IPN URL trên merchant và [thử thẻ NCB](../guides/local-development.md#wallet-topup-demo-check). Frontend cần hiển thị kết quả dựa trên GET trạng thái. Khi nâng cấp DB khác, [V10](../design/data-model.md#wallet-topup-v10-design) yêu cầu `WalletTopUps` rỗng. Nếu có dữ liệu thì dừng và thống nhất phương án chuyển đổi riêng. Production, QUERYDR tự động và kho đối soát bền vững nằm ngoài đợt Sandbox. |
-| <a id="membership-purchase-pending"></a>Mua và gia hạn VIP — phối hợp triển khai/môi trường | [P01–P05 đã chốt ngày 2026-12-08](confirmed-decisions.md#membership-purchase-contract-decision). Còn xác nhận phía Admin đã triển khai API lấy gói, cấu hình `ADMIN_SERVICE_BASE_URL` và thử mua/gia hạn qua [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn) trên DB demo. Kết quả kiểm tra nạp ví chưa xác nhận giao dịch VIP qua VNPAY. [V11](../design/data-model.md#membership-purchase-v11-design) đã áp dụng vào DB dự án. Khi nâng cấp DB khác từ V10, `MembershipPurchases` phải rỗng. Nếu có dữ liệu thì dừng và thống nhất phương án chuyển đổi riêng. |
+| <a id="membership-purchase-pending"></a>Mua và gia hạn VIP — phối hợp triển khai/môi trường | [P01–P05 đã chốt ngày 2026-12-08](confirmed-decisions.md#membership-purchase-contract-decision). Đã đối chiếu [API gói VIP](../api/user-membership-purchases.md) với code Admin. Cần cấu hình `ADMIN_SERVICE_BASE_URL` qua HTTPS và `USER_TO_ADMIN_KEY`, thử mua/gia hạn qua [IPN chung](../api/user-membership-purchases.md#membership-payment-ipn) trên DB demo. Kết quả kiểm tra nạp ví chưa xác nhận giao dịch VIP qua VNPAY. [V11](../design/data-model.md#membership-purchase-v11-design) đã áp dụng vào DB dự án. Khi nâng cấp DB khác từ V10, `MembershipPurchases` phải rỗng. Nếu có dữ liệu thì dừng và thống nhất phương án chuyển đổi riêng. |
 | <a id="internal-membership-pending"></a>Tích hợp hội viên nội bộ | Còn chốt cách báo cáo tổng cọc đang giữ. [Bảng quyền theo method và path](../api/internal-integration.md#internal-key-access) bao gồm GET user cho Book, GET ví cho Admin và Borrow, PATCH hội viên cho Admin. [Hai báo cáo](../api/internal-statistics.md) đã triển khai. |
-| Phạm vi quản trị tài khoản | [Đợt mở rộng ba GET](confirmed-decisions.md#admin-read-apis) loại API đổi role. Xóa mềm, vô hiệu hóa ngoài `ACTIVE`/`BANNED` và đặt lại mật khẩu bởi Admin cần quyết định riêng nếu mở rộng sau này. |
+| Phạm vi quản trị tài khoản | [Đợt mở rộng ba GET](confirmed-decisions.md#admin-read-apis) loại API đổi role. [Xóa mềm](confirmed-decisions.md#soft-delete-vip) đã chốt. Đặt lại mật khẩu bởi Admin vẫn cần quyết định riêng. |
 
 ## Ngoài phạm vi V1
 

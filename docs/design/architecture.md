@@ -1,10 +1,10 @@
 # Kiến trúc và phạm vi
 
-Tài liệu mô tả ranh giới giữa User Service, Gateway, Admin, Borrow, Book Service, Google và dịch vụ email. Runtime có 34 API đã triển khai, gồm 20 API V1, 11 API Wallet và ba GET cho Admin. Flyway V1–V11 đã áp dụng vào DB dự án theo xác nhận của chủ dự án, với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md) · [Mô hình dữ liệu](data-model.md)
+Tài liệu mô tả ranh giới giữa User Service, Gateway, Admin, Borrow, Book Service, Google và dịch vụ email. Runtime có 34 API đã triển khai, gồm 20 API V1, 11 API Wallet và ba GET cho Admin. [`UserDB_DEV` đã áp dụng Flyway V1–V12](../decisions/confirmed-decisions.md#project-db-v12) với 12 bảng nghiệp vụ. [Bản đồ API](../api/README.md) · [Mô hình dữ liệu](data-model.md)
 
 ## Ranh giới trách nhiệm
 
-**Trạng thái 2026-12-20.** [Phương án xác thực](../decisions/confirmed-decisions.md#internal-api-key) đã chốt. Runtime hiện kiểm tra user, phiên, quyền sở hữu và actor Admin theo từng API. Chưa có kiểm tra khóa liên dịch vụ.
+**Trạng thái 2026-12-21.** [Phương án xác thực](../decisions/confirmed-decisions.md#internal-api-key) đã chốt. Runtime hiện kiểm tra user, phiên, quyền sở hữu và actor Admin theo từng API. User kiểm tra khóa liên dịch vụ và quyền trên [11 API nội bộ](../api/internal-integration.md#internal-key-access).
 
 Phạm vi 2026-10-19 gồm 7 bảng, 20 API thiết kế. Chính sách tài khoản và giới hạn chức năng được duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#phạm-vi); tra cứu HTTP tại [bản đồ API](../api/README.md).
 
@@ -71,7 +71,7 @@ Giữ ngoại lệ cho API công khai, gồm đăng nhập, đăng ký, Google v
 
 JWT và user/phiên được xác minh bởi [nền tảng bảo mật](../features/user-security.md); role đọc hiện tại từ database, không chứa trong JWT. Chưa có health endpoint hoặc Actuator.
 
-[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, ba GET cho Admin, GET user nội bộ, GET ví nội bộ và ba API cọc có chain mặc định tin tưởng service; PATCH trạng thái/hội viên có chain actor Admin riêng. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
+[Nền tảng backend theo chức năng](foundation.md) gồm entity/repository, DTO, envelope, validation và xử lý exception. Security stateless mở đúng các path đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google. Introspection, ba GET cho Admin, GET user nội bộ, GET ví nội bộ và ba API cọc yêu cầu khóa đúng quyền. PATCH trạng thái/hội viên kiểm tra thêm JWT actor Admin. Các path nội bộ ngoài bảng bị chặn trước chain user. Các API người dùng còn lại yêu cầu Bearer. [Security hiện hành](../features/user-security.md#http-và-transaction)
 
 ## Những ranh giới cần giữ khi triển khai
 

@@ -1,6 +1,6 @@
 # Quản lý phiên UC10–UC12
 
-Quản lý phiên (`UC10`–`UC12`) triển khai ngày 2026-11-14 theo kế hoạch chủ dự án duyệt. Chính sách tại [quyết định UC10–UC12](../decisions/confirmed-decisions.md#user-sessions-uc10-uc12); request/response tại [API phiên](../api/sessions.md). Gateway và xác thực API Key thuộc giai đoạn sau; xem tổng quan hiện trạng tại [docs/README.md](../README.md).
+Quản lý phiên (`UC10`–`UC12`) triển khai ngày 2026-11-14 theo kế hoạch chủ dự án duyệt. Chính sách tại [quyết định UC10–UC12](../decisions/confirmed-decisions.md#user-sessions-uc10-uc12); request/response tại [API phiên](../api/sessions.md). User đã kiểm tra API Key cho introspection, còn tích hợp Gateway. xem tổng quan hiện trạng tại [docs/README.md](../README.md).
 
 ## HTTP và xác thực
 

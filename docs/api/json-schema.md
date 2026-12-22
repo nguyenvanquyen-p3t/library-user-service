@@ -68,7 +68,7 @@ Mọi request JSON từ chối trường ngoài danh sách, biểu diễn bằng
 | User ID | integer dương, `int32`; không đổi thành string trong JSON user hoặc path parameter. `sub` trong JWT/introspection giữ kiểu string theo hợp đồng token |
 | Session ID | string UUID |
 | Thời gian dạng chuỗi | Có múi giờ, response thống nhất UTC; không đổi `exp`/`iat` số trong JWT/introspection thành chuỗi ngày giờ |
-| `status` | `ACTIVE` hoặc `BANNED` |
+| `status` | `ACTIVE`, `BANNED` hoặc `DELETED` |
 
 Mật khẩu dùng để đăng nhập/xác thực hiện tại vẫn được so sánh nguyên giá trị, không trim. Bảng này không tự thêm chính sách mật khẩu mới cho dữ liệu mật khẩu hiện tại. Kiểm tra định dạng không thay thế xác minh email, Google ID Token, OTP, session hoặc quyền service. Ánh xạ thiếu trường/sai kiểu/định dạng/giới hạn/trường lạ theo [10 mã con validation chốt ngày 2026-10-26](http-errors.md#validation-codes); giữ HTTP 400/messageCode VALIDATION_ERROR và ngoại lệ INVALID_REQUEST cho JSON hỏng/thiếu toàn bộ body.
 
@@ -116,7 +116,7 @@ Dùng chung cho đăng ký Local, PATCH hồ sơ và `data.user` khi hoàn tất
 | `email` | string | Không |
 | `fullName` | string | Không |
 | `phoneNumber` | string | Có |
-| `status` | string, ACTIVE hoặc BANNED | Không |
+| `status` | string, ACTIVE, BANNED hoặc DELETED | Không |
 | `roles` | array các string | Không |
 | `hasPassword` | boolean | Không |
 | `linkedProviders` | array các string | Không |
@@ -141,8 +141,8 @@ Dùng chung khi đăng nhập, refresh và `data.token` khi hoàn tất đăng k
 | Schema | Trường bắt buộc và kiểu | Nhận null | Áp dụng |
 | --- | --- | --- | --- |
 | `OtpRequestResult` | `expiresIn`: integer, 600 giây | Không | Ba API xin OTP REGISTER, PASSWORD_RESET, SET_PASSWORD |
-| `InternalUserSummary` | `id`: integer dương/int32. `userName`, `fullName`: string. `status`: ACTIVE hoặc BANNED. `roles`: array các string. `membershipTier`: FREE hoặc VIP. `vipExpiredAt`: date-time UTC. | `vipExpiredAt` | Tra cứu user nội bộ và hạng hội viên hiệu lực. [Hợp đồng hội viên](internal-membership.md#internal-membership-get) |
-| `UserStatusResult` | `id`: integer dương/int32; `status`: ACTIVE hoặc BANNED | Không trường nào | Cập nhật trạng thái nội bộ |
+| `InternalUserSummary` | `id`: integer dương/int32. `userName`, `fullName`: string. `status`: ACTIVE, BANNED hoặc DELETED. `roles`: array các string. `membershipTier`: FREE hoặc VIP. `vipExpiredAt`: date-time UTC. | `vipExpiredAt` | Tra cứu user nội bộ và hạng hội viên hiệu lực. [Hợp đồng hội viên](internal-membership.md#internal-membership-get) |
+| `UserStatusResult` | `id`: integer dương/int32; `status`: ACTIVE, BANNED hoặc DELETED | Không trường nào | Cập nhật trạng thái nội bộ |
 | `GoogleRegistrationResult` | `user`: UserProfile; `token`: TokenPair | Không trường nào | Hoàn tất đăng ký Google; giữ `data.user` và `data.token` |
 
 Xin mã quên mật khẩu giữ response chung khi email không tồn tại; `OtpRequestResult` không khẳng định mã đã được cấp hoặc email đã gửi cho một tài khoản tồn tại. Bốn thao tác không trả dữ liệu của 16 API gốc (logout, reset mật khẩu, đổi mật khẩu, thiết lập mật khẩu lần đầu) dùng `data: null`.
@@ -219,6 +219,6 @@ Introspection là API thứ 20, không dùng envelope/messageCode chung. Request
 | `IntrospectionInactiveResponse` | HTTP 200, chỉ có active false; không thêm lý do, dữ liệu user/role hoặc trường null |
 | Body lỗi | [JSON riêng](http-errors.md#introspection-errors). 401 do khóa dùng `{"error":"invalid_client"}`, 403 thiếu quyền dùng `{"error":"insufficient_scope"}`. |
 
-Nguồn roles của Q14 đã chốt từ UserRoles/Roles tại thời điểm kiểm tra. Theo thiết kế đích, kiểm tra danh tính/quyền service trước xử lý token người dùng; lỗi hạ tầng không trở thành inactive. Mọi response có Content-Type application/json, Cache-Control no-store.
+Nguồn roles của Q14 đã chốt từ UserRoles/Roles tại thời điểm kiểm tra. User kiểm tra danh tính/quyền service trước xử lý token người dùng; lỗi hạ tầng không trở thành inactive. Mọi response có Content-Type application/json, Cache-Control no-store.
 
-[Q14](../decisions/confirmed-decisions.md#access-token-key-pair) giữ issuer `urn:library:user-service`, `aud: ["library-api"]`, header `kid: user-access-v1`. Không thêm kid vào JSON cấp token hoặc introspection. Hai PATCH quản trị dùng `X-Admin-Access-Token`. [API Key](internal-integration.md#internal-key-access) là header riêng trong thiết kế đích, giữ nguyên body nghiệp vụ.
+[Q14](../decisions/confirmed-decisions.md#access-token-key-pair) giữ issuer `urn:library:user-service`, `aud: ["library-api"]`, header `kid: user-access-v1`. Không thêm kid vào JSON cấp token hoặc introspection. Hai PATCH quản trị dùng `X-Admin-Access-Token`. [API Key](internal-integration.md#internal-key-access) là header riêng bắt buộc, giữ nguyên body nghiệp vụ.
