@@ -2,6 +2,8 @@
 
 Triển khai ngày 2026-11-22. Hai API công khai nhận JSON và trả envelope với `Cache-Control: no-store` cho cả thành công và lỗi. [Đăng nhập Google](../api/current-contract.md#google) · [Hoàn tất đăng ký](../api/current-contract.md#google-register)
 
+**[Xóa mềm](../api/internal-integration.md#soft-delete).** Tài khoản `DELETED` giữ liên kết Google và email. Đăng nhập hoặc liên kết với tài khoản này trả 401 `GOOGLE_TOKEN_INVALID`. Không tạo phiên hoặc tài khoản mới.
+
 ## Xác minh và cấu hình
 
 - `GoogleIdTokenVerifier` dùng Nimbus với chữ ký RS256 và JWKS của Google. Server kiểm tra issuer, audience, presenter nếu khác audience, `sub` và thời hạn trước khi dùng danh tính. Xác minh bằng JWKS diễn ra ngoài transaction. Lỗi tải JWKS hoặc timeout trả `503 SERVICE_UNAVAILABLE`. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/reference)

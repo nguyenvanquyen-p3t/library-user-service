@@ -2,12 +2,26 @@
 
 Tài liệu này lưu các mốc triển khai, mở rộng phạm vi và nhật ký kiểm thử theo thời gian của Library User Service. Để xem hiện trạng mới nhất và bản đồ tài liệu, xem [docs/README.md](README.md). Để xem đầy đủ chính sách nghiệp vụ đã chốt, xem [quyết định đã xác nhận](decisions/confirmed-decisions.md).
 
+## 2026-12-22 · Xác nhận V12 trên database dự án
+
+[Flyway V12](decisions/confirmed-decisions.md#project-db-v12) đã chạy thành công trên `UserDB_DEV` lúc 09:03:55 ngày 22/12/2026. Đã kiểm tra `CK_Users_Status` nhận `DELETED` cùng `ACTIVE` và `BANNED`. Vẫn có 12 bảng nghiệp vụ và 34 API. Chưa kiểm thử xóa mềm xuyên suốt từ giao diện Admin.
+
+## 2026-12-21 · Xóa mềm và đồng bộ gói VIP
+
+- Mở rộng [PATCH trạng thái](api/internal-integration.md#soft-delete) và [CHECK V12](design/data-model.md#user-status-v12), bảo toàn định danh và lịch sử. Tại mốc 21/12, V12 mới được kiểm thử trên DB biệt lập.
+- [Đơn VIP](api/user-membership-purchases.md) lấy giá và số ngày qua `GET /api/v1/admin/packages/VIP`. Bảo toàn đơn cũ và quy tắc IPN. Giữ 34 API.
+- [Kiểm thử](guides/development.md#kết-quả-kiểm-thử-mới-nhất) đạt 503/503 trên PostgreSQL biệt lập với Admin HTTPS giả lập.
+
 <a id="moc-trien-khai"></a>
 
 ## Các mốc triển khai chính
 
 | Ngày | Mốc thay đổi | Hiện trạng tại mốc |
 | --- | --- | --- |
+| 2026-12-22 | [Xác nhận V12](decisions/confirmed-decisions.md#project-db-v12) | `UserDB_DEV` đã áp dụng V1–V12. Cột `Users.Status` chấp nhận `DELETED`. |
+| 2026-12-21 | [Xóa mềm và gói VIP](decisions/confirmed-decisions.md#soft-delete-vip) | [503/503 ca đạt](guides/development.md#kết-quả-kiểm-thử-mới-nhất) với V12 trên DB biệt lập và Admin HTTPS giả lập. |
+| 2026-12-21 | [Điều chỉnh D01 sang Hex](decisions/confirmed-decisions.md#internal-api-key-runtime) | Cả bốn khóa vào và khóa User → Admin dùng 64 ký tự Hex. Cập nhật OpenAPI, mẫu môi trường và [hướng dẫn tạo khóa](guides/local-development.md#internal-key-setup). [491/491 test đạt](guides/development.md#kiểm-thử-hiện-có). |
+| 2026-12-21 | [Triển khai Internal API Key](decisions/confirmed-decisions.md#internal-api-key-runtime) | Áp dụng bảng quyền cho 11 API nội bộ, xác thực kép và audit hai PATCH, gửi khóa riêng qua HTTPS khi lấy gói VIP. Giữ 34 API và V1–V11. [490/490 test đạt](guides/development.md#internal-key-tests) trên PostgreSQL biệt lập với Admin giả lập. |
 | 2026-12-20 | [Chốt Q09 P01–P05](decisions/confirmed-decisions.md#internal-key-errors) về lỗi Internal API Key. | Cập nhật hợp đồng lỗi, thứ tự kiểm tra và cách Gateway xử lý kết quả introspection. `ApiDocumentationTests` đạt 16/16. Chưa thay đổi xử lý request. |
 | 2026-12-20 | [Chốt Internal API Key thay Service JWT](decisions/confirmed-decisions.md#internal-api-key) theo phương án xác thực LibHub. | Cập nhật tài liệu và hợp đồng OpenAPI cho 11 API nội bộ, gồm introspection cho bốn bên gọi. Giữ 34 operation. `ApiDocumentationTests` đạt 15/15, không dùng DB. Chưa triển khai kiểm tra khóa hoặc thay đổi DB. |
 | 2026-12-16 | Triển khai [API 33–34 cho Admin](api/internal-statistics.md). | Đủ 34/34 API. Hai báo cáo dùng chung kỳ theo giờ Việt Nam, đọc snapshot riêng và tính doanh thu VIP theo `AppliedAt`. Cập nhật OpenAPI, giữ nguyên V1–V11. [419/419 test đạt](guides/development.md#admin-statistics-tests) trên PostgreSQL 18.4 biệt lập. |

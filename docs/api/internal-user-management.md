@@ -2,6 +2,8 @@
 
 **Đã triển khai ngày 2026-12-16 · `IMPLEMENTED`.** [Quyết định mở rộng](../decisions/confirmed-decisions.md#admin-read-apis) · [Bản đồ API](README.md#admin-reads) · [Điều kiện gọi nội bộ](internal-integration.md#admin-read-access) · [OpenAPI](../../backend/src/main/resources/openapi/user-service.yaml)
 
+**Xóa mềm.** [Tài khoản DELETED](internal-integration.md#soft-delete) bị loại trước khi lọc, tính `totalElements` và phân trang. GET trực tiếp theo ID vẫn trả trạng thái này.
+
 <a id="internal-user-list"></a>
 
 ## GET /api/v1/internal/users
@@ -75,7 +77,7 @@ HTTP 200, `USER_LIST_SUCCESS`. Trong ví dụ này, `VAN A` khớp phần `Văn 
 
 ### Triển khai và tích hợp
 
-Admin Service kiểm tra quyền quản trị trước khi gọi trong mạng nội bộ. User Service dùng `trustedInternalSecurityFilterChain` cho đúng đường dẫn trên, bỏ qua `Authorization` và không yêu cầu `X-Admin-Access-Token`. Quyền `users:list` sẽ áp dụng cùng Internal API Key. Mọi phản hồi có `Cache-Control: no-store`.
+Admin Service kiểm tra quyền quản trị trước khi gọi trong mạng nội bộ. User Service dùng `internalSecurityFilterChain` cho đúng đường dẫn trên, bỏ qua `Authorization` và không yêu cầu `X-Admin-Access-Token`. Quyền `users:list` được kiểm tra cùng Internal API Key. Mọi phản hồi có `Cache-Control: no-store`.
 
 `InternalUserListService` lấy thời điểm từ `Clock` một lần với độ chính xác microsecond của PostgreSQL. `InternalUserListRepository` dùng JDBC với tham số ràng buộc và cùng điều kiện cho truy vấn đếm và đọc trang. Truy vấn trang lấy vai trò theo tên tăng dần cho từng tài khoản đã phân trang. Tài khoản chưa có vai trò trả `roles: []`.
 

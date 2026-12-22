@@ -24,12 +24,12 @@ Ngày 2026-11-01 đã thêm [OpenAPI và Swagger UI](openapi.md) để đọc đ
 | 12 | [POST /api/v1/auth/google/register](current-contract.md#google-register) | UC08 | registrationToken hợp lệ và dữ liệu hoàn tất |
 | 13 | [POST /api/v1/users/me/password/request-code](current-contract.md#password-request-code) | UC09 | Phiên hợp lệ, user chưa có mật khẩu |
 | 14 | [POST /api/v1/users/me/password/set](current-contract.md#password-set) | UC09 | Phiên hợp lệ, OTP SET_PASSWORD, mật khẩu mới |
-| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow Service, Book Service và Admin Service, gồm hạng hội viên và hạn VIP | Hiện tin tưởng service gọi. [Quyền đích](internal-integration.md#internal-key-access) |
-| 16 | [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) | Admin Service | Giai đoạn chức năng tin tưởng service; vẫn yêu cầu X-Admin-Access-Token và actor ADMIN hợp lệ; Internal API Key và quyền users:status:write bổ sung sau |
+| 15 | [GET /api/v1/internal/users/{id}](current-contract.md#internal-user-get) | Borrow Service, Book Service và Admin Service, gồm hạng hội viên và hạn VIP | Khóa nội bộ theo [bảng quyền](internal-integration.md#internal-key-access) |
+| 16 | [PATCH /api/v1/internal/users/{id}/status](current-contract.md#internal-user-status) | Admin Service | Khóa Admin, quyền users:status:write và JWT actor ADMIN trong X-Admin-Access-Token. Hỗ trợ [xóa mềm](internal-integration.md#soft-delete). |
 | 17 | [GET /api/v1/users/me/sessions](sessions.md#session-list) | UC10 | Phiên hợp lệ, chỉ dữ liệu của mình |
 | 18 | [DELETE /api/v1/users/me/sessions/{sessionId}](sessions.md#session-revoke) | UC11 | Phiên hợp lệ; phiên đích của mình và khác sid |
 | 19 | [POST /api/v1/users/me/sessions/revoke-others](sessions.md#session-revoke-others) | UC12 | Phiên hợp lệ; giữ sid từ token đã xác minh |
-| 20 | [POST /api/v1/internal/oauth2/introspect](sessions.md#introspect) | Gateway, Borrow, Book, Admin | User token trong form. Khóa riêng cho mỗi bên gọi thuộc thiết kế đích |
+| 20 | [POST /api/v1/internal/oauth2/introspect](sessions.md#introspect) | Gateway, Borrow, Book, Admin | User token trong form. Bắt buộc khóa riêng của bên gọi |
 
 <a id="user-wallet-design"></a>
 
@@ -71,7 +71,7 @@ Phạm vi gồm hai phần mở rộng V1 và 11 API bổ sung, bao gồm một 
 
 ## Ba API đọc cho Admin Service
 
-[Chốt ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis). Tổng phạm vi thiết kế là **34 API**. API 32–34 đã có trong OpenAPI runtime. [P01–P07 ngày 2026-12-16](../decisions/confirmed-decisions.md#admin-statistics-decisions) chốt kỳ thống kê chung và cách tính tỷ lệ VIP. [Điều kiện gọi và quyền đích](internal-integration.md#admin-read-access)
+[Chốt ngày 2026-12-14](../decisions/confirmed-decisions.md#admin-read-apis). Tổng phạm vi thiết kế là **34 API**. API 32–34 đã có trong OpenAPI runtime. [P01–P07 ngày 2026-12-16](../decisions/confirmed-decisions.md#admin-statistics-decisions) chốt kỳ thống kê chung và cách tính tỷ lệ VIP. [Điều kiện gọi và quyền](internal-integration.md#admin-read-access)
 
 | # | Method và đường dẫn | Nghiệp vụ trong hồ sơ LibHub | Query |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ API đổi role đã bị loại khỏi đề xuất. Hai PATCH hiện có chỉ
 
 ## Đọc hợp đồng đúng phiên bản
 
-Theo [quyết định ngày 2026-12-20](../decisions/confirmed-decisions.md#internal-api-key), [11 API nội bộ](internal-integration.md#internal-key-access) dùng `X-Internal-Api-Key` theo chiều gọi trong thiết kế đích. Runtime hiện mặc định tin tưởng service. Kiểm tra user, phiên, quyền sở hữu và actor Admin vẫn áp dụng theo từng operation.
+Theo [quyết định ngày 2026-12-20](../decisions/confirmed-decisions.md#internal-api-key), [11 API nội bộ](internal-integration.md#internal-key-access) dùng `X-Internal-Api-Key` theo chiều gọi từ ngày 2026-12-21. Kiểm tra user, phiên, quyền sở hữu và actor Admin vẫn áp dụng theo từng operation.
 
 [16 API hiện hành](current-contract.md) là nơi tra cứu request/response của các API gốc theo quyết định mới nhất; [API phiên](sessions.md) duy trì 4 API mới. [Danh mục nguồn](source-catalog.md) giữ nguyên dữ liệu Excel lịch sử, không dùng làm bản hợp đồng cuối cùng. [Tích hợp nội bộ](internal-integration.md) mô tả trách nhiệm/quyền/retry; [use case](../design/use-cases.md) mô tả tương tác; [yêu cầu](../design/requirements.md) duy trì transaction.
 

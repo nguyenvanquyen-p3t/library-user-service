@@ -2,6 +2,8 @@
 
 User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ. Borrow áp dụng quy định mượn/cọc. [Book Service](../decisions/confirmed-decisions.md#book-service-reading) đối chiếu trạng thái tài khoản và hạng hội viên với `AccessLevel` của sách điện tử để xét quyền đọc. Admin tra cứu hội viên. Admin và Borrow dùng chung [API tra cứu số dư ví](#internal-admin-wallet-get). Admin có thêm API điều chỉnh hạng thủ công. [Quyết định đã chốt](../decisions/confirmed-decisions.md#internal-membership-decision) · [OpenAPI thiết kế](user-wallet-design.yaml)
 
+**[Xóa mềm](internal-integration.md#soft-delete).** GET chi tiết và số dư vẫn cho phép tra cứu. PATCH hội viên cho tài khoản `DELETED` trả 409 `STATUS_CONFLICT` sau khi khóa và xác thực actor.
+
 <a id="internal-membership-get"></a>
 
 ## Mở rộng GET /api/v1/internal/users/{id}
@@ -33,7 +35,7 @@ User Service cung cấp hạng hội viên hiệu lực qua GET user nội bộ.
 
 Borrow có thể xem số dư khi cần. Kết quả chỉ phản ánh thời điểm đọc, vì vậy Borrow có thể gọi thẳng [POST /api/v1/internal/wallet/hold](user-wallet-deposits.md#deposit-hold) khi cần giữ cọc. Thao tác này kiểm tra số dư và giữ tiền trong cùng transaction. Nếu số dư khả dụng không đủ, API giữ cọc trả 409 `INSUFFICIENT_WALLET_BALANCE`.
 
-Hiện tại User Service mặc định tin tưởng service gọi và chưa kiểm tra danh tính để giới hạn truy cập theo phạm vi trên. API bỏ qua `Authorization` và `X-Admin-Access-Token`. Query và cookie không thay thế `id` trên path.
+User Service yêu cầu khóa Admin hoặc Borrow. API bỏ qua `Authorization` và `X-Admin-Access-Token`. Query và cookie không thay thế `id` trên path.
 
 Không có request body. `id` là integer dương/int32 theo GET user nội bộ. Thành công HTTP 200 dùng `WALLET_GET_SUCCESS`, message `Lấy số dư ví thành công`. `data` chỉ có hai trường bắt buộc không null `availableBalance` và `heldBalance`, là chuỗi số nguyên VND không âm; số dư bằng không trả `"0"`. Đọc được cả ví của user `BANNED`.
 
@@ -69,7 +71,7 @@ Không có request body. `id` là integer dương/int32 theo GET user nội bộ
 
 ### Danh tính và user đích
 
-Giai đoạn chức năng mặc định tin tưởng service gọi, bỏ qua `Authorization`; vẫn bắt buộc `X-Admin-Access-Token` chứa JWT nguyên giá trị, không có tiền tố Bearer. Actor phải `ACTIVE`, phiên hợp lệ và có `ADMIN` hiện tại, theo [PATCH trạng thái](internal-integration.md#cap-nhat-trang-thai-implementation). Query/cookie/User Bearer không thay thế header actor. Chưa kiểm tra khóa của Admin Service.
+User Service kiểm tra khóa và quyền của Admin, bỏ qua `Authorization` và yêu cầu `X-Admin-Access-Token` chứa JWT nguyên giá trị, không có tiền tố Bearer. Actor phải `ACTIVE`, phiên hợp lệ và có `ADMIN` hiện tại, theo [PATCH trạng thái](internal-integration.md#cap-nhat-trang-thai-implementation). Query/cookie/User Bearer không thay thế header actor.
 
 User đích phải có `READER`; cho phép nhiều role, user `BANNED`, Admin tự chỉnh hoặc chỉnh Admin khác có `READER`. Không yêu cầu user có ví. `id` là integer dương/int32, dùng quy tắc validation như GET user nội bộ.
 
@@ -115,6 +117,7 @@ Thành công HTTP 200 dùng `USER_MEMBERSHIP_UPDATE_SUCCESS`, message `Cập nh�
 | Hạn VIP không còn tương lai sau khóa/cắt xuống microsecond | 400 `VALIDATION_ERROR`, `OUT_OF_RANGE` tại `vipExpiredAt` |
 | FREE gửi hạn khác null | 400 `VALIDATION_ERROR`, `INVALID_VALUE` tại `vipExpiredAt` |
 | User đích không tồn tại | 404 `USER_NOT_FOUND`, data null |
+| User đích có trạng thái `DELETED` | 409 `STATUS_CONFLICT`, data null |
 | User đích không có READER | 403 `ACCESS_DENIED`, data null |
 | Thiếu/sai actor hoặc actor không đủ điều kiện | 401 `AUTHENTICATION_REQUIRED`/`ADMIN_ACTOR_INVALID`, hoặc 403 `ACCESS_DENIED`, theo PATCH trạng thái |
 | JSON hỏng/thiếu body; method/media type sai; hạ tầng | Bộ lỗi chung 400 `INVALID_REQUEST`, 405/415/500/503 |
@@ -127,12 +130,12 @@ Lỗi validation dùng `data.errors`; các lỗi nghiệp vụ/xác thực dùng
 
 `UserMembershipRepository` dùng JDBC tham gia cùng transaction JPA, chỉ UPDATE hai cột hội viên và lấy kết quả bằng RETURNING; không save lại entity có hai cột chỉ đọc. Trigger V5 quản lý UpdatedAt. Cùng hạng và hạn đã chuẩn hóa trả 200, không UPDATE user hoặc đổi UpdatedAt; vẫn audit sau commit. Chỉ trả thành công sau commit; lỗi ghi/dựng kết quả/commit rollback toàn bộ. Không thay role/status/password, phiên/token/LastSeenAt hoặc dữ liệu ví/cọc. GET hồ sơ và GET user nội bộ tiếp tục tính hạng hiệu lực theo quy tắc hiện hành.
 
-`UserMembershipAudit` ghi sự kiện `USER_MEMBERSHIP_UPDATED` sau commit: request ID UUID server tạo, actor, target, hạng/hạn lưu trước–sau, reason đã chuẩn hóa và thời gian UTC. Reason được escape JSON trước khi ghi log; service là `UNVERIFIED_INTERNAL_CALLER`, `serviceAuthenticated=false`. Không ghi audit cho transaction rollback. Lỗi log không đảo kết quả commit; không thêm bảng/outbox hoặc cam kết audit bền vững/nguyên tử cùng database.
+`UserMembershipAudit` ghi sự kiện `USER_MEMBERSHIP_UPDATED` sau commit: request ID UUID server tạo, actor, target, hạng/hạn lưu trước–sau, reason đã chuẩn hóa và thời gian UTC. Reason được escape JSON trước khi ghi log; service là `ADMIN`, `serviceAuthenticated=true`. Không ghi audit cho transaction rollback. Lỗi log không đảo kết quả commit; không thêm bảng/outbox hoặc cam kết audit bền vững/nguyên tử cùng database.
 
 Các writer dùng cùng khóa user, xử lý tuần tự theo database. Timeout không chứng minh transaction thất bại: Admin GET lại hội viên để đối soát trước khi gửi lệnh mới. Không có idempotency key/exactly-once; retry lệnh cũ có thể ghi đè một thay đổi mới hơn. [Kiểm thử](../guides/development.md#kiểm-thử-hiện-có)
 
 ## Xác thực service và báo cáo
 
-[Bảng quyền đích](internal-integration.md#internal-key-access) giới hạn GET ví cho Admin và Borrow, GET user cho Admin, Borrow và Book, PATCH hội viên cho Admin. Hai PATCH vẫn xác thực actor ADMIN. Runtime chưa kiểm tra API Key.
+[Bảng quyền](internal-integration.md#internal-key-access) giới hạn GET ví cho Admin và Borrow, GET user cho Admin, Borrow và Book, PATCH hội viên cho Admin. Hai PATCH vẫn xác thực actor ADMIN.
 
 Admin đọc [số hội viên theo hạng hiệu lực](internal-statistics.md#internal-user-statistics) và [doanh thu từ đơn VIP thành công](internal-statistics.md#internal-membership-revenue) qua hai GET đã triển khai. Cách báo cáo tổng tiền cọc đang giữ [vẫn còn mở](../decisions/open-decisions.md#internal-membership-pending).

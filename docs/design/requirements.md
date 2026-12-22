@@ -90,9 +90,9 @@ Trách nhiệm Admin/Borrow và quyền nội bộ nằm tại [tích hợp nộ
 
 ## Quyết định xác thực đã chốt
 
-**Runtime.** Các service mặc định tin tưởng nhau. Giữ kiểm tra user, phiên, quyền sở hữu, actor Admin và các quy tắc transaction, cạnh tranh.
+**Runtime.** User xác thực service trước khi vào nghiệp vụ nội bộ. Giữ kiểm tra user, phiên, quyền sở hữu, actor Admin và các quy tắc transaction, cạnh tranh.
 
-**Thiết kế đích.** [Q03/Q11a](../decisions/confirmed-decisions.md#internal-api-key) yêu cầu kiểm tra khóa của service và quyền theo method/path trước khi xử lý form introspection hoặc kiểm tra actor. Lỗi xác thực service và lỗi hạ tầng không chuyển thành `active: false`. Roles lấy từ UserRoles/Roles tại thời điểm kiểm tra. Giữ [Q14](../decisions/confirmed-decisions.md#access-token-key-pair) và [thời hạn phiên](../decisions/confirmed-decisions.md#session-lifetime).
+**Thứ tự kiểm tra.** [Q03/Q11a](../decisions/confirmed-decisions.md#internal-api-key) yêu cầu kiểm tra khóa của service và quyền theo method/path trước khi xử lý form introspection hoặc kiểm tra actor. Lỗi xác thực service và lỗi hạ tầng không chuyển thành `active: false`. Roles lấy từ UserRoles/Roles tại thời điểm kiểm tra. Giữ [Q14](../decisions/confirmed-decisions.md#access-token-key-pair) và [thời hạn phiên](../decisions/confirmed-decisions.md#session-lifetime).
 
 Hai PATCH quản trị vẫn yêu cầu `X-Admin-Access-Token` chứa JWT của actor, kiểm tra phiên/ACTIVE/ADMIN hiện tại. Xem [bảng quyền](../api/internal-integration.md#internal-key-access).
 

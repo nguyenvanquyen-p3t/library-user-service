@@ -6,7 +6,7 @@ Các mục kết quả mô tả nhánh thành công, không áp dụng cho nhán
 
 ## Quy tắc chung
 
-Runtime mặc định tin tưởng service gọi. [Thiết kế xác thực liên dịch vụ](../api/internal-integration.md#internal-key-access) chưa triển khai. Xác thực người dùng, kiểm tra phiên, quyền dữ liệu và actor ADMIN vẫn giữ nguyên.
+User Service kiểm tra [khóa và quyền liên dịch vụ](../api/internal-integration.md#internal-key-access) trên 11 API nội bộ. Xác thực người dùng, kiểm tra phiên, quyền dữ liệu và actor ADMIN vẫn giữ nguyên.
 
 Request được bảo vệ cần JWT hợp lệ, user ACTIVE, phiên từ sid thuộc user từ sub, chưa hết hạn/chưa thu hồi. Theo thiết kế đích, Gateway và Borrow/Book/Admin gọi introspection độc lập bằng khóa riêng; service nghiệp vụ tiếp tục kiểm tra quyền dữ liệu. UC03/UC04 dùng refresh token theo điều kiện riêng, không đòi access token còn hạn. Thu hồi phiên khiến access token bị từ chối ở lần kiểm tra tiếp theo dù JWT chưa hết hạn. Không cam kết hủy request đã vượt kiểm tra trước commit.
 

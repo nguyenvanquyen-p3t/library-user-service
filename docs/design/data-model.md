@@ -1,10 +1,18 @@
 # Mô hình dữ liệu theo migration
 
-Nguồn: [Flyway migrations](../../backend/src/main/resources/db/migration/). Bảng dưới mô tả 7 bảng lõi qua V1–V6. [V7](#user-wallet-schema), [V8](#wallet-topup-storage) và [V9](#membership-purchase-storage) bổ sung 5 bảng ví và thanh toán (tổng **12 bảng nghiệp vụ**). Chủ dự án xác nhận **V1–V11 đã áp dụng vào database dự án**. Mốc xác nhận V6 là 2026-10-25, V7–V9 là 2026-11-30 và [V10–V11 là 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11). [Nền tảng entity/repository hiện có](foundation.md) mô tả phần V1–V6. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
+Nguồn: [Flyway migrations](../../backend/src/main/resources/db/migration/). Bảng dưới mô tả 7 bảng lõi qua V1–V6. [V7](#user-wallet-schema), [V8](#wallet-topup-storage) và [V9](#membership-purchase-storage) bổ sung 5 bảng ví và thanh toán (tổng **12 bảng nghiệp vụ**). **`UserDB_DEV` đã áp dụng V1–V12.** Mốc xác nhận V6 là 2026-10-25, V7–V9 là 2026-11-30 và [V10–V11 là 2026-12-09](../decisions/confirmed-decisions.md#project-db-v10-v11). [Nền tảng entity/repository hiện có](foundation.md) mô tả phần V1–V6. Tên bảng/cột PostgreSQL dùng dấu nháy kép.
+
+<a id="user-status-v12"></a>
+
+## V12 · Trạng thái xóa mềm
+
+[SQL V12](../../backend/src/main/resources/db/migration/V12__add_deleted_user_status.sql) thay `CK_Users_Status` trong một lệnh ALTER TABLE để nhận `ACTIVE`, `BANNED` và `DELETED`. Giữ 12 bảng, mặc định ACTIVE, unique email/username, FK, index và trigger `UpdatedAt`. Không thêm cột, xóa bản ghi hoặc thay dữ liệu cũ. `UserSessions.RevocationReason` đã chứa được `ACCOUNT_DELETED`. [Điều kiện chuyển trạng thái](../api/internal-integration.md#soft-delete) được kiểm tra trong service. [Đã kiểm tra ngày 22/12/2026](../decisions/confirmed-decisions.md#project-db-v12) trên `UserDB_DEV`, schema `public`. Flyway ghi nhận thành công và PostgreSQL đã xác thực constraint.
+
+## Bảy bảng lõi và các ràng buộc
 
 | Bảng | Cột chính | Ràng buộc và ý nghĩa |
 | --- | --- | --- |
-| Users | Id; UserName varchar(50); Email varchar(255); PasswordHash varchar(255), nullable; FullName varchar(150); PhoneNumber varchar(20), nullable; Status varchar(20); CreatedAt/UpdatedAt timestamptz | Id integer identity; username/email duy nhất; status ACTIVE hoặc BANNED, mặc định ACTIVE |
+| Users | Id; UserName varchar(50); Email varchar(255); PasswordHash varchar(255), nullable; FullName varchar(150); PhoneNumber varchar(20), nullable; Status varchar(20); CreatedAt/UpdatedAt timestamptz | Id integer identity; username/email duy nhất; status ACTIVE hoặc BANNED ở V1, thêm DELETED từ V12, mặc định ACTIVE |
 | Roles | Id integer identity; Name varchar(30) | Tên duy nhất; seed READER, LIBRARIAN, ADMIN |
 | UserRoles | UserId, RoleId | Khóa chính ghép; quan hệ nhiều–nhiều, FK xóa cascade |
 | UserIdentities | Id; UserId; Provider varchar(30); ProviderUserId varchar(255); CreatedAt | Duy nhất (Provider, ProviderUserId) và (UserId, Provider); FK user xóa cascade |
@@ -85,7 +93,7 @@ Với ô đăng nhập chung, backend phân loại dữ liệu có `@` là email
 
 Sau V4, backend cần tạo token mới bằng identity tăng dần và cập nhật đồng thời `RevokedAt`, `ReplacedByTokenId` của token cũ trong cùng transaction, kèm khóa bản ghi hoặc cập nhật có điều kiện để chống hai yêu cầu đổi cùng một token. Không reset sequence xuống thấp hơn các token hiện có hoặc dùng lại token có `Id` nhỏ hơn làm token thay thế. Điều kiện `Id` tăng dần chặn vòng trong chuỗi mà không cần trigger duyệt đệ quy.
 
-Theo [Q15 và P01–P09](../decisions/confirmed-decisions.md#session-cleanup), tính từ khi phiên kết thúc, dọn toàn bộ chuỗi `RefreshTokens` sau 7 ngày và chỉ xóa `UserSessions` sau 30 ngày khi không còn token tham chiếu. Xóa từng token theo `RefreshTokens.ExpiresAt` có thể làm mất liên kết rotation và ảnh hưởng UC03/UC04. [Tác vụ theo lô](requirements.md#session-cleanup) đã triển khai. Giữ nguyên FK và migration V1–V11, chưa thêm V12.
+Theo [Q15 và P01–P09](../decisions/confirmed-decisions.md#session-cleanup), tính từ khi phiên kết thúc, dọn toàn bộ chuỗi `RefreshTokens` sau 7 ngày và chỉ xóa `UserSessions` sau 30 ngày khi không còn token tham chiếu. Xóa từng token theo `RefreshTokens.ExpiresAt` có thể làm mất liên kết rotation và ảnh hưởng UC03/UC04. [Tác vụ theo lô](requirements.md#session-cleanup) đã triển khai. Giữ nguyên FK và migration V1–V11. [V12](#user-status-v12) chỉ mở rộng trạng thái tài khoản.
 
 <a id="user-wallet-schema"></a>
 
@@ -132,7 +140,7 @@ Kiểm thử ngày 2026-11-30 dùng PostgreSQL 18.4 tạm, gồm Flyway trên da
 | Cột | Kiểu và ràng buộc |
 | --- | --- |
 | `Id`, `UserId` | `Id` là PK kiểu UUID do User Service cấp, dùng làm `purchaseId`. `UserId` là FK tới `Users.Id` và có index. |
-| `PackageId` | `TEXT` có ít nhất một ký tự khác khoảng trắng, lưu mã gói từ Admin Service. Kiểu `packageId` trên API theo hợp đồng với Admin. |
+| `PackageId` | `TEXT` có ít nhất một ký tự khác khoảng trắng, lưu mã gói từ Admin Service. Đơn mới lưu `VIP`. Giữ mã của đơn cũ khi replay và đọc lịch sử. |
 | `Price`, `DurationDays` | `BIGINT` theo đồng VND và `INTEGER` theo số ngày cố định, đều dương. Hai giá trị lấy từ cấu hình gói tại lúc tạo đơn. |
 | `Status`, `PaymentSource`, `PaymentTransactionId` | `Status` mặc định `PENDING`, nhận `PENDING` và `SUCCEEDED`. Nguồn và mã giao dịch khi có phải chứa ký tự khác khoảng trắng. Cặp nguồn và mã giao dịch là duy nhất trong bảng. |
 | `CreatedAt`, `AppliedAt` | `TIMESTAMPTZ`. `CreatedAt` mặc định theo database. `PENDING` có mã giao dịch và `AppliedAt` đều null. `SUCCEEDED` có đủ hai trường, với `AppliedAt >= CreatedAt`. |

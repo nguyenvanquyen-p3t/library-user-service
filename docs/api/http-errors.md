@@ -2,13 +2,15 @@
 
 Chủ dự án chốt HTTP/lỗi ngày 2026-10-25, bổ sung API phiên, mã phản hồi và introspection ngày 2026-10-26; chốt lỗi tích hợp, SMTP và trạng thái ngày 2026-10-31. **Cả 20 API V1 đã triển khai cùng [OpenAPI/Swagger UI](openapi.md); xem tổng quan tại [docs/README.md](../README.md).** Quyết định duy trì tại [sổ quyết định](../decisions/confirmed-decisions.md#http-error-contract), [API phiên](../decisions/confirmed-decisions.md#session-response-contract), [danh mục mã phản hồi](../decisions/confirmed-decisions.md#response-code-contract), [introspection](../decisions/confirmed-decisions.md#introspection-contract) và [lỗi tích hợp bổ sung](../decisions/confirmed-decisions.md#integration-error-contract); schema chung tại [schema JSON](json-schema.md).
 
-**Thay đổi ngày 2026-12-20.** [Internal API Key](internal-integration.md#internal-key-access) thay phương án Service JWT. Runtime chưa xác thực service nên chưa phát sinh 401/403 do khóa. Lỗi user, phiên và actor vẫn áp dụng. Trong thiết kế đích, thiếu/sai khóa trả 401, khóa hợp lệ thiếu quyền trả 403 và phụ thuộc xác thực tạm không khả dụng trả 503. Giữ envelope chung trừ [introspection](#introspection-errors) và [IPN](user-wallet-topups.md#wallet-topup-ipn-responses).
+[Xóa mềm](internal-integration.md#soft-delete) có năm lỗi 409 tại PATCH trạng thái. PATCH hội viên và POST giữ cọc mới trả 409 `STATUS_CONFLICT` với tài khoản `DELETED`. [Mua VIP](user-membership-purchases.md) trả 400 khi tạo mới với mã khác `VIP` và 409 `MEMBERSHIP_PACKAGE_UNAVAILABLE` khi giá bằng 0.
+
+**Thay đổi ngày 2026-12-20.** [Internal API Key](internal-integration.md#internal-key-access) thay phương án Service JWT. Lỗi user, phiên và actor vẫn áp dụng. Thiếu/sai khóa trả 401, khóa hợp lệ thiếu quyền trả 403 và phụ thuộc xác thực tạm không khả dụng trả 503. Giữ envelope chung trừ [introspection](#introspection-errors) và [IPN](user-wallet-topups.md#wallet-topup-ipn-responses).
 
 <a id="internal-key-errors"></a>
 
 ## Xác thực trên 10 API nội bộ dùng envelope
 
-**[Q09 P01 và P03](../decisions/confirmed-decisions.md#internal-key-errors) đã chốt, chưa triển khai kiểm tra API Key.** Áp dụng cho [các API nội bộ](internal-integration.md#internal-key-access) trừ [introspection](#introspection-errors). Xét [lỗi đầu tiên](internal-integration.md#internal-key-order) trên request đến đúng API.
+**[Q09 P01 và P03](../decisions/confirmed-decisions.md#internal-key-errors) đã triển khai.** Áp dụng cho [các API nội bộ](internal-integration.md#internal-key-access) trừ [introspection](#introspection-errors). Xét [lỗi đầu tiên](internal-integration.md#internal-key-order) trên request đến đúng API.
 
 | Tình huống | HTTP | `messageCode` | `WWW-Authenticate` |
 | --- | --- | --- | --- |
@@ -50,7 +52,7 @@ Ví dụ phản hồi khi header khóa bị lặp
 | `page`, `size` | Không chuyển được sang số nguyên int32 | `TYPE_MISMATCH` |
 | `page`, `size` | Trang âm hoặc kích thước ngoài 1–100 | `OUT_OF_RANGE` |
 
-Các method ghi trả 405 `METHOD_NOT_ALLOWED`. Lỗi kết nối tạm thời trả 503 `SERVICE_UNAVAILABLE`, lỗi ngoài dự kiến trả 500 `INTERNAL_ERROR`. Lỗi 401/403 do xác thực và quyền service chỉ áp dụng khi triển khai Internal API Key.
+Các method ghi trả 405 `METHOD_NOT_ALLOWED`. Lỗi kết nối tạm thời trả 503 `SERVICE_UNAVAILABLE`, lỗi ngoài dự kiến trả 500 `INTERNAL_ERROR`. Lỗi 401/403 do xác thực và quyền service theo [bảng lỗi chung](#internal-key-errors).
 
 ## Hợp đồng VIP đã triển khai
 
@@ -134,7 +136,7 @@ HTTP 400, messageCode `VALIDATION_ERROR`; mã dưới đây nằm tại `data.er
 | `NOT_BLANK` | Chuỗi rỗng hoặc toàn khoảng trắng khi quy tắc trường cấm |
 | `INVALID_LENGTH` | Độ dài không đạt giới hạn |
 | `INVALID_FORMAT` | Sai định dạng email, số điện thoại, OTP hoặc UUID |
-| `INVALID_VALUE` | Giá trị không thuộc danh sách cho phép, ví dụ status khác ACTIVE/BANNED |
+| `INVALID_VALUE` | Giá trị không thuộc danh sách cho phép, ví dụ status khác ACTIVE/BANNED/DELETED |
 | `OUT_OF_RANGE` | Giá trị số ngoài giới hạn, ví dụ page âm hoặc size lớn hơn 100 |
 | `UNKNOWN_FIELD` | Request có trường không được phép |
 | `EMPTY_PATCH` | PATCH hồ sơ gửi object rỗng `{}` |
@@ -170,7 +172,7 @@ Ví dụ query `page=-1` của danh sách phiên (message minh họa):
 | JSON không đọc được hoặc thiếu body bắt buộc | 400 | `INVALID_REQUEST` |
 | Thiếu trường, sai kiểu, trường lạ hoặc không đạt validation | 400 | `VALIDATION_ERROR` |
 | Không cung cấp thông tin xác thực cho API được bảo vệ | 401 | `AUTHENTICATION_REQUIRED` |
-| `X-Internal-Api-Key` sai, rỗng hoặc lặp trên API dùng envelope (thiết kế đích) | 401 | `INTERNAL_API_KEY_INVALID` |
+| `X-Internal-Api-Key` sai, rỗng hoặc lặp trên API dùng envelope | 401 | `INTERNAL_API_KEY_INVALID` |
 | Token actor Admin đã cung cấp nhưng sai/hết hạn/phiên mất hiệu lực | 401 | `ADMIN_ACTOR_INVALID` |
 | Không có tài khoản hoặc sai mật khẩu đăng nhập | 401 | `INVALID_CREDENTIALS` |
 | Access token hết hạn/không hợp lệ | 401 | `ACCESS_TOKEN_INVALID` |
@@ -267,11 +269,11 @@ Bảng liệt kê lỗi nghiệp vụ/token đặc thù đã ánh xạ; mã thà
 | 13 | `POST /api/v1/users/me/password/request-code` | 200 | 409 `PASSWORD_ALREADY_CONFIGURED`; 429 `OTP_RATE_LIMITED`; SMTP lỗi/timeout sau commit dùng 503 `SERVICE_UNAVAILABLE` |
 | 14 | `POST /api/v1/users/me/password/set` | 200 | 400 `OTP_INVALID`/`OTP_ATTEMPTS_EXCEEDED`; 409 `PASSWORD_ALREADY_CONFIGURED` |
 | 15 | `GET /api/v1/internal/users/{id}` | 200 | 401 `AUTHENTICATION_REQUIRED`/`INTERNAL_API_KEY_INVALID`; 403 `ACCESS_DENIED`; 404 `USER_NOT_FOUND`; user BANNED vẫn được trả khi đủ quyền |
-| 16 | `PATCH /api/v1/internal/users/{id}/status` | 200 | 401 `AUTHENTICATION_REQUIRED`/`INTERNAL_API_KEY_INVALID`/`ADMIN_ACTOR_INVALID`; 403 `ACCESS_DENIED` gồm actor thiếu quyền hoặc khóa đối tượng ADMIN bị cấm; 404 `USER_NOT_FOUND`; cùng trạng thái vẫn 200 |
+| 16 | `PATCH /api/v1/internal/users/{id}/status` | 200 | 401 `AUTHENTICATION_REQUIRED`/`INTERNAL_API_KEY_INVALID`/`ADMIN_ACTOR_INVALID`; 403 `ACCESS_DENIED` gồm actor thiếu quyền hoặc khóa/xóa ADMIN; 404 `USER_NOT_FOUND`; 409 [xung đột trạng thái hoặc điều kiện xóa](internal-integration.md#soft-delete); cùng trạng thái vẫn 200 |
 | 17 | `GET /api/v1/users/me/sessions` | 200 `SESSION_LIST_SUCCESS` | Query sai kiểu/giới hạn dùng 400; trang vượt kết quả vẫn 200/items rỗng |
 | 18 | `DELETE /api/v1/users/me/sessions/{sessionId}` | 200 `SESSION_REVOKE_SUCCESS` | 400 `CURRENT_SESSION_REVOKE_NOT_ALLOWED`; 404 `SESSION_NOT_FOUND`; phiên đích của mình đã thu hồi/hết hạn vẫn thành công nếu phiên gọi hợp lệ |
 | 19 | `POST /api/v1/users/me/sessions/revoke-others` | 200 `OTHER_SESSIONS_REVOKED` | Giữ phiên hiện tại; không có phiên cần thu hồi trả revokedCount 0; transaction lỗi không trả số đếm một phần |
-| 20 | `POST /api/v1/internal/oauth2/introspect` | 200 active true/false | 400/405/415/500/503 hiện có. Thiết kế đích bổ sung 401/403 cho API Key. [JSON riêng](#introspection-errors) |
+| 20 | `POST /api/v1/internal/oauth2/introspect` | 200 active true/false | 400/405/415/500/503 và 401/403 cho API Key. [JSON riêng](#introspection-errors) |
 
 Áp dụng [thứ tự kiểm tra P04](internal-integration.md#internal-key-order) cho API nội bộ và [Q10](../decisions/confirmed-decisions.md#admin-status-contract) cho retry, đối soát timeout. Các tình huống ngoài danh mục vẫn thuộc Q09.
 
@@ -294,12 +296,12 @@ Bảng liệt kê lỗi nghiệp vụ/token đặc thù đã ánh xạ; mã thà
 
 ## Introspection tách khỏi envelope chung
 
-Introspection nhận form, trả JSON riêng. Theo thiết kế đích, kiểm tra danh tính và quyền của service trước khi xử lý form. Token người dùng không hợp lệ hoặc phiên mất hiệu lực trả HTTP 200 với `{"active": false}`.
+Introspection nhận form, trả JSON riêng. User kiểm tra danh tính và quyền của service trước khi xử lý form. Token người dùng không hợp lệ hoặc phiên mất hiệu lực trả HTTP 200 với `{"active": false}`.
 
 | Tình huống | HTTP | JSON body | Header bổ sung |
 | --- | --- | --- | --- |
-| Thiếu khóa, khóa sai, rỗng hoặc header lặp (thiết kế đích) | 401 | `{"error":"invalid_client"}` | `WWW-Authenticate: ApiKey realm="libhub-internal"` |
-| Khóa hợp lệ nhưng thiếu quyền introspection (thiết kế đích) | 403 | `{"error":"insufficient_scope"}` | Không gửi `WWW-Authenticate` |
+| Thiếu khóa, khóa sai, rỗng hoặc header lặp | 401 | `{"error":"invalid_client"}` | `WWW-Authenticate: ApiKey realm="libhub-internal"` |
+| Khóa hợp lệ nhưng thiếu quyền introspection | 403 | `{"error":"insufficient_scope"}` | Không gửi `WWW-Authenticate` |
 | Form thiếu/sai tham số | 400 | `{"error":"invalid_request"}` | Không thêm header riêng theo hợp đồng này |
 | Sai HTTP method | 405 | `{"error":"invalid_request"}` | `Allow: POST` |
 | Sai media type | 415 | `{"error":"invalid_request"}` | Không thêm header riêng theo hợp đồng này |

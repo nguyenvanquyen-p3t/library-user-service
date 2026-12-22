@@ -2,6 +2,8 @@
 
 Borrow tính số tiền và điều phối theo trạng thái phiếu. Wallet quản lý số dư, khoản giữ và lịch sử giao dịch trên V7. Cả `hold`, `release` và `deduct` đã triển khai. [Quyết định đã chốt](../decisions/confirmed-decisions.md#user-wallet-deposit) · [OpenAPI runtime](../../backend/src/main/resources/openapi/user-service.yaml)
 
+**[Xóa mềm](internal-integration.md#soft-delete).** Sau khi kiểm tra replay, HOLD mới khóa đọc user trước khi khóa ví và trả 409 `STATUS_CONFLICT` nếu tài khoản đã bị xóa. Giữ nguyên replay, hoàn và khấu trừ giao dịch cũ.
+
 Borrow có thể dùng [GET số dư ví](internal-membership.md#internal-admin-wallet-get) cùng với Admin. Bước tra cứu này là tùy chọn. Khi giữ cọc, `hold` kiểm tra số dư khả dụng dưới khóa ví ngay trong transaction ghi.
 
 ## Request và trách nhiệm của Borrow
@@ -27,11 +29,12 @@ Cả ba API nhận JSON với `userId` là số nguyên dương int32 và hai ch
 | --- | --- |
 | Giữ cọc mới hoặc gửi lại cùng key và nội dung đã commit | 200 `WALLET_HOLD_SUCCESS` |
 | Thiếu ví theo `userId`, kể cả khi user không tồn tại | 404 `WALLET_NOT_FOUND` |
+| Tạo giữ cọc mới cho tài khoản `DELETED` | 409 `STATUS_CONFLICT` |
 | Phiếu đã có khoản giữ và request dùng key khác | 409 `DEPOSIT_HOLD_ALREADY_EXISTS` |
 | Key đã dùng cho loại thao tác, user, phiếu hoặc số tiền khác | 409 `IDEMPOTENCY_CONFLICT` |
 | Số dư khả dụng thiếu | 409 `INSUFFICIENT_WALLET_BALANCE` |
 
-Các lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path. Internal API Key trong đặc tả mô tả kiến trúc đích.
+Các lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và chỉ cấp quyền cho `BORROW_TO_USER_KEY`. Xem [xác thực nội bộ](internal-integration.md#internal-key-access).
 
 Trong transaction `READ_COMMITTED`, service lấy khóa advisory theo `Source = BORROW` và `operationKey` rồi tra lịch sử. Với thao tác mới, khóa dòng ví, tạo khoản giữ theo ràng buộc duy nhất của `borrowReference`, kiểm tra số dư và ghi số dư cùng lịch sử. Trả kết quả sau commit. Lỗi làm rollback toàn bộ, kể cả khoản giữ vừa tạo.
 
@@ -74,7 +77,7 @@ Response thành công trả `transactionId`, `availableDelta` dương và `heldD
 }
 ```
 
-Lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path.
+Lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và chỉ cấp quyền cho `BORROW_TO_USER_KEY`.
 
 <a id="deposit-deduct"></a>
 
@@ -93,7 +96,7 @@ Lỗi nghiệp vụ trong bảng trả `data: null`. Runtime trả `Cache-Contro
 
 Transaction `READ_COMMITTED` lấy khóa advisory theo nguồn `BORROW` và `operationKey`, rồi tra lịch sử trước khi đọc ví. Với thao tác mới, khóa ví rồi khóa khoản giữ, kiểm tra khoản đã đóng trước khi so số tiền yêu cầu với phần còn giữ. Nếu hợp lệ, giảm `HeldBalance` và `RemainingAmount` đúng số tiền yêu cầu, cập nhật `Wallets.UpdatedAt`, đặt `ClosedAt` khi phần còn giữ về 0 và ghi giao dịch `DEDUCT`. Số dư khả dụng giữ nguyên. Thành công trả ID giao dịch đã commit, `availableDelta: "0"` và `heldDelta` là chuỗi số nguyên VND âm.
 
-Lỗi `INSUFFICIENT_HELD_AMOUNT` trả `data.remainingAmount` là chuỗi số nguyên VND tại thời điểm kiểm tra dưới khóa. Giao dịch bị từ chối giữ nguyên các số dư và khoản giữ. Borrow có thể gửi số tiền đã điều chỉnh bằng key mới và xử lý phần phí còn thiếu theo nghiệp vụ của mình. Các lỗi nghiệp vụ khác trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và mặc định tin tưởng service gọi đúng path.
+Lỗi `INSUFFICIENT_HELD_AMOUNT` trả `data.remainingAmount` là chuỗi số nguyên VND tại thời điểm kiểm tra dưới khóa. Giao dịch bị từ chối giữ nguyên các số dư và khoản giữ. Borrow có thể gửi số tiền đã điều chỉnh bằng key mới và xử lý phần phí còn thiếu theo nghiệp vụ của mình. Các lỗi nghiệp vụ khác trong bảng trả `data: null`. Runtime trả `Cache-Control: no-store` và chỉ cấp quyền cho `BORROW_TO_USER_KEY`.
 
 ## Gửi lại và xử lý lỗi giữa hai service
 

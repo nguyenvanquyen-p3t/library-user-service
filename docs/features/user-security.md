@@ -2,6 +2,8 @@
 
 Nền tảng bảo mật người dùng và login (`UC02`) triển khai ngày 2026-11-10; refresh/logout (`UC03`–`UC04`) bổ sung ngày 2026-11-11 theo kế hoạch được chủ dự án duyệt. [Quyết định UC02](../decisions/confirmed-decisions.md#user-security-uc02) và [UC03–UC04](../decisions/confirmed-decisions.md#refresh-logout-uc03-uc04) duy trì lựa chọn nghiệp vụ; tài liệu này duy trì cấu hình và cách dùng implementation. Xem tổng quan hiện trạng tại [docs/README.md](../README.md).
 
+**[Xóa mềm](../api/internal-integration.md#soft-delete).** Login với tài khoản `DELETED` trả 401 `INVALID_CREDENTIALS`, kể cả khi chưa đặt mật khẩu. Bearer trả 401 `SESSION_INACTIVE`.
+
 ## Thành phần và trách nhiệm
 
 Package `security` chứa `PasswordService`, `RefreshTokenGenerator`, `UserAccessTokenService`, `UserSessionAuthenticator`, `UserPrincipal`, filter Bearer và writer lỗi. `UserSecurityConfiguration` cung cấp `PasswordEncoder`, `Clock` UTC và cấu hình khóa. Controller chỉ xử lý HTTP; `LoginService.login` là transaction được Spring quản lý.
@@ -34,9 +36,11 @@ Danh sách `public-keys` hỗ trợ giữ public key cũ trong lúc thay khóa c
 
 ## HTTP và transaction
 
-Ngày 2026-12-05, [PATCH hội viên Admin](../api/internal-membership.md#internal-admin-membership-patch) dùng chung chain actor Admin của PATCH trạng thái, khớp thêm đúng path membership. Bỏ qua Authorization trong giai đoạn tin tưởng service nhưng vẫn xác thực lại actor sau khóa; chỉnh hạng không thu hồi phiên/token.
+Ngày 2026-12-05, [PATCH hội viên Admin](../api/internal-membership.md#internal-admin-membership-patch) dùng chung chain actor Admin của PATCH trạng thái, khớp thêm đúng path membership. Bỏ qua Authorization và yêu cầu khóa của Admin Service nhưng vẫn xác thực lại actor sau khóa; chỉnh hạng không thu hồi phiên/token.
 
-Runtime có bảy filter chain, gồm chain riêng cho đúng GET IPN VNPAY (xác minh thanh toán tại adapter, chặn method khác trước nghiệp vụ); sáu chain còn lại là: GET tài liệu công khai; các path auth công khai; introspection; GET user nội bộ, GET ví nội bộ cùng ba API cọc mặc định tin tưởng service; PATCH trạng thái/hội viên với actor Admin; và các request còn lại yêu cầu user Bearer. Chain trạng thái yêu cầu X-Admin-Access-Token chứa JWT nguyên giá trị, bỏ qua Authorization trong giai đoạn tin tưởng service. AdminActor che token trong toString(); authenticator riêng ánh xạ ADMIN_ACTOR_INVALID/ACCESS_DENIED và service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation).
+Runtime có tám filter chain theo thứ tự tài liệu, IPN VNPAY, auth công khai, introspection, tám API nội bộ đọc và cọc, hai PATCH quản trị, các path nội bộ ngoài danh sách và cuối cùng là User Bearer. [Bảng quyền](../api/internal-integration.md#internal-key-access) áp dụng trước actor và validation.
+
+`InternalApiKeyAuthenticationFilter` kiểm tra khóa qua `InternalApiKeyAuthenticator` và quyền qua `InternalApiAccessPolicy`. Principal của service chỉ chứa danh tính enum. Với hai PATCH, `AdminActorAuthenticationFilter` thay principal bằng `AdminActor` sau khi xác minh JWT. Controller nhận danh tính service từ request attribute do filter đặt để chuyển cho audit sau commit. Service kiểm tra lại actor sau khóa. [Chi tiết](../api/internal-integration.md#cap-nhat-trang-thai-implementation)
 
 Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUCCESS` và `TokenPair` hiện hành, `Cache-Control: no-store`. Không seed user hoặc cấp mật khẩu mặc định; cần có tài khoản ACTIVE mang hash Argon2id đúng định dạng trước khi đăng nhập. Các fixture trong test không phải tài khoản ứng dụng.
 
@@ -47,7 +51,7 @@ Login nhận đúng `identifier` và `password`, trả envelope với `LOGIN_SUC
 
 Các writer password/status/refresh/revoke hiện có khóa cùng user trước khi đọc/ghi dữ liệu phiên/token để tuần tự với login. Tầng xác thực request chỉ kiểm tra tại thời điểm đọc; không cam kết hủy request đã qua kiểm tra trước commit thu hồi.
 
-Các path auth công khai gồm đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google; khớp mọi method để MVC trả 405/415 và bỏ qua Bearer cũ. Chain tin tưởng service chỉ khớp GET user nội bộ, GET ví nội bộ và các path giữ, hoàn, khấu trừ cọc; bỏ qua Authorization, không mở toàn bộ `/internal/**`. [Introspection](../api/sessions.md#introspect) có chain riêng để kiểm tra giao thức và xác minh user token trong form. Các chain auth công khai và nội bộ đặt Cache-Control no-store cả khi validation/nghiệp vụ lỗi. HTTP Basic, form login, logout mặc định, CSRF và HTTP session đã tắt; default user tự sinh của Spring Boot cũng bị loại. Không nhận user token qua cookie/query, không tin header tự khai user/role. Riêng IPN VNPAY đọc query thanh toán có chữ ký theo hợp đồng cổng, không dùng query để xác thực user. Error dispatch giữ lỗi HTTP gốc. Method security được bật.
+Các path auth công khai gồm đăng ký Local, login/refresh/logout, quên/reset mật khẩu và Google; khớp mọi method để MVC trả 405/415 và bỏ qua Bearer cũ. API nội bộ bỏ qua Authorization và yêu cầu khóa riêng cho từng chiều gọi. [Introspection](../api/sessions.md#introspect) có chain riêng để kiểm tra giao thức và xác minh user token trong form. Các chain auth công khai và nội bộ đặt Cache-Control no-store cả khi validation/nghiệp vụ lỗi. HTTP Basic, form login, logout mặc định, CSRF và HTTP session đã tắt; default user tự sinh của Spring Boot cũng bị loại. Không nhận user token qua cookie/query, không tin header tự khai user/role. Riêng IPN VNPAY đọc query thanh toán có chữ ký theo hợp đồng cổng, không dùng query để xác thực user. Error dispatch giữ lỗi HTTP gốc. Method security được bật.
 
 ## Refresh và logout UC03–UC04
 
@@ -71,7 +75,7 @@ Nếu refresh đã commit nhưng mất response, token cũ không được cấp
 | Database/phụ thuộc tạm không khả dụng, không mở được transaction | 503 `SERVICE_UNAVAILABLE` |
 | Lỗi ngoài dự kiến | 500 `INTERNAL_ERROR` |
 
-Lỗi filter dùng envelope hiện có, data null, `Cache-Control: no-store`; 401 có `WWW-Authenticate: Bearer`. Không biến lỗi database thành lỗi token. Các request không có controller nghiệp vụ vẫn chưa phải API hoạt động dù đã qua filter. GET user nội bộ, GET ví nội bộ, introspection và ba API cọc đã áp dụng chính sách tin tưởng service; PATCH trạng thái đã xác minh actor ADMIN. [Xác thực API Key](../api/internal-integration.md#internal-key-access) chưa triển khai.
+Lỗi filter User Bearer trả envelope, `data: null`, `Cache-Control: no-store` và `WWW-Authenticate: Bearer` cho 401. Lỗi 401 do khóa service dùng `ApiKey realm="libhub-internal"`. Lỗi database giữ mã lỗi hạ tầng. [Hợp đồng lỗi](../api/http-errors.md#internal-key-errors)
 
 Không log DTO/exception chứa thông tin xác thực. Đã tắt chi tiết request và log Hibernate JDBC error/bind/extract có thể chứa hash trong lỗi constraint; handler chỉ ghi loại exception. Không bật lại các log này hoặc log SQL/HTTP body có dữ liệu thật.
 
@@ -95,4 +99,4 @@ Toàn bộ test cần PostgreSQL riêng và credentials đã cấu hình, **ch�
 
 `RefreshLogoutServiceTests` dùng Clock kiểm soát để kiểm tra biên thời gian và thứ tự lỗi. `RefreshLogoutIntegrationTests` chỉ bật trên UserDB_test, kiểm tra HTTP/commit thật, lịch sử rotation, logout bằng token cũ, rollback lỗi lưu/ký/COMMIT, hai refresh và refresh/logout ở cả hai thứ tự có chờ khóa thực. Fixture được dọn theo ID user; khóa test tạm như UC02.
 
-Toàn bộ 20 API V1 (UC01–UC12 và 3 API nội bộ) đã triển khai; xem bảng tổng quan tại [docs/README.md](../README.md) và các mốc tại [changelog.md](../changelog.md). UC08 dùng chung phần cấp phiên và cặp token với Local login. GET lịch sử ví dùng cùng luồng Bearer. Gateway, Internal API Key, CORS và rate limit login thuộc các phần chưa triển khai. Kết quả kiểm thử được ghi ở [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
+Toàn bộ 20 API V1 (UC01–UC12 và 3 API nội bộ) đã triển khai; xem bảng tổng quan tại [docs/README.md](../README.md) và các mốc tại [changelog.md](../changelog.md). UC08 dùng chung phần cấp phiên và cặp token với Local login. GET lịch sử ví dùng cùng luồng Bearer. Gateway, CORS và rate limit login thuộc các phần chưa triển khai. Kết quả kiểm thử được ghi ở [hướng dẫn phát triển](../guides/development.md#kiểm-thử-hiện-có).
