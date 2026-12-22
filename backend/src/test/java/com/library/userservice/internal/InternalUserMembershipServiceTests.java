@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.*;
 import com.library.userservice.internal.dto.*;
@@ -38,7 +39,7 @@ class InternalUserMembershipServiceTests {
     @AfterEach void cleanup() { TransactionSynchronizationManager.clearSynchronization(); }
 
     @Test void locksInOrderRechecksActorAndAuditsOnlyAfterCommit() {
-        var result = service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "  Hỗ trợ  "));
+        var result = service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "  Hỗ trợ  "));
         assertThat(result).isEqualTo(new MembershipUpdateResult(3, "VIP", expiry));
         var order = inOrder(users, actors, roles, memberships);
         order.verify(users).findByIdForUpdate(3); order.verify(users).findByIdForUpdate(9);
@@ -46,41 +47,41 @@ class InternalUserMembershipServiceTests {
         order.verify(roles).findNamesByUserId(3); order.verify(memberships).update(3, "VIP", expiry);
         verify(users, never()).save(any()); verifyNoInteractions(audit);
         committed();
-        verify(audit).record(any(), eq(9), eq(new MembershipUpdateResult(3, "FREE", null)), eq(result), eq("Hỗ trợ"), eq(clock.instant()));
+        verify(audit).record(eq(InternalService.ADMIN), any(), eq(9), eq(new MembershipUpdateResult(3, "FREE", null)), eq(result), eq("Hỗ trợ"), eq(clock.instant()));
     }
 
     @Test void freeRetainsExpiryAndIdenticalValuesSkipWritingButStillAudit() {
         when(target.getMembershipTier()).thenReturn("VIP"); when(target.getVipExpiredAt()).thenReturn(expiry);
-        assertThat(service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Hạ hạng")))
+        assertThat(service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Hạ hạng")))
                 .isEqualTo(new MembershipUpdateResult(3, "FREE", expiry));
         verify(memberships).update(3, "FREE", expiry);
         reset(memberships);
-        service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.VIP, "2026-12-31T07:00:00+07:00", "Không đổi"));
-        verifyNoInteractions(memberships); committed(); verify(audit, times(2)).record(any(), anyInt(), any(), any(), anyString(), any());
+        service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.VIP, "2026-12-31T07:00:00+07:00", "Không đổi"));
+        verifyNoInteractions(memberships); committed(); verify(audit, times(2)).record(eq(InternalService.ADMIN), any(), anyInt(), any(), any(), anyString(), any());
     }
 
     @Test void selfWithReaderLocksOnceAndCanShortenVip() {
         when(users.findByIdForUpdate(9)).thenReturn(Optional.of(target));
         when(roles.findNamesByUserId(9)).thenReturn(List.of("ADMIN", "READER"));
         when(target.getMembershipTier()).thenReturn("VIP"); when(target.getVipExpiredAt()).thenReturn(expiry.plusSeconds(86400));
-        service.updateMembership(actor, 9, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "Sửa hạn"));
+        service.updateMembership(InternalService.ADMIN, actor, 9, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "Sửa hạn"));
         verify(users).findByIdForUpdate(9); verify(memberships).update(9, "VIP", expiry);
     }
 
     @Test void actorErrorPrecedesTargetAndReaderChecks() {
         when(users.findByIdForUpdate(3)).thenReturn(Optional.empty());
         doThrow(new ApplicationException(ErrorCode.ADMIN_ACTOR_INVALID)).when(actors).authenticateAt(anyString(), any());
-        assertError(ErrorCode.ADMIN_ACTOR_INVALID, () -> service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
+        assertError(ErrorCode.ADMIN_ACTOR_INVALID, () -> service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
         doReturn(actor).when(actors).authenticateAt(anyString(), any());
-        assertError(ErrorCode.USER_NOT_FOUND, () -> service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
+        assertError(ErrorCode.USER_NOT_FOUND, () -> service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
         when(users.findByIdForUpdate(3)).thenReturn(Optional.of(target)); when(roles.findNamesByUserId(3)).thenReturn(List.of("ADMIN"));
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Lý do")));
         verifyNoInteractions(memberships, audit);
     }
 
     @Test void expiryMustBeFutureAfterMicrosecondNormalization() {
         for (String value : List.of(clock.instant().toString(), clock.instant().minusNanos(1).toString(), "2026-12-05T00:00:00.000000999Z")) {
-            assertThatThrownBy(() -> service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.VIP, value, "Lý do")))
+            assertThatThrownBy(() -> service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.VIP, value, "Lý do")))
                     .isInstanceOfSatisfying(RequestValidationException.class, ex -> {
                         assertThat(ex.errors()).hasSize(1); assertThat(ex.errors().getFirst().code().name()).isEqualTo("OUT_OF_RANGE");
                     });
@@ -90,11 +91,11 @@ class InternalUserMembershipServiceTests {
 
     @Test void failedWriteNeverRegistersAuditAndAuditFailureDoesNotUndoSuccess() {
         when(memberships.update(anyInt(), anyString(), any())).thenThrow(new IllegalStateException("private-fixture"));
-        assertThatThrownBy(() -> service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "Lý do")))
+        assertThatThrownBy(() -> service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.VIP, expiry.toString(), "Lý do")))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
-        service.updateMembership(actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Không đổi"));
-        doThrow(new IllegalStateException("private-fixture")).when(audit).record(any(), anyInt(), any(), any(), anyString(), any());
+        service.updateMembership(InternalService.ADMIN, actor, 3, new MembershipUpdateRequest(Tier.FREE, null, "Không đổi"));
+        doThrow(new IllegalStateException("private-fixture")).when(audit).record(eq(InternalService.ADMIN), any(), anyInt(), any(), any(), anyString(), any());
         assertThatCode(this::committed).doesNotThrowAnyException();
     }
 

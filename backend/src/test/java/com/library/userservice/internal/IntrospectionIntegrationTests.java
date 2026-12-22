@@ -178,6 +178,7 @@ class IntrospectionIntegrationTests extends UserSecurityTestKeys {
     private HttpResponse<String> send(String method, String path, String body, String type, String bearer) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .timeout(java.time.Duration.ofSeconds(15)).header("Content-Type", type);
+        if (path.startsWith("/api/v1/internal/")) builder.header(KEY_HEADER, GATEWAY_KEY);
         if (bearer != null) builder.header("Authorization", "Bearer " + bearer);
         return client.send(builder.method(method, HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }

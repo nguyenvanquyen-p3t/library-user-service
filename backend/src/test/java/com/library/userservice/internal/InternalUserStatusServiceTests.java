@@ -1,9 +1,11 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.auth.persistence.RefreshTokenRepository;
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.ApplicationException;
 import com.library.userservice.internal.dto.UserStatusRequest;
+import com.library.userservice.internal.persistence.AccountDeletionRepository;
 import com.library.userservice.internal.service.InternalUserStatusService;
 import com.library.userservice.internal.service.UserStatusAudit;
 import com.library.userservice.security.AdminActor;
@@ -28,7 +30,8 @@ class InternalUserStatusServiceTests {
     final AdminActorAuthenticator actors = mock(AdminActorAuthenticator.class);
     final UserStatusAudit audit = mock(UserStatusAudit.class);
     final Clock clock = mock(Clock.class);
-    final InternalUserStatusService service = new InternalUserStatusService(users, roles, sessions, tokens, actors, audit, clock);
+    final InternalUserStatusService service = new InternalUserStatusService(users, roles, sessions, tokens, actors, audit, clock,
+            mock(AccountDeletionRepository.class));
     final AdminActor actor = new AdminActor(9, UUID.randomUUID(), "private-fixture-token");
     final Instant now = Instant.parse("2026-11-17T00:00:00Z");
     User target;
@@ -44,7 +47,7 @@ class InternalUserStatusServiceTests {
     @AfterEach void cleanup() { TransactionSynchronizationManager.clearSynchronization(); }
 
     @Test void locksInAscendingOrderRechecksThenRevokesAndAuditsOnlyAfterCommit() {
-        var result = service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.BANNED));
+        var result = service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.BANNED));
         assertThat(result.id()).isEqualTo(3); assertThat(result.status()).isEqualTo(UserStatus.BANNED);
         var order = inOrder(users, clock, actors, tokens, sessions);
         order.verify(users).findByIdForUpdate(3); order.verify(users).findByIdForUpdate(9);
@@ -53,45 +56,45 @@ class InternalUserStatusServiceTests {
         order.verify(sessions).revokeActiveByUser(3, now, "ACCOUNT_BANNED");
         verifyNoInteractions(audit);
         TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCommit());
-        verify(audit).record(any(UUID.class), eq(9), eq(3), eq(UserStatus.ACTIVE), eq(UserStatus.BANNED), eq(now));
+        verify(audit).record(eq(InternalService.ADMIN), any(UUID.class), eq(9), eq(3), eq(UserStatus.ACTIVE), eq(UserStatus.BANNED), eq(now));
         assertThat(actor.toString()).doesNotContain(actor.accessToken());
     }
 
     @Test void reactivationAndSameStatusNeverRestoreOrRevokeTokens() {
         target.setStatus(UserStatus.BANNED);
-        service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
+        service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
         verify(users).save(target); verifyNoInteractions(tokens, sessions);
         clearInvocations(users);
-        service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
+        service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
         verify(users, never()).save(any()); verifyNoInteractions(tokens, sessions);
     }
 
     @Test void rejectsAdminTargetsEvenWhenAlreadyBannedAndLocksSelfOnce() {
         when(roles.findNamesByUserId(3)).thenReturn(List.of("ADMIN", "READER"));
         target.setStatus(UserStatus.BANNED);
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.BANNED)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.BANNED)));
         when(roles.findNamesByUserId(9)).thenReturn(List.of("ADMIN"));
         clearInvocations(users);
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateStatus(actor, 9, new UserStatusRequest(UserStatus.BANNED)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.updateStatus(InternalService.ADMIN, actor, 9, new UserStatusRequest(UserStatus.BANNED)));
         verify(users, times(1)).findByIdForUpdate(9); verifyNoInteractions(tokens, sessions, audit);
     }
 
     @Test void actorFailureTakesPrecedenceOverMissingTargetAndDoesNotWrite() {
         when(users.findByIdForUpdate(3)).thenReturn(Optional.empty());
         doThrow(new ApplicationException(ErrorCode.ADMIN_ACTOR_INVALID)).when(actors).authenticateAt(anyString(), any());
-        assertError(ErrorCode.ADMIN_ACTOR_INVALID, () -> service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.ACTIVE)));
+        assertError(ErrorCode.ADMIN_ACTOR_INVALID, () -> service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.ACTIVE)));
         doReturn(actor).when(actors).authenticateAt(anyString(), any());
-        assertError(ErrorCode.USER_NOT_FOUND, () -> service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.ACTIVE)));
+        assertError(ErrorCode.USER_NOT_FOUND, () -> service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.ACTIVE)));
         verify(users, never()).save(any()); verifyNoInteractions(tokens, sessions, audit);
     }
 
     @Test void failuresDoNotRegisterSuccessAndAuditFailureCannotUndoCommit() {
         doThrow(new IllegalStateException("private-fixture")).when(tokens).revokeActiveByUser(3, now);
-        assertThatThrownBy(() -> service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.BANNED))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.BANNED))).isInstanceOf(IllegalStateException.class);
         assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
         target.setStatus(UserStatus.ACTIVE); reset(tokens);
-        service.updateStatus(actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
-        doThrow(new IllegalStateException("private-fixture")).when(audit).record(any(), anyInt(), anyInt(), any(), any(), any());
+        service.updateStatus(InternalService.ADMIN, actor, 3, new UserStatusRequest(UserStatus.ACTIVE));
+        doThrow(new IllegalStateException("private-fixture")).when(audit).record(eq(InternalService.ADMIN), any(), anyInt(), anyInt(), any(), any(), any());
         assertThatCode(() -> TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCommit())).doesNotThrowAnyException();
     }
 

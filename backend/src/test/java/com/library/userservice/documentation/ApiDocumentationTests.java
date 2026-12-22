@@ -1,5 +1,6 @@
 package com.library.userservice.documentation;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.security.user.name=documentation-test",
                 "spring.security.user.password=documentation-test-only"
         })
-class ApiDocumentationTests {
+class ApiDocumentationTests extends InternalServiceTestKeys {
 
     @Configuration(proxyBeanMethods = false)
     @TestComponent
@@ -127,7 +128,7 @@ class ApiDocumentationTests {
         assertThat(schemas.at("/MembershipRevenueStatisticsItem/properties/revenue/nullable").asBoolean()).isTrue();
     }
 
-    @Test void documentsInternalUserListAndDeferredServicePermission() throws Exception {
+    @Test void documentsInternalUserListAndServicePermission() throws Exception {
         var document = mapper.readTree(get("/v3/api-docs").body());
         var operation = document.at("/paths/~1api~1v1~1internal~1users/get");
         assertThat(operation.path("operationId").asText()).isEqualTo("listInternalUsers");
@@ -135,7 +136,7 @@ class ApiDocumentationTests {
         assertThat(operation.path("x-required-service-permission").asText()).isEqualTo("users:list");
         assertThat(operation.at("/security/0").has("InternalApiKey")).isTrue();
         assertThat(operation.at("/security/0").has("AdminAccessToken")).isFalse();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "REPEATABLE_READ");
+        assertThat(operation.path("description").asText()).contains("Internal API Key của Admin", "REPEATABLE_READ");
         assertThat(operation.has("requestBody")).isFalse();
         var params = operation.path("parameters");
         assertThat(params.size()).isEqualTo(4);
@@ -167,7 +168,7 @@ class ApiDocumentationTests {
         var security = operation.path("security").get(0);
         assertThat(security.has("InternalApiKey")).isTrue(); assertThat(security.has("AdminAccessToken")).isTrue();
         assertThat(operation.has("x-required-service-permission")).isFalse();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "READER", "sau khóa");
+        assertThat(operation.path("description").asText()).contains("Internal API Key của Admin", "READER", "sau khóa");
         var schemas = document.path("components").path("schemas");
         var request = schemas.path("MembershipUpdateRequest");
         assertThat(request.path("additionalProperties").asBoolean()).isFalse();
@@ -192,7 +193,7 @@ class ApiDocumentationTests {
         assertThat(operation.path("x-implementation-status").asText()).isEqualTo("IMPLEMENTED");
         assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
         assertThat(operation.path("security").get(0).has("AdminAccessToken")).isFalse();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
+        assertThat(operation.path("description").asText()).contains("Yêu cầu Internal API Key");
         assertThat(operation.has("requestBody")).isFalse();
         assertThat(operation.at("/responses/200/content/application~1json/schema/$ref").asText())
                 .isEqualTo("#/components/schemas/GetAdminUserWalletResponse");
@@ -258,20 +259,21 @@ class ApiDocumentationTests {
         assertThat(internalKey.path("type").asText()).isEqualTo("apiKey");
         assertThat(internalKey.path("in").asText()).isEqualTo("header");
         assertThat(internalKey.path("name").asText()).isEqualTo("X-Internal-Api-Key");
+        assertThat(internalKey.path("description").asText()).contains("64 ký tự Hex").doesNotContain("Base64");
         var adminSecurity = paths.path("/api/v1/internal/users/{id}/status").path("patch").path("security");
         assertThat(adminSecurity.size()).isEqualTo(1);
         assertThat(adminSecurity.get(0).has("InternalApiKey")).isTrue();
         assertThat(adminSecurity.get(0).has("AdminAccessToken")).isTrue();
         var internalUser = paths.path("/api/v1/internal/users/{id}").path("get");
         assertThat(internalUser.path("security").get(0).has("InternalApiKey")).isTrue();
-        assertThat(internalUser.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
+        assertThat(internalUser.path("description").asText()).contains("Yêu cầu Internal API Key");
         for (JsonNode response : internalUser.path("responses")) {
             var resolved = response.has("$ref") ? document.at(response.path("$ref").asText().substring(1)) : response;
             assertThat(resolved.path("headers").path("Cache-Control").path("schema").path("enum").get(0).asText()).isEqualTo("no-store");
         }
         var introspection = paths.path("/api/v1/internal/oauth2/introspect").path("post");
         assertThat(introspection.path("security").get(0).has("InternalApiKey")).isTrue();
-        assertThat(introspection.path("description").asText()).contains("mặc định tin tưởng", "Internal API Key");
+        assertThat(introspection.path("description").asText()).contains("Yêu cầu Internal API Key");
         assertThat(introspection.path("requestBody").path("content").has("application/x-www-form-urlencoded")).isTrue();
         assertThat(introspection.path("responses").has("401")).isTrue();
         assertThat(introspection.path("responses").has("403")).isTrue();
@@ -329,7 +331,7 @@ class ApiDocumentationTests {
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1hold/post");
         assertThat(operation.path("operationId").asText()).isEqualTo("holdBorrowDeposit");
         assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "kiến trúc đích");
+        assertThat(operation.path("description").asText()).contains("Internal API Key của Borrow");
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)
                 .containsExactlyInAnyOrder("userId", "borrowReference", "operationKey", "amount");
@@ -342,7 +344,7 @@ class ApiDocumentationTests {
                 .isEqualTo("WALLET_NOT_FOUND");
         assertThat(schemas.at("/WalletHoldConflictResponse/allOf/1/properties/messageCode/enum"))
                 .extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder("INSUFFICIENT_WALLET_BALANCE", "IDEMPOTENCY_CONFLICT", "DEPOSIT_HOLD_ALREADY_EXISTS");
+                .containsExactlyInAnyOrder("INSUFFICIENT_WALLET_BALANCE", "IDEMPOTENCY_CONFLICT", "DEPOSIT_HOLD_ALREADY_EXISTS", "STATUS_CONFLICT");
     }
 
     @Test
@@ -353,7 +355,7 @@ class ApiDocumentationTests {
         var operation = document.at("/paths/~1api~1v1~1internal~1wallet~1release/post");
         assertThat(operation.path("operationId").asText()).isEqualTo("releaseBorrowDeposit");
         assertThat(operation.path("security").get(0).has("InternalApiKey")).isTrue();
-        assertThat(operation.path("description").asText()).contains("mặc định tin tưởng", "kiến trúc đích");
+        assertThat(operation.path("description").asText()).contains("Internal API Key của Borrow");
         var request = document.at(operation.at("/requestBody/content/application~1json/schema/$ref").asText().substring(1));
         assertThat(request.path("required")).extracting(JsonNode::asText)
                 .containsExactlyInAnyOrder("userId", "borrowReference", "operationKey");
@@ -455,6 +457,12 @@ class ApiDocumentationTests {
         var schemas = document.path("components").path("schemas");
         assertThat(schemas.path("GetInternalUserResponse").at("/properties/data/$ref").asText())
                 .isEqualTo("#/components/schemas/InternalUserSummary");
+        for (String type : java.util.List.of("InternalUserSummary", "UserStatusRequest", "UserStatusResult"))
+            assertThat(schemas.path(type).at("/properties/status/enum")).extracting(JsonNode::asText)
+                    .containsExactly("ACTIVE", "BANNED", "DELETED");
+        var conflict = document.path("paths").path("/api/v1/internal/users/{id}/status").at("/patch/responses/409");
+        assertThat(conflict.at("/content/application~1json/schema/allOf/1/properties/messageCode/enum"))
+                .extracting(JsonNode::asText).contains("STATUS_CONFLICT", "ACCOUNT_HAS_PENDING_PAYMENT", "ACCOUNT_HAS_ACTIVE_VIP");
         var summary = schemas.path("InternalUserSummary");
         assertThat(summary.path("required")).extracting(JsonNode::asText)
                 .containsExactlyInAnyOrder("id", "userName", "fullName", "status", "roles", "membershipTier", "vipExpiredAt");
@@ -492,7 +500,7 @@ class ApiDocumentationTests {
 
     @Test
     void documentationAllowlistKeepsOtherPathsProtected() throws Exception {
-        assertThat(get("/api/v1/internal/users/3/status").statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/internal/users/3").statusCode()).isEqualTo(401);
         assertThat(get("/api/v1/users/me").statusCode()).isEqualTo(401);
     }
 

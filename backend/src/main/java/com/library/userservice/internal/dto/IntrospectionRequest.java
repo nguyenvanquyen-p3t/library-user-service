@@ -5,7 +5,7 @@ import org.springframework.util.MultiValueMap;
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.ApplicationException;
 
-/** Kiểm tra form; Service JWT/quyền Gateway được bổ sung sau giai đoạn chức năng. */
+/** Kiểm tra form sau khi service gọi đã được xác thực và cấp quyền. */
 public record IntrospectionRequest(String token, String token_type_hint) {
     public IntrospectionRequest {
         if (token == null || token.isEmpty()) throw new ApplicationException(ErrorCode.INVALID_REQUEST);

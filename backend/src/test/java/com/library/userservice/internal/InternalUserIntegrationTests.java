@@ -136,7 +136,7 @@ class InternalUserIntegrationTests extends UserSecurityTestKeys {
     private HttpResponse<String> get(int id) throws Exception { return send("GET", "/api/v1/internal/users/" + id); }
 
     private HttpResponse<String> send(String method, String path) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header(KEY_HEADER, BOOK_KEY)
                 .timeout(java.time.Duration.ofSeconds(15)).header("Accept", "application/json")
                 .method(method, HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
     }

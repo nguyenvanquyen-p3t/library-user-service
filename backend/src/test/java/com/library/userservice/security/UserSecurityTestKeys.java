@@ -11,7 +11,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Khóa ngẫu nhiên chỉ cho test, không đọc hoặc thay khóa dự án. */
-public abstract class UserSecurityTestKeys {
+public abstract class UserSecurityTestKeys extends InternalServiceTestKeys {
     protected static final KeyPair KEYS;
     protected static final Path PRIVATE_KEY;
     protected static final Path PUBLIC_KEY;

@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.*;
 import com.library.userservice.config.*;
@@ -61,17 +62,29 @@ class InternalUserStatusHttpTests extends UserSecurityTestKeys {
         when(sessions.findById(sid)).thenReturn(Optional.of(session));
         when(roles.findNamesByUserId(9)).thenReturn(List.of("ADMIN"));
         access = jwt.issue(9, sid);
-        when(status.updateStatus(any(), eq(3), any())).thenReturn(new UserStatusResult(3, UserStatus.BANNED));
+        when(status.updateStatus(eq(InternalService.ADMIN), any(), eq(3), any())).thenReturn(new UserStatusResult(3, UserStatus.BANNED));
     }
 
-    @Test void rawActorJwtWorksWithoutServiceJwtAndAuthorizationIsIgnored() throws Exception {
+    @Test void validAdminJwtDoesNotGrantServiceAccess() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH))
+                .header("Authorization", "Bearer " + access).header("X-Admin-Access-Token", access)
+                .header("Content-Type", "application/json").method("PATCH", HttpRequest.BodyPublishers.ofString("broken"));
+        var missing = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(missing.statusCode()).isEqualTo(401);
+        assertThat(missing.headers().firstValue("WWW-Authenticate")).contains("ApiKey realm=\"libhub-internal\"");
+        code(client.send(request.header(KEY_HEADER, BORROW_KEY).build(), HttpResponse.BodyHandlers.ofString()),
+                403, "ACCESS_DENIED");
+        verifyNoInteractions(status);
+    }
+
+    @Test void rawActorJwtWorksWithAdminKeyAndAuthorizationIsIgnored() throws Exception {
         var request = builder("PATCH", PATH, "{\"status\":\"BANNED\"}", access)
                 .header("Authorization", "Basic ignored").header("Authorization", "Bearer duplicate")
                 .header("X-User-Id", "999").build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
         code(response, 200, "USER_STATUS_UPDATE_SUCCESS");
         assertThat(mapper.readTree(response.body()).path("data").size()).isEqualTo(2);
-        verify(status).updateStatus(argThat(a -> a.userId() == 9 && a.sessionId().equals(sid)), eq(3), eq(new UserStatusRequest(UserStatus.BANNED)));
+        verify(status).updateStatus(eq(InternalService.ADMIN), argThat(a -> a.userId() == 9 && a.sessionId().equals(sid)), eq(3), eq(new UserStatusRequest(UserStatus.BANNED)));
     }
 
     @Test void missingMalformedAndRepeatedActorHeadersAreRejectedBeforeBusinessValidation() throws Exception {
@@ -106,10 +119,10 @@ class InternalUserStatusHttpTests extends UserSecurityTestKeys {
         for (String id : List.of("0", "-1", "abc", "2147483648"))
             code(send("PATCH", "/api/v1/internal/users/" + id + "/status", "{\"status\":\"ACTIVE\"}", access), 400, "VALIDATION_ERROR");
         code(send("POST", PATH, "{}", access), 405, "METHOD_NOT_ALLOWED");
-        var text = HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH)).header("X-Admin-Access-Token", access)
+        var text = HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH)).header(KEY_HEADER, ADMIN_KEY).header("X-Admin-Access-Token", access)
                 .header("Content-Type", "text/plain").method("PATCH", HttpRequest.BodyPublishers.ofString("{}")).build();
         code(client.send(text, HttpResponse.BodyHandlers.ofString()), 415, "UNSUPPORTED_MEDIA_TYPE");
-        code(send("PATCH", PATH + "/extra", "{}", access), 401, "AUTHENTICATION_REQUIRED");
+        code(send("PATCH", PATH + "/extra", "{}", access), 403, "ACCESS_DENIED");
         verifyNoInteractions(status);
     }
 
@@ -119,13 +132,13 @@ class InternalUserStatusHttpTests extends UserSecurityTestKeys {
         doReturn(Optional.of(actor)).when(users).findById(9);
         for (var error : List.of(ErrorCode.USER_NOT_FOUND, ErrorCode.ACCESS_DENIED, ErrorCode.ADMIN_ACTOR_INVALID,
                 ErrorCode.SERVICE_UNAVAILABLE, ErrorCode.INTERNAL_ERROR)) {
-            doThrow(new ApplicationException(error)).when(status).updateStatus(any(), anyInt(), any());
+            doThrow(new ApplicationException(error)).when(status).updateStatus(eq(InternalService.ADMIN), any(), anyInt(), any());
             code(send("PATCH", PATH, "{\"status\":\"ACTIVE\"}", access), error.status(), error.name());
         }
     }
 
     HttpRequest.Builder builder(String method, String path, String body, String token) {
-        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header("Content-Type", "application/json")
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header(KEY_HEADER, ADMIN_KEY).header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(body));
         if (token != null) b.header("X-Admin-Access-Token", token);
         return b;
@@ -136,6 +149,8 @@ class InternalUserStatusHttpTests extends UserSecurityTestKeys {
     void code(HttpResponse<String> response, int expected, String code) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(expected);
         assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo(code);
+        if (expected == 401) assertThat(response.headers().firstValue("WWW-Authenticate")).contains("Bearer");
+        else assertThat(response.headers().firstValue("WWW-Authenticate")).isEmpty();
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
         assertThat(response.body()).doesNotContain(access, "private-fixture", "PasswordHash", "TokenHash");

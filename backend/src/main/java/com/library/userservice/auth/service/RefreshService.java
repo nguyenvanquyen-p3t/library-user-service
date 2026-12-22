@@ -49,6 +49,7 @@ public class RefreshService {
                 || !now.isBefore(token.getExpiresAt()))
             throw new ApplicationException(ErrorCode.REFRESH_TOKEN_INVALID);
         var account = user.orElseThrow(() -> new ApplicationException(ErrorCode.SESSION_INACTIVE));
+        if (account.getStatus() == UserStatus.DELETED) throw new ApplicationException(ErrorCode.SESSION_INACTIVE);
         if (account.getStatus() != UserStatus.ACTIVE) throw new ApplicationException(ErrorCode.ACCOUNT_BANNED);
         var session = sessions.findById(token.getSessionId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SESSION_INACTIVE));

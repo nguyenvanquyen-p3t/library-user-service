@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalServiceTestKeys;
 import com.library.userservice.internal.dto.InternalUserPage;
 import com.library.userservice.internal.service.InternalUserListService;
 import com.library.userservice.security.UserAccessTokenService;
@@ -22,7 +23,7 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest(classes = InternalUserHttpTests.Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.config.import=", "debug=false"})
-class InternalUserListHttpTests {
+class InternalUserListHttpTests extends InternalServiceTestKeys {
     @Autowired InternalUserListService users;
     @Autowired UserAccessTokenService tokens;
     @Autowired UserSessionAuthenticator sessions;
@@ -71,7 +72,7 @@ class InternalUserListHttpTests {
     }
 
     private JsonNode send(String method, String query, int status, String code) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/internal/users" + query))
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/internal/users" + query)).header(KEY_HEADER, ADMIN_KEY)
                 .header("Authorization", "Bearer invalid").header("X-Admin-Access-Token", "ignored")
                 .method(method, HttpRequest.BodyPublishers.noBody()).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());

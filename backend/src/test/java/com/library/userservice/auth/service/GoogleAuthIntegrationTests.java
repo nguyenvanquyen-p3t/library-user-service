@@ -172,6 +172,19 @@ class GoogleAuthIntegrationTests extends UserSecurityTestKeys {
         assertThat(count("UserSessions", gmailUser)).isZero();
     }
 
+    @Test void deletedIdentityCannotSignInOrLinkAgain() throws Exception {
+        String email = fixtureEmail("-deleted", "gmail.com");
+        int id = createLocal(prefix + "-deleted", email, passwords.encode("existing-password"), "DELETED");
+        var token = googleId("deleted", email, claims -> {});
+        assertCode(authenticate(token), 401, "GOOGLE_TOKEN_INVALID");
+        assertThat(count("UserIdentities", id)).isZero();
+        jdbc.update("""
+                INSERT INTO "UserIdentities" ("UserId", "Provider", "ProviderUserId") VALUES (?, 'GOOGLE', ?)
+                """, id, prefix + "-deleted");
+        assertCode(authenticate(token), 401, "GOOGLE_TOKEN_INVALID");
+        assertThat(count("UserSessions", id)).isZero();
+    }
+
     @Test void detectsEmailAndUsernameConflictsAndAllowsCorrectedData() throws Exception {
         String email = fixtureEmail("-new", "example.com");
         String takenEmail = fixtureEmail("-used", "example.com");

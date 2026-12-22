@@ -73,6 +73,12 @@ app:
     hmac-key: ${OTP_HMAC_KEY:}
     mail-from: ${OTP_MAIL_FROM:}
   security:
+    internal-api:
+      gateway: ${GATEWAY_TO_USER_KEY:}
+      borrow: ${BORROW_TO_USER_KEY:}
+      book: ${BOOK_TO_USER_KEY:}
+      admin: ${ADMIN_TO_USER_KEY:}
+      user-to-admin: ${USER_TO_ADMIN_KEY:}
     user-access:
       issuer: urn:library:user-service
       audience: library-api

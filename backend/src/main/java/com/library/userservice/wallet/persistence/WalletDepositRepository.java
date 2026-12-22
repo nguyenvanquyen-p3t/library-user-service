@@ -29,6 +29,12 @@ public class WalletDepositRepository {
                         row.getString("BorrowReference")), BORROW_SOURCE, operationKey).stream().findFirst();
     }
 
+    public boolean lockDeletedStatus(int userId) {
+        return jdbc.query("""
+                SELECT "Status" = 'DELETED' FROM "Users" WHERE "Id" = ? FOR SHARE
+                """, (ResultSetExtractor<Boolean>) row -> row.next() && row.getBoolean(1), userId);
+    }
+
     public Optional<Long> lockWallet(int userId) {
         return jdbc.query("""
                 SELECT "AvailableBalance" FROM "Wallets" WHERE "UserId" = ? FOR UPDATE

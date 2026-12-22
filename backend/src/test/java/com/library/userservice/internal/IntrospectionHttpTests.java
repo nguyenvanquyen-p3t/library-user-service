@@ -79,7 +79,7 @@ class IntrospectionHttpTests extends UserSecurityTestKeys {
         when(roles.findNamesByUserId(3)).thenReturn(List.of("ADMIN", "READER")); token = jwt.issue(3, sid);
     }
 
-    @Test void returnsExactActiveSchemaWithoutServiceAuthenticationAndIgnoresAuthorizationAndHint() throws Exception {
+    @Test void returnsExactActiveSchemaWithGatewayKeyAndIgnoresAuthorizationAndHint() throws Exception {
         var decoded = jwt.verify(token);
         for (String authorization : List.of("", "Bearer invalid", "Basic ignored")) {
             var response = send("POST", PATH, "token=" + token + "&token_type_hint=refresh_token", FORM, authorization);
@@ -146,18 +146,21 @@ class IntrospectionHttpTests extends UserSecurityTestKeys {
         }
     }
 
-    @Test void neighboringInternalAndUserPathsStillRequireBearer() throws Exception {
+    @Test void neighboringPathsCannotUseGatewayKey() throws Exception {
         for (String path : List.of("/api/v1/internal/users/3/status", "/api/v1/users/me", PATH + "/extra")) {
             var response = send("GET", path, "", null, "");
-            assertThat(response.statusCode()).isEqualTo(401);
-            assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo("AUTHENTICATION_REQUIRED");
+            boolean wrongMethod = (path.endsWith("/status") || path.endsWith("/membership"));
+            boolean userApi = path.equals("/api/v1/users/me");
+            assertThat(response.statusCode()).isEqualTo(userApi ? 401 : wrongMethod ? 405 : 403);
+            assertThat(mapper.readTree(response.body()).path("messageCode").asText()).isEqualTo(
+                        userApi ? "AUTHENTICATION_REQUIRED" : wrongMethod ? "METHOD_NOT_ALLOWED" : "ACCESS_DENIED");
         }
     }
 
     private void inactive() throws Exception { var response = post("token=" + token); assertHeaders(response, 200); assertThat(response.body()).isEqualTo("{\"active\":false}"); }
     private HttpResponse<String> post(String body) throws Exception { return send("POST", PATH, body, FORM, ""); }
     private HttpResponse<String> send(String method, String path, String body, String type, String authorization) throws Exception {
-        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header("Accept", "application/json")
+        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header(KEY_HEADER, GATEWAY_KEY).header("Accept", "application/json")
                 .header("Cookie", "token=" + token);
         if (type != null) builder.header("Content-Type", type);
         if (!authorization.isEmpty()) builder.header("Authorization", authorization);

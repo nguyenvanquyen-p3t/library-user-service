@@ -102,6 +102,7 @@ public class ApiExceptionHandler {
                     Map.of("remainingAmount", Long.toString(insufficient.remainingAmount())), new HttpHeaders());
         if (exception instanceof ApplicationException app) {
             var headers = new HttpHeaders();
+            if (app.code() == ErrorCode.ADMIN_ACTOR_INVALID) headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             if (app.retryAfterSeconds() != null) headers.set(HttpHeaders.RETRY_AFTER, app.retryAfterSeconds().toString());
             return response(app.code(), null, headers);
         }

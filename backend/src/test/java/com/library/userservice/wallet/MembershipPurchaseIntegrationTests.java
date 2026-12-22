@@ -2,6 +2,8 @@ package com.library.userservice.wallet;
 
 import com.library.userservice.common.api.ErrorCode;
 import com.library.userservice.common.exception.ApplicationException;
+import com.library.userservice.membership.AdminMembershipPackageClient;
+import com.library.userservice.security.InternalApiKeyProperties;
 import com.library.userservice.membership.MembershipPurchaseRepository;
 import com.library.userservice.membership.MembershipPurchaseService;
 import com.library.userservice.security.UserAccessTokenService;
@@ -9,7 +11,10 @@ import com.library.userservice.security.UserSecurityTestKeys;
 import com.library.userservice.user.persistence.UserMembershipRepository;
 import com.library.userservice.wallet.payment.VnpaySandboxAdapter;
 import com.library.userservice.wallet.payment.VnpaySandboxAdapter.Purpose;
-import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import javax.net.ssl.SSLContext;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -64,13 +69,21 @@ import static org.mockito.Mockito.*;
 class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
     private static final String VIP = "/api/v1/users/me/membership/purchases";
     private static final String IPN = "/api/v1/payments/vnpay/ipn";
-    private static final String PACKAGE = "vip-30";
+    private static final String PACKAGE = "VIP";
     private static final AtomicInteger ADMIN_CALLS = new AtomicInteger();
     private static final AtomicReference<String> ADMIN_PATH = new AtomicReference<>();
     private static final AtomicReference<AdminReply> ADMIN_REPLY = new AtomicReference<>();
     private static final AtomicReference<Runnable> ADMIN_BEFORE_REPLY = new AtomicReference<>();
     private static final ExecutorService ADMIN_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
-    private static HttpServer admin;
+    private static HttpsServer admin;
+    private static final SSLContext ADMIN_TLS = TestAdminTls.create();
+
+    @TestBean
+    HttpClient adminHttpClient;
+
+    static HttpClient adminHttpClient() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).sslContext(ADMIN_TLS).build();
+    }
 
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper mapper;
@@ -90,15 +103,24 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
     @DynamicPropertySource
     static void adminEndpoint(DynamicPropertyRegistry properties) throws IOException {
         if (admin == null) {
-            admin = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            admin = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            admin.setHttpsConfigurator(new HttpsConfigurator(ADMIN_TLS));
             admin.setExecutor(ADMIN_EXECUTOR);
-            admin.createContext("/api/v1/internal/membership-packages/", exchange -> {
+            admin.createContext("/api/v1/admin/packages/", exchange -> {
                 try (exchange) {
                     ADMIN_CALLS.incrementAndGet();
+                    var headers = exchange.getRequestHeaders();
+                    if (!"GET".equals(exchange.getRequestMethod()) || !List.of(USER_TO_ADMIN).equals(headers.get(KEY_HEADER))
+                            || headers.containsKey("Authorization") || headers.containsKey("X-Admin-Access-Token")) {
+                        exchange.sendResponseHeaders(401, -1);
+                        return;
+                    }
                     ADMIN_PATH.set(exchange.getRequestURI().getRawPath());
                     var beforeReply = ADMIN_BEFORE_REPLY.get();
                     if (beforeReply != null) beforeReply.run();
                     var reply = ADMIN_REPLY.get();
+                    if (reply.status() == 302)
+                        exchange.getResponseHeaders().add("Location", "/api/v1/admin/packages/redirect");
                     byte[] body = reply.body().getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().add("Content-Type", "application/json");
                     exchange.sendResponseHeaders(reply.status(), body.length);
@@ -107,7 +129,7 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
             });
             admin.start();
         }
-        properties.add("app.membership.purchase.admin-base-url", () -> "http://127.0.0.1:" + admin.getAddress().getPort());
+        properties.add("app.membership.purchase.admin-base-url", () -> "https://127.0.0.1:" + admin.getAddress().getPort());
     }
 
     @AfterAll
@@ -121,7 +143,7 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         ADMIN_CALLS.set(0);
         ADMIN_PATH.set(null);
         ADMIN_BEFORE_REPLY.set(null);
-        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30, true));
+        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30));
         now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         doReturn(now).when(clock).instant();
     }
@@ -157,7 +179,7 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         assertThat(url).contains("vnp_TxnRef=" + Purpose.MP.reference(id), "vnp_OrderInfo=Mua+VIP+");
         assertThat(data.at("/payment/expiresAt").asText()).isEqualTo(now.plusSeconds(900).toString());
 
-        ADMIN_REPLY.set(terms(PACKAGE, "65000", 10, false));
+        ADMIN_REPLY.set(terms(PACKAGE, "65000", 10));
         doThrow(new ApplicationException(ErrorCode.SERVICE_UNAVAILABLE)).when(adapter).validatePaymentConfiguration();
         var replay = create(user, key, PACKAGE);
         code(replay, 200, "MEMBERSHIP_PURCHASE_CREATE_SUCCESS");
@@ -186,6 +208,35 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
     }
 
     @Test
+    void rejectsUntrustedAdminCertificate() throws Exception {
+        try (var untrusted = HttpClient.newHttpClient()) {
+            var client = new AdminMembershipPackageClient(mapper,
+                    "https://127.0.0.1:" + admin.getAddress().getPort(),
+                    new InternalApiKeyProperties(
+                            GATEWAY_KEY, BORROW_KEY, BOOK_KEY, ADMIN_KEY, USER_TO_ADMIN), untrusted);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.fetchVip())
+                    .isInstanceOfSatisfying(ApplicationException.class,
+                            ex -> assertThat(ex.code()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+            assertThat(ADMIN_CALLS.get()).isZero();
+        }
+    }
+
+    @Test
+    void legacyOrdersCanStillBeReadReplayedAndPaidWithoutAdmin() throws Exception {
+        var user = user("READER");
+        var key = UUID.randomUUID().toString();
+        var id = id(data(create(user, key, PACKAGE)));
+        jdbc.update("UPDATE \"MembershipPurchases\" SET \"PackageId\"='vip-30' WHERE \"Id\"=?", id);
+        var replay = create(user, key, "vip-30");
+        code(replay, 200, "MEMBERSHIP_PURCHASE_CREATE_SUCCESS");
+        assertThat(data(replay).path("packageId").asText()).isEqualTo("vip-30");
+        assertThat(data(get(user, id))).isEqualTo(data(replay));
+        code(create(user, key, PACKAGE), 409, "IDEMPOTENCY_CONFLICT");
+        assertThat(ipn(payment(id, now, "12009"))).isEqualTo("00");
+        assertThat(ADMIN_CALLS.get()).isEqualTo(1);
+    }
+
+    @Test
     void validatesOwnershipFieldsAndAdminReplies() throws Exception {
         var user = user("READER");
         var notReader = user("LIBRARIAN");
@@ -197,18 +248,29 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
             assertThat(send("POST", VIP, user, key, body).statusCode()).isEqualTo(400);
         }
         assertThat(ADMIN_CALLS.get()).isZero();
+        for (String invalid : List.of("FREE", "vip-30", "vip", "vip/30 +")) {
+            code(create(user, key, invalid), 400, "VALIDATION_ERROR");
+        }
+        assertThat(ADMIN_CALLS.get()).isZero();
         ADMIN_REPLY.set(new AdminReply(404,
-                "{\"success\":false,\"messageCode\":\"MEMBERSHIP_PACKAGE_NOT_FOUND\",\"message\":\"fixture\",\"data\":null}"));
+                "{\"success\":false,\"errorCode\":\"PACKAGE_NOT_FOUND\",\"message\":\"fixture\"}"));
         code(create(user, key, PACKAGE), 404, "MEMBERSHIP_PACKAGE_NOT_FOUND");
-        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30, false));
+        ADMIN_REPLY.set(terms(PACKAGE, "0", 30));
         code(create(user, key, PACKAGE), 409, "MEMBERSHIP_PACKAGE_UNAVAILABLE");
-        for (var reply : List.of(terms("other", "50000", 30, true), terms(PACKAGE, "1", 30, true),
-                terms(PACKAGE, "9223372036854775808", 30, true), terms(PACKAGE, "50000", 0, true),
+        for (var reply : List.of(terms("other", "50000", 30), terms(PACKAGE, "1", 30),
+                terms(PACKAGE, "9223372036854775808", 30), terms(PACKAGE, "50000", 0),
+                terms(PACKAGE, "-1", 30), terms(PACKAGE, "50000", 366),
+                terms(PACKAGE, "\"50000\"", 30), terms(PACKAGE, "50000.5", 30),
+                new AdminReply(200, "{\"success\":true,\"data\":{\"price\":50000,\"durationDays\":30}}"),
+                new AdminReply(404, "{\"success\":false}"), new AdminReply(404, "{}"),
+                new AdminReply(401, "{}"), new AdminReply(403, "{}"), new AdminReply(302, "{}"),
                 new AdminReply(500, "{\"private\":\"diagnostics\"}"), new AdminReply(200, "{broken"))) {
             ADMIN_REPLY.set(reply);
+            int calls = ADMIN_CALLS.get();
             code(create(user, key, PACKAGE), 503, "SERVICE_UNAVAILABLE");
+            assertThat(ADMIN_CALLS.get()).isEqualTo(calls + 1);
         }
-        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30, true));
+        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30));
         ADMIN_BEFORE_REPLY.set(() -> {
             try { Thread.sleep(Duration.ofSeconds(4)); }
             catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
@@ -217,14 +279,36 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         ADMIN_BEFORE_REPLY.set(null);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM \"MembershipPurchases\" WHERE \"UserId\"=?", Long.class, user.id())).isZero();
 
-        var encoded = "vip/30 +";
-        ADMIN_REPLY.set(terms(encoded, "50000", 30, true));
-        UUID id = id(data(create(user, key, encoded)));
-        assertThat(ADMIN_PATH.get()).endsWith("/vip%2F30%20+");
+        ADMIN_REPLY.set(terms(PACKAGE, "50000", 30));
+        UUID id = id(data(create(user, key, PACKAGE)));
+        assertThat(ADMIN_PATH.get()).isEqualTo("/api/v1/admin/packages/VIP");
         code(get(notReader, id), 404, "MEMBERSHIP_PURCHASE_NOT_FOUND");
         code(get(user, UUID.randomUUID()), 404, "MEMBERSHIP_PURCHASE_NOT_FOUND");
         jdbc.update("DELETE FROM \"UserRoles\" WHERE \"UserId\"=?", user.id());
         code(get(user, id), 200, "MEMBERSHIP_PURCHASE_GET_SUCCESS");
+    }
+
+    @Test
+    void deletionDuringAdminLookupStopsCheckoutAndLateIpnDoesNotReactivateAccount() throws Exception {
+        var user = user("READER");
+        var actor = user("ADMIN");
+        var oldOrder = createOrder(user);
+        doReturn(now.plusSeconds(901)).when(clock).instant();
+        assertThat(service.expire()).isOne();
+        var patch = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
+                + "/api/v1/internal/users/" + user.id() + "/status"))
+                .header(KEY_HEADER, ADMIN_KEY).header("X-Admin-Access-Token", actor.token())
+                .header("Content-Type", "application/json").timeout(Duration.ofSeconds(10))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"status\":\"DELETED\"}")).build();
+        var deletion = new AtomicReference<HttpResponse<String>>();
+        ADMIN_BEFORE_REPLY.set(() -> deletion.set(http.sendAsync(patch, HttpResponse.BodyHandlers.ofString()).join()));
+        var checkout = create(user, UUID.randomUUID().toString(), PACKAGE);
+        code(deletion.get(), 200, "USER_STATUS_UPDATE_SUCCESS");
+        code(checkout, 401, "SESSION_INACTIVE");
+        assertThat(ipn(payment(oldOrder, now, "12022"))).isEqualTo("00");
+        assertThat(status(oldOrder)).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT \"Status\" FROM \"Users\" WHERE \"Id\"=?", String.class, user.id())).isEqualTo("DELETED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM \"MembershipPurchases\" WHERE \"UserId\"=?", Integer.class, user.id())).isOne();
     }
 
     @Test
@@ -389,7 +473,7 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         }).when(memberships).update(eq(user.id()), eq("FREE"), any());
         var patch = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
                 + "/api/v1/internal/users/" + user.id() + "/membership"))
-                .header("X-Admin-Access-Token", adminActor.token()).header("Content-Type", "application/json")
+                .header(KEY_HEADER, ADMIN_KEY).header("X-Admin-Access-Token", adminActor.token()).header("Content-Type", "application/json")
                 .timeout(Duration.ofSeconds(20)).method("PATCH",
                         HttpRequest.BodyPublishers.ofString("{\"membershipTier\":\"FREE\",\"reason\":\"fixture\"}")).build();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -477,6 +561,8 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
 
     private HttpResponse<String> send(String method, String path, Fixture user, String key, String body) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(20));
+        if (path.startsWith("/api/v1/internal/wallet/")) request.header(KEY_HEADER, BORROW_KEY);
+        if (path.startsWith("/api/v1/internal/stats/")) request.header(KEY_HEADER, ADMIN_KEY);
         if (user != null) request.header("Authorization", "Bearer " + user.token());
         if (key != null) request.header("Idempotency-Key", key);
         if (body != null) request.header("Content-Type", "application/json");
@@ -503,11 +589,11 @@ class MembershipPurchaseIntegrationTests extends UserSecurityTestKeys {
         return value == null ? null : value.toInstant();
     }
 
-    private static AdminReply terms(String code, String price, int days, boolean active) {
+    private static AdminReply terms(String tier, String price, int days) {
         return new AdminReply(200, """
-                {"success":true,"messageCode":"MEMBERSHIP_PACKAGE_GET_SUCCESS","message":"fixture",
-                 "data":{"packageId":"%s","price":"%s","durationDays":%d,"active":%b}}
-                """.formatted(code, price, days, active));
+                {"success":true,"data":{"id":2,"membershipTier":"%s","packageName":"VIP",
+                 "price":%s,"durationDays":%d,"version":3}}
+                """.formatted(tier, price, days));
     }
 
     private static <T> List<T> race(Callable<T> first, Callable<T> second) throws Exception {

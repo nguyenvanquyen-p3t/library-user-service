@@ -160,7 +160,7 @@ class InternalUserListIntegrationTests extends UserSecurityTestKeys {
     private JsonNode search(String keyword, String params) throws Exception {
         var uri = URI.create("http://localhost:" + port + "/api/v1/internal/users?keyword="
                 + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + params);
-        var response = client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15)).GET().build(),
+        var response = client.send(HttpRequest.newBuilder(uri).header(KEY_HEADER, ADMIN_KEY).timeout(Duration.ofSeconds(15)).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");

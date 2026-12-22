@@ -106,7 +106,7 @@ class InternalUserWalletIntegrationTests extends UserSecurityTestKeys {
     }
 
     private HttpResponse<String> get(int id) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/internal/users/" + id + "/wallet"))
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/internal/users/" + id + "/wallet")).header(KEY_HEADER, BORROW_KEY)
                 .timeout(java.time.Duration.ofSeconds(15)).header("Accept", "application/json").GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }

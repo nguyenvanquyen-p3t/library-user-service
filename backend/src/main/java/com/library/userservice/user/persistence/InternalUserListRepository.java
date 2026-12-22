@@ -19,7 +19,7 @@ public class InternalUserListRepository {
                 SELECT "Id", "UserName", "Email", "FullName", "Status", "VipExpiredAt", "CreatedAt",
                        CASE WHEN "MembershipTier" = 'VIP' AND "VipExpiredAt" > ?
                             THEN 'VIP' ELSE 'FREE' END AS tier
-                FROM "Users"
+                FROM "Users" WHERE "Status" <> 'DELETED'
             ) u
             CROSS JOIN (SELECT %s AS term, ?::text AS requested_tier) f
             WHERE (f.requested_tier IS NULL OR u.tier = f.requested_tier)

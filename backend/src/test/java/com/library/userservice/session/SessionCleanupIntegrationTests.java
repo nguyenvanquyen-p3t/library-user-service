@@ -298,6 +298,7 @@ class SessionCleanupIntegrationTests extends UserSecurityTestKeys {
 
     private JsonNode request(String method, String path, String body, String access, int status) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(15));
+        if (path.startsWith("/api/v1/internal/")) builder.header(KEY_HEADER, GATEWAY_KEY);
         if (access != null) builder.header("Authorization", "Bearer " + access);
         if (body != null) builder.header("Content-Type", body.startsWith("token=")
                 ? "application/x-www-form-urlencoded" : "application/json");

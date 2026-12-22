@@ -1,5 +1,6 @@
 package com.library.userservice.internal;
 
+import com.library.userservice.security.InternalService;
 import com.library.userservice.auth.persistence.RefreshTokenRepository;
 import com.library.userservice.internal.service.UserStatusAudit;
 import com.library.userservice.security.*;
@@ -84,7 +85,87 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
         var active = snapshot(target.id()); assertThat(active.sessions()).isEqualTo(banned.sessions()); assertThat(active.tokens()).isEqualTo(banned.tokens());
         assertThat(introspect(target.access())).isFalse(); code(refresh(replacement), 401, "REFRESH_TOKEN_INVALID");
         code(login(target), 200, "LOGIN_SUCCESS");
-        verify(audit, times(3)).record(any(), eq(admin.id()), eq(target.id()), any(), any(), any());
+        verify(audit, times(3)).record(eq(InternalService.ADMIN), any(), eq(admin.id()), eq(target.id()), any(), any(), any());
+    }
+
+    @Test void deletesPermanentlyRevokesAllSessionsAndKeepsLookupAndHistory() throws Exception {
+        var actor = fixture(true); var user = fixture(false);
+        var second = addSession(user.id(), false);
+        var secondToken = addToken(user.id(), second, false);
+        var before = snapshot(user.id());
+        var response = change(actor, user.id(), "DELETED");
+        code(response, 200, "USER_STATUS_UPDATE_SUCCESS");
+        assertThat(mapper.readTree(response.body()).at("/data/status").asText()).isEqualTo("DELETED");
+        var deleted = snapshot(user.id());
+        assertThat(deleted.roles()).isEqualTo(before.roles());
+        assertThat(deleted.user().get("Email")).isEqualTo(before.user().get("Email"));
+        assertThat(jdbc.queryForList("SELECT \"RevocationReason\" FROM \"UserSessions\" WHERE \"UserId\"=?",
+                String.class, user.id())).containsExactly("ACCOUNT_DELETED", "ACCOUNT_DELETED");
+        code(login(user), 401, "INVALID_CREDENTIALS");
+        code(refresh(user.refresh()), 401, "REFRESH_TOKEN_INVALID");
+        code(refresh(secondToken), 401, "REFRESH_TOKEN_INVALID");
+        assertThat(introspect(user.access())).isFalse();
+        code(request("GET", "/api/v1/users/me", null, "Authorization", "Bearer " + user.access()), 401, "SESSION_INACTIVE");
+        var path = "/api/v1/internal/users/" + user.id();
+        var detail = request("GET", path, null, null, null);
+        assertThat(mapper.readTree(detail.body()).at("/data/status").asText()).isEqualTo("DELETED");
+        code(request("GET", path + "/wallet", null, null, null), 200, "WALLET_GET_SUCCESS");
+        var list = request("GET", "/api/v1/internal/users?keyword=" + user.name(), null, null, null);
+        code(list, 200, "USER_LIST_SUCCESS");
+        assertThat(mapper.readTree(list.body()).at("/data/totalElements").asLong()).isZero();
+        code(request("PATCH", path + "/membership", "{\"membershipTier\":\"FREE\",\"reason\":\"test\"}",
+                "X-Admin-Access-Token", actor.access()), 409, "STATUS_CONFLICT");
+        code(change(actor, user.id(), "DELETED"), 200, "USER_STATUS_UPDATE_SUCCESS");
+        for (String status : List.of("ACTIVE", "BANNED"))
+            code(change(actor, user.id(), status), 409, "STATUS_CONFLICT");
+        assertThat(snapshot(user.id())).isEqualTo(deleted);
+    }
+
+    @Test void deletionProtectsAdminsAndPreservesBanHistoryEvenWithoutWallet() throws Exception {
+        var admin = fixture(true); var other = fixture(true); var user = fixture(false);
+        code(change(admin, admin.id(), "DELETED"), 403, "ACCESS_DENIED");
+        code(change(admin, other.id(), "DELETED"), 403, "ACCESS_DENIED");
+        jdbc.update("DELETE FROM \"Wallets\" WHERE \"UserId\"=?", user.id());
+        code(change(admin, user.id(), "BANNED"), 200, "USER_STATUS_UPDATE_SUCCESS");
+        var banned = snapshot(user.id());
+        code(change(admin, user.id(), "DELETED"), 200, "USER_STATUS_UPDATE_SUCCESS");
+        assertThat(snapshot(user.id()).sessions()).isEqualTo(banned.sessions());
+        assertThat(snapshot(user.id()).tokens()).isEqualTo(banned.tokens());
+    }
+
+    @Test void deletionWaitsForFinancialObligationsAndVipToEnd() throws Exception {
+        var admin = fixture(true); var user = fixture(false);
+        int id = user.id();
+        jdbc.update("UPDATE \"Wallets\" SET \"AvailableBalance\"=1 WHERE \"UserId\"=?", id);
+        code(change(admin, id, "DELETED"), 409, "ACCOUNT_HAS_WALLET_BALANCE");
+        jdbc.update("UPDATE \"Wallets\" SET \"AvailableBalance\"=0, \"HeldBalance\"=1 WHERE \"UserId\"=?", id);
+        code(change(admin, id, "DELETED"), 409, "ACCOUNT_HAS_HELD_BALANCE");
+        jdbc.update("UPDATE \"Wallets\" SET \"HeldBalance\"=0 WHERE \"UserId\"=?", id);
+        jdbc.update("""
+                UPDATE "Users" SET "MembershipTier"='VIP', "VipExpiredAt"=now()+interval '1 day' WHERE "Id"=?
+                """, id);
+        code(change(admin, id, "DELETED"), 409, "ACCOUNT_HAS_ACTIVE_VIP");
+        jdbc.update("UPDATE \"Users\" SET \"MembershipTier\"='FREE' WHERE \"Id\"=?", id);
+        try {
+            jdbc.update("""
+                    INSERT INTO "WalletTopUps" ("Id","UserId","Amount","PaymentSource","IdempotencyKey","ExpiresAt","PaymentUrl")
+                    VALUES (gen_random_uuid(),?,50000,'TEST',gen_random_uuid(),now()+interval '15 minutes','https://example.com')
+                    """, id);
+            code(change(admin, id, "DELETED"), 409, "ACCOUNT_HAS_PENDING_PAYMENT");
+            jdbc.update("UPDATE \"WalletTopUps\" SET \"Status\"='EXPIRED' WHERE \"UserId\"=?", id);
+            jdbc.update("""
+                    INSERT INTO "MembershipPurchases" ("Id","UserId","PackageId","Price","DurationDays","PaymentSource",
+                        "IdempotencyKey","ExpiresAt","PaymentUrl")
+                    VALUES (gen_random_uuid(),?,'VIP',50000,30,'TEST',gen_random_uuid(),now()+interval '15 minutes','https://example.com')
+                    """, id);
+            code(change(admin, id, "DELETED"), 409, "ACCOUNT_HAS_PENDING_PAYMENT");
+            assertThat(introspect(user.access())).isTrue();
+            jdbc.update("UPDATE \"MembershipPurchases\" SET \"Status\"='EXPIRED' WHERE \"UserId\"=?", id);
+            code(change(admin, id, "DELETED"), 200, "USER_STATUS_UPDATE_SUCCESS");
+        } finally {
+            jdbc.update("DELETE FROM \"MembershipPurchases\" WHERE \"UserId\"=?", id);
+            jdbc.update("DELETE FROM \"WalletTopUps\" WHERE \"UserId\"=?", id);
+        }
     }
 
     @Test void rejectsAdminTargetsAndRechecksCurrentRolesWithoutChangingState() throws Exception {
@@ -100,7 +181,7 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
 
     @Test void rollsBackStatusAndRevocationIncludingCommitFailureAndNeverAuditsRollback() throws Exception {
         var admin = fixture(true);
-        for (String stage : List.of("save", "tokens", "sessions", "commit")) {
+        for (String status : List.of("BANNED", "DELETED")) for (String stage : List.of("save", "tokens", "sessions", "commit")) {
             var target = fixture(false); var before = snapshot(target.id());
             if (stage.equals("save")) doAnswer(call -> { real(users, call); em.flush(); throw new DataAccessResourceFailureException("private-status"); }).when(users).save(any());
             if (stage.equals("tokens")) doAnswer(call -> { real(tokens, call); throw new DataAccessResourceFailureException("private-status"); }).when(tokens).revokeActiveByUser(eq(target.id()), any());
@@ -109,8 +190,8 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
                 if (stage.equals("sessions")) throw new DataAccessResourceFailureException("private-status");
                 jdbc.execute("CREATE TEMP TABLE status_commit_fixture (id integer UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP");
                 jdbc.update("INSERT INTO status_commit_fixture VALUES (1),(1)"); return result;
-            }).when(sessions).revokeActiveByUser(eq(target.id()), any(), eq("ACCOUNT_BANNED"));
-            code(change(admin, target.id(), "BANNED"), stage.equals("commit") ? 500 : 503, stage.equals("commit") ? "INTERNAL_ERROR" : "SERVICE_UNAVAILABLE");
+            }).when(sessions).revokeActiveByUser(eq(target.id()), any(), eq("ACCOUNT_" + status));
+            code(change(admin, target.id(), status), stage.equals("commit") ? 500 : 503, stage.equals("commit") ? "INTERNAL_ERROR" : "SERVICE_UNAVAILABLE");
             assertThat(snapshot(target.id())).isEqualTo(before); verifyNoInteractions(audit);
             reset(users, sessions, tokens);
         }
@@ -165,6 +246,35 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
         }
     }
 
+    @Test void loginHoldAndMembershipWaitForDeletionAndRecheckStatus() throws Exception {
+        var actor = fixture(true); var user = fixture(false);
+        var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
+        doAnswer(call -> {
+            var result = real(users, call);
+            entered.countDown();
+            await(release);
+            return result;
+        }).when(users).save(any());
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var deletion = executor.submit(() -> change(actor, user.id(), "DELETED"));
+            try {
+                assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+                var login = executor.submit(() -> login(user));
+                var membership = executor.submit(() -> request("PATCH", "/api/v1/internal/users/" + user.id() + "/membership",
+                        "{\"membershipTier\":\"FREE\",\"reason\":\"test\"}", "X-Admin-Access-Token", actor.access()));
+                var hold = executor.submit(() -> request("POST", "/api/v1/internal/wallet/hold", """
+                        {"userId":%d,"amount":"1","operationKey":"%s","borrowReference":"%s"}
+                        """.formatted(user.id(), UUID.randomUUID(), UUID.randomUUID()), KEY_HEADER, BORROW_KEY));
+                waitForUserLock();
+                release.countDown();
+                code(deletion.get(), 200, "USER_STATUS_UPDATE_SUCCESS");
+                code(login.get(), 401, "INVALID_CREDENTIALS");
+                code(membership.get(), 409, "STATUS_CONFLICT");
+                code(hold.get(), 409, "STATUS_CONFLICT");
+            } finally { release.countDown(); }
+        }
+    }
+
     @Test void statusCommandsSerializeAndCrossAdminCommandsUseOneLockOrder() throws Exception {
         var admin = fixture(true); var target = fixture(false);
         var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
@@ -196,10 +306,10 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
             String committedStatus = observer.execute(tx -> jdbc.queryForObject("SELECT \"Status\" FROM \"Users\" WHERE \"Id\"=?", String.class, target.id()));
             assertThat(committedStatus).isEqualTo("BANNED");
             throw new IllegalStateException("private-status-audit");
-        }).when(audit).record(any(), eq(admin.id()), eq(target.id()), any(), any(), any());
+        }).when(audit).record(eq(InternalService.ADMIN), any(), eq(admin.id()), eq(target.id()), any(), any(), any());
         code(change(admin, target.id(), "BANNED"), 200, "USER_STATUS_UPDATE_SUCCESS");
         assertThat(introspect(target.access())).isFalse();
-        verify(audit).record(any(), eq(admin.id()), eq(target.id()), eq(UserStatus.ACTIVE), eq(UserStatus.BANNED), any());
+        verify(audit).record(eq(InternalService.ADMIN), any(), eq(admin.id()), eq(target.id()), eq(UserStatus.ACTIVE), eq(UserStatus.BANNED), any());
     }
 
     Fixture fixture(boolean admin) {
@@ -223,11 +333,12 @@ class InternalUserStatusIntegrationTests extends UserSecurityTestKeys {
     HttpResponse<String> login(Fixture f) throws Exception { return request("POST", "/api/v1/auth/login", "{\"identifier\":\""+f.name()+"\",\"password\":\""+PASSWORD+"\"}", null, null); }
     HttpResponse<String> refresh(String token) throws Exception { return request("POST", "/api/v1/auth/refresh", "{\"refreshToken\":\""+token+"\"}", null, null); }
     boolean introspect(String token) throws Exception {
-        var r = client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/internal/oauth2/introspect")).header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString("token="+token)).build(), HttpResponse.BodyHandlers.ofString());
+        var r = client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/internal/oauth2/introspect")).header(KEY_HEADER, ADMIN_KEY).header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString("token="+token)).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(r.statusCode()).isEqualTo(200); return mapper.readTree(r.body()).path("active").asBoolean();
     }
     HttpResponse<String> request(String method, String path, String body, String header, String credential) throws Exception {
         var b = HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).timeout(Duration.ofSeconds(20));
+        if (path.startsWith("/api/v1/internal/") && !KEY_HEADER.equals(header)) b.header(KEY_HEADER, ADMIN_KEY);
         if (header != null) b.header(header, credential);
         if (body != null) b.header("Content-Type", "application/json");
         return client.send(b.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
